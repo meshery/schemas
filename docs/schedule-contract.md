@@ -71,6 +71,29 @@ The schedulable set and each action's arguments mirror the worker's activity
 catalog (`ALLOWED_COMMANDS` in the posting client). A command or argument the
 worker gains is added here first, then served.
 
+### Proof recording
+
+`recordProof` says whether a run keeps proof: a video of the tab the posting
+client drives, from the run's first action to its end. It is one of
+`ScheduleRecordProof`'s values:
+
+| Value | The run keeps |
+|---|---|
+| `never` | no video |
+| `on_failure` | the video only when the run fails |
+| `always` | the video of every run |
+
+Left out, the client uses the profile's own default; a value on the schedule
+wins over that default for the schedule's runs. The actions that drive a
+browser to act on a platform accept it: `post`, `invite`, `connect`, `accept`,
+`withdraw`, `follow` and `comment`. `reconcile`, `analytics`, `report`, `watch`
+and `subscribe` refuse it with `400`, as they refuse any key their schema does
+not list. The video stays on the computer that ran the schedule; no operation
+here carries or returns it.
+
+A server that validates `args` against the per-action schemas accepts the key
+once it takes the release that carries it, and answers `400` for it until then.
+
 ### The YouTube subscribe
 
 `subscribe` subscribes one profile to the YouTube channels `args.target` names,

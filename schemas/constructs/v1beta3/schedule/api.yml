@@ -1272,6 +1272,8 @@ components:
         verbose:
           type: boolean
           description: Write a detailed run log.
+        recordProof:
+          $ref: "#/components/schemas/ScheduleRecordProof"
         query:
           type: string
           description: The words `watch` searches for. The posting client accepts Lucene syntax.
@@ -1306,6 +1308,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsInvite:
       type: object
@@ -1320,6 +1323,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsConnect:
       type: object
@@ -1334,6 +1338,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsAccept:
       type: object
@@ -1344,6 +1349,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsWithdraw:
       type: object
@@ -1356,6 +1362,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: People the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsReconcile:
       type: object
@@ -1380,6 +1387,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Accounts the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsSubscribe:
       type: object
@@ -1408,6 +1416,7 @@ components:
         exclude: {type: string, minLength: 1, maxLength: 2048, description: Items the run leaves alone.}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+        recordProof: {$ref: "#/components/schemas/ScheduleRecordProof"}
 
     ScheduleArgsAnalytics:
       type: object
@@ -1453,6 +1462,30 @@ components:
         redditConsent: {type: boolean, deprecated: true, description: "Deprecated and ignored; still accepted, slated for removal. The Read Reddit key (scope `platforms:read`) alone decides whether Reddit is read."}
         headless: {type: boolean, description: Run the browser without a window (true) or with one (false); omitted lets the app choose.}
         verbose: {type: boolean, description: Write a detailed run log.}
+
+    ScheduleRecordProof:
+      type: string
+      description: |
+        Whether a run of a browser action keeps proof: a video of the tab
+        the posting client drives, from the run's first action to its end.
+        Left out, the client uses the profile's own default; a value here
+        wins over that default for this schedule's runs. Accepted by the
+        actions that drive a browser to act on a platform (`post`, `invite`,
+        `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+        action refuses it with 400. The video stays on the computer that ran
+        the schedule.
+      enum:
+        - never
+        - on_failure
+        - always
+      x-enum-varnames:
+        - ScheduleRecordProofNever
+        - ScheduleRecordProofOnFailure
+        - ScheduleRecordProofAlways
+      x-enumDescriptions:
+        never: Keep no video.
+        on_failure: Keep the video only when the run fails.
+        always: Keep the video of every run.
 
     ScheduleWatchSort:
       type: string

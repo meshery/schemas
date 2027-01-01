@@ -52,6 +52,10 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 
 ## HTTP response codes
 
+Rule 28 identifies a create `POST` by an `operationId` starting with `create`, `add`, or
+`register` (case-insensitive). Give upserts and actions distinct verbs such as `upsertItem`
+or `renewClaim`. Path suffixes and response descriptions do not affect classification.
+
 | Code | Meaning | When to use |
 |---|---|---|
 | 200 | OK | Request succeeded; body contains the result (queries, upserts, actions) |
@@ -95,11 +99,15 @@ Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced 
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, the `403` (`MeshkitError403`)
 responses of `getEnvironments` and `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta1`
-`getWorkspaces` and `getWorkspaceById`, and the MeshKit refusals of the new `v1beta3/github` operations.
-On `getWorkspaces`, `getWorkspaceById`, `getEnvironments`, and `getEnvironmentById`, `MeshkitError403`
-is returned uniformly whether the organization exists or not when the caller is not a live member
-(direct, live-team, or Provider Organization membership satisfies it; provider admins and the existing
-all-organizations key path are exempt). Deprecated `v1beta1/workspace` declares no `orgId` or
+`getWorkspaces` and `getWorkspaceById` (on the workspace reads a restricted-token or
+all-organizations refusal, not the membership answer), and the MeshKit refusals of the new `v1beta3/github` operations.
+On `getEnvironments` and `getEnvironmentById`, `MeshkitError403` is returned uniformly whether the
+organization exists or not when the caller is not a live member. On `getWorkspaces` and
+`getWorkspaceById`, such a caller receives `404`, the same answer as an organization that does not
+exist (Meshery Cloud's acting-organization check), and their `403` remains the refusal of a
+restricted token or of the all-organizations scope. On all four, direct, live-team, or Provider
+Organization membership satisfies it, and provider admins and the existing all-organizations key
+path are exempt. Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
 `getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
 parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
@@ -691,9 +699,12 @@ call a native client makes after it authenticates. Besides the provider's
 features and their endpoints, it carries `contractVersion` (`MAJOR.MINOR`;
 a client refuses a different major; 1.1 added `compatibility` and `session`,
 1.2 added `permissionKeys` to `session`; 1.3 added `usageEndpoint`, the path
-of the anonymous link click counts route; 1.4 adds `analyticsWriteWindow`, the
+of the anonymous link click counts route; 1.4 added `analyticsWriteWindow`, the
 first and last day the analytics history writes accept
 ([`analytics-history-contract.md`](analytics-history-contract.md#the-write-window));
+1.5 adds no field to the document: it says that `upsertMetricDaily` accepts
+and stores a daily row's `readWith`
+([`analytics-history-contract.md`](analytics-history-contract.md#which-credential-read-a-day));
 `diagnosticsEndpoint` and
 `supportEndpoint` name the anonymous diagnostics and support routes under
 1.2) and, on an authenticated request that

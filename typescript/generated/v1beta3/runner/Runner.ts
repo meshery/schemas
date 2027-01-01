@@ -291,6 +291,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -725,6 +737,18 @@ export interface components {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1260,7 +1284,7 @@ export interface components {
     parameters: {
         /** @description ID of the runner connection. */
         connectionId: string;
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
     };
     requestBodies: never;
@@ -1273,7 +1297,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -1596,7 +1620,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path: {
@@ -1887,6 +1911,18 @@ export interface operations {
                                         headless?: boolean;
                                         /** @description Write a detailed run log. */
                                         verbose?: boolean;
+                                        /**
+                                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                                         *     the posting client drives, from the run's first action to its end.
+                                         *     Left out, the client uses the profile's own default; a value here
+                                         *     wins over that default for this schedule's runs. Accepted by the
+                                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                         *     action refuses it with 400. The video stays on the computer that ran
+                                         *     the schedule.
+                                         * @enum {string}
+                                         */
+                                        recordProof?: "never" | "on_failure" | "always";
                                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                         query?: string;
                                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */

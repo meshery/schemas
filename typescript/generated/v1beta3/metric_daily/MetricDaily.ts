@@ -36,7 +36,11 @@ export interface paths {
          *     none; a row named twice in one batch answers 400, as does a row whose
          *     `day` lies outside the provider's write window, which the capabilities
          *     document advertises as `analyticsWriteWindow`
-         *     (docs/analytics-history-contract.md, "The write window"). Authorization:
+         *     (docs/analytics-history-contract.md, "The write window"). A row may
+         *     carry `readWith` when the capabilities document's `contractVersion` is
+         *     1.5 or a later minor of major 1; an earlier provider can refuse it with
+         *     400 (docs/analytics-history-contract.md, "Which credential read a day").
+         *     Authorization:
          *     a live member of the session organization, the rule of the ledger writes
          *     these replace.
          */
@@ -56,7 +60,7 @@ export interface components {
          * @description A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by
          *     (`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure
          *     and by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older
-         *     than the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.
+         *     than the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.
          */
         MetricDaily: {
             /**
@@ -135,6 +139,11 @@ export interface components {
                     }[];
                 };
             };
+            /**
+             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+             * @enum {string}
+             */
+            readWith?: "app" | "personal_access_token";
         };
         /** @description One subject's day to write, upserted by (`subjectId`, `day`). */
         MetricDailyPayload: {
@@ -199,6 +208,11 @@ export interface components {
             readAt: string;
             /** @description The collection run that wrote the row (the run record's `runId`); omitted when none. */
             runId?: string;
+            /**
+             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+             * @enum {string}
+             */
+            readWith?: "app" | "personal_access_token";
         };
         /** @description Days to write in one request. */
         MetricDailyRowsPayload: {
@@ -265,6 +279,11 @@ export interface components {
                 readAt: string;
                 /** @description The collection run that wrote the row (the run record's `runId`); omitted when none. */
                 runId?: string;
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
         };
         /** @description The stored days. */
@@ -347,6 +366,11 @@ export interface components {
                         }[];
                     };
                 };
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
         };
         /** @description One cursor page of daily rows. */
@@ -429,6 +453,11 @@ export interface components {
                         }[];
                     };
                 };
+                /**
+                 * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                 * @enum {string}
+                 */
+                readWith?: "app" | "personal_access_token";
             }[];
             /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
             historyWindow: {
@@ -633,7 +662,7 @@ export interface components {
         cursor: string;
         /** @description Most rows a cursor-paged list returns in one page, 1 to 500; 100 when omitted. A page can hold fewer rows than the limit and still have a `nextCursor`; only a null `nextCursor`, or an omitted one on a route that also pages by offset, ends the list. */
         limit: number;
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
     };
     requestBodies: never;
@@ -659,7 +688,7 @@ export interface operations {
                 limit?: number;
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -752,6 +781,11 @@ export interface operations {
                                     }[];
                                 };
                             };
+                            /**
+                             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                             * @enum {string}
+                             */
+                            readWith?: "app" | "personal_access_token";
                         }[];
                         /** @description What the organization's plan let this read show; the answer carries no row dated before `historyWindow.earliestShown`. */
                         historyWindow: {
@@ -948,7 +982,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -1020,6 +1054,11 @@ export interface operations {
                         readAt: string;
                         /** @description The collection run that wrote the row (the run record's `runId`); omitted when none. */
                         runId?: string;
+                        /**
+                         * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                         * @enum {string}
+                         */
+                        readWith?: "app" | "personal_access_token";
                     }[];
                 };
             };
@@ -1110,6 +1149,11 @@ export interface operations {
                                     }[];
                                 };
                             };
+                            /**
+                             * @description The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.
+                             * @enum {string}
+                             */
+                            readWith?: "app" | "personal_access_token";
                         }[];
                     };
                 };

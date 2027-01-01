@@ -100,7 +100,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Provider Capability Schema",
-                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.\n",
+                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 added `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2. A minor\nversion can also announce what a route accepts without adding a field\nhere: 1.5 says that `upsertMetricDaily` accepts and stores a daily row's\n`readWith` and that the daily reads return it.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -148,7 +148,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     },
                     "contractVersion": {
                       "type": "string",
-                      "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract.\n",
+                      "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract. A client sends\nwhat a minor version announced only to a provider of the same major\nwhose minor is that one or later.\n",
                       "pattern": "^[0-9]+\\.[0-9]+$",
                       "maxLength": 32
                     },
@@ -1224,7 +1224,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
       "ProviderCapability": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Provider Capability Schema",
-        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.\n",
+        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 added `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2. A minor\nversion can also announce what a route accepts without adding a field\nhere: 1.5 says that `upsertMetricDaily` accepts and stores a daily row's\n`readWith` and that the daily reads return it.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1272,7 +1272,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
           },
           "contractVersion": {
             "type": "string",
-            "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract.\n",
+            "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract. A client sends\nwhat a minor version announced only to a provider of the same major\nwhose minor is that one or later.\n",
             "pattern": "^[0-9]+\\.[0-9]+$",
             "maxLength": 32
           },

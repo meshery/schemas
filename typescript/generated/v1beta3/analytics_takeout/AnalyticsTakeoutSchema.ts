@@ -106,7 +106,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -336,7 +336,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                         },
                         "$schema": "http://json-schema.org/draft-07/schema#",
                         "title": "Metric Daily Schema",
-                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+                        "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.\n",
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
@@ -580,6 +580,28 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "json": "topLists,omitempty"
                             },
                             "x-order": 11
+                          },
+                          "readWith": {
+                            "x-go-type": "metric_definitionv1beta3.MetricReadWith",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                              "name": "metric_definitionv1beta3"
+                            },
+                            "description": "The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "read_with",
+                              "json": "readWith,omitempty"
+                            },
+                            "x-order": 12,
+                            "type": "string",
+                            "enum": [
+                              "app",
+                              "personal_access_token"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricReadWithApp",
+                              "MetricReadWithPersonalAccessToken"
+                            ]
                           }
                         }
                       }
@@ -2010,7 +2032,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -2236,7 +2258,7 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Metric Daily Schema",
-              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readAt` and `runId` are those of the latest `readAt` written.\n",
+              "description": "A subject's account figures and ranked top lists for one day. Stored in `metric_daily`, keyed by\n(`organizationId`, `subjectId`, `day`) and partitioned by month on `day`. A write merges by figure\nand by top list: the keys it carries are set and the others are kept. A write whose `readAt` is older\nthan the row's only adds keys the row lacks. `source`, `collector`, `readWith`, `readAt` and `runId` are those of the latest `readAt` written.\n",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -2480,6 +2502,28 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "json": "topLists,omitempty"
                   },
                   "x-order": 11
+                },
+                "readWith": {
+                  "x-go-type": "metric_definitionv1beta3.MetricReadWith",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "The kind of credential the row's latest read used; omitted when the subject's platform is read with one kind of credential. Never a token. Accepted and stored by a provider whose capabilities `contractVersion` is 1.5 or a later minor of major 1.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "read_with",
+                    "json": "readWith,omitempty"
+                  },
+                  "x-order": 12,
+                  "type": "string",
+                  "enum": [
+                    "app",
+                    "personal_access_token"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricReadWithApp",
+                    "MetricReadWithPersonalAccessToken"
+                  ]
                 }
               }
             }

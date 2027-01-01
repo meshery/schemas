@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all workspaces
-         * @description Gets all workspaces accessible to the current user. Returns 403 (`MeshkitError403`) if the caller is not a live member of the active organization context. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.
+         * @description Gets all workspaces accessible to the current user. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.
          */
         get: operations["getWorkspaces"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get a workspace by ID
-         * @description Gets a workspace by its ID. Returns 403 (`MeshkitError403`) if the caller is not a live member of the active organization context. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.
+         * @description Gets a workspace by its ID. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist or a workspace the caller cannot see. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.
          */
         get: operations["getWorkspaceById"];
         /**
@@ -2446,6 +2446,15 @@ export interface operations {
                             upgradeRoles: string[];
                         };
                     };
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description Internal server error */

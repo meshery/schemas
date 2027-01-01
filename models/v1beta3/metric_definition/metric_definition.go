@@ -36,6 +36,12 @@ const (
 	MetricUnitSeconds MetricDefinitionUnit = "seconds"
 )
 
+// Defines values for MetricReadWith.
+const (
+	MetricReadWithApp                 MetricReadWith = "app"
+	MetricReadWithPersonalAccessToken MetricReadWith = "personal_access_token"
+)
+
 // Defines values for MetricShape.
 const (
 	MetricShapeNumber  MetricShape = "number"
@@ -146,6 +152,9 @@ type MetricDefinitionPage struct {
 	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
 	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
+
+// MetricReadWith The kind of credential a row's latest read used, on a platform that can be read with more than one: the platform's app installed on the account, or a personal access token. It names a kind of credential, never a token or any part of one.
+type MetricReadWith string
 
 // MetricShape What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.
 type MetricShape string

@@ -427,6 +427,18 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /**
+                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                     *     the posting client drives, from the run's first action to its end.
+                     *     Left out, the client uses the profile's own default; a value here
+                     *     wins over that default for this schedule's runs. Accepted by the
+                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                     *     action refuses it with 400. The video stays on the computer that ran
+                     *     the schedule.
+                     * @enum {string}
+                     */
+                    recordProof?: "never" | "on_failure" | "always";
                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                     query?: string;
                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -903,6 +915,18 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /**
+                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                 *     the posting client drives, from the run's first action to its end.
+                 *     Left out, the client uses the profile's own default; a value here
+                 *     wins over that default for this schedule's runs. Accepted by the
+                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                 *     action refuses it with 400. The video stays on the computer that ran
+                 *     the schedule.
+                 * @enum {string}
+                 */
+                recordProof?: "never" | "on_failure" | "always";
                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                 query?: string;
                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1016,6 +1040,18 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /**
+                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                 *     the posting client drives, from the run's first action to its end.
+                 *     Left out, the client uses the profile's own default; a value here
+                 *     wins over that default for this schedule's runs. Accepted by the
+                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                 *     action refuses it with 400. The video stays on the computer that ran
+                 *     the schedule.
+                 * @enum {string}
+                 */
+                recordProof?: "never" | "on_failure" | "always";
                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                 query?: string;
                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1093,6 +1129,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
             query?: string;
             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1133,6 +1181,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `invite` accepts. `page` is required. */
         ScheduleArgsInvite: {
@@ -1148,6 +1208,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `connect` accepts. */
         ScheduleArgsConnect: {
@@ -1167,6 +1239,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `accept` accepts. */
         ScheduleArgsAccept: {
@@ -1178,6 +1262,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `withdraw` accepts. It takes no Posture. */
         ScheduleArgsWithdraw: {
@@ -1193,6 +1289,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `reconcile` accepts. It takes no Posture. */
         ScheduleArgsReconcile: {
@@ -1219,6 +1327,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /**
          * @description The `args` `subscribe` accepts. `target` is required: a subscribe has
@@ -1247,6 +1367,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `analytics` accepts. It takes no Posture. */
         ScheduleArgsAnalytics: {
@@ -1304,6 +1436,18 @@ export interface components {
             /** @description Write a detailed run log. */
             verbose?: boolean;
         };
+        /**
+         * @description Whether a run of a browser action keeps proof: a video of the tab
+         *     the posting client drives, from the run's first action to its end.
+         *     Left out, the client uses the profile's own default; a value here
+         *     wins over that default for this schedule's runs. Accepted by the
+         *     actions that drive a browser to act on a platform (`post`, `invite`,
+         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+         *     action refuses it with 400. The video stays on the computer that ran
+         *     the schedule.
+         * @enum {string}
+         */
+        ScheduleRecordProof: "never" | "on_failure" | "always";
         /**
          * @description The order a `watch` ranks results in. The posting client reads `top`
          *     or `latest` on every platform, and `latest` when it is left out; its
@@ -1457,6 +1601,18 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /**
+                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                     *     the posting client drives, from the run's first action to its end.
+                     *     Left out, the client uses the profile's own default; a value here
+                     *     wins over that default for this schedule's runs. Accepted by the
+                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                     *     action refuses it with 400. The video stays on the computer that ran
+                     *     the schedule.
+                     * @enum {string}
+                     */
+                    recordProof?: "never" | "on_failure" | "always";
                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                     query?: string;
                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1757,6 +1913,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -2054,6 +2222,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -2527,6 +2707,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -3241,7 +3433,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
         idempotencyKey: string;
@@ -3298,7 +3490,7 @@ export interface operations {
                 status?: "pending" | "scheduled" | "assigned" | "claimed" | "running" | "retrying" | "completed" | "failed" | "cancelled";
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -3431,6 +3623,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -3861,7 +4065,7 @@ export interface operations {
             header?: {
                 /** @description Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
                 "Idempotency-Key"?: string;
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -3996,6 +4200,18 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -4272,6 +4488,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -4763,7 +4991,7 @@ export interface operations {
             header?: {
                 /** @description Client-chosen key that makes a create safe to retry. The server keeps the organization, the user, the key, a hash of the request and the final response for 24 hours. Only a final response that is not a 5xx is stored. The server answers a 5xx only after it has rolled back the write; a 5xx it answers is not stored and releases the key's claim, so a retry with the same key is processed as new. A response the server has committed is final and is stored, even if a gateway in front of the server later fails the client's connection. A retry with the same key and the same request hash returns the stored response without creating anything again. A retry with the same key and a different request hash answers 422 and creates nothing. A retry with the same key that arrives while the earlier request with that key is still being processed answers 409 with the body `code` `idempotency_key_in_flight` and creates nothing. Once the first request has finished without a 5xx, a retry receives the stored response; after a 5xx, a retry is processed as new. Precedence: while the first request with a key is in flight, every retry with that key answers 409 whatever its body; only once the first request has finished does a retry with a different body answer 422. The in-flight claim of a request that never finished expires 24 hours after it was taken, the same TTL as the stored response; no shorter in-flight lease applies. A retry after that expiry is processed as new. Omitted, the create is not deduplicated. Use a fresh random value (a UUID) per intended create. */
                 "Idempotency-Key"?: string;
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -4911,6 +5139,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -5218,6 +5458,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -5831,7 +6083,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path: {
@@ -5961,6 +6213,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6388,7 +6652,7 @@ export interface operations {
             header?: {
                 /** @description Entity tag of the schedule as last read, from the `ETag` header of getScheduleById, createSchedule or updateSchedule. When present the write applies only if it still matches; otherwise 412. */
                 "If-Match"?: string;
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource, except on `getWorkspaces` and `getWorkspaceById`, which answer 403 (`MeshkitError403`) uniformly whether the organization exists or not. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path: {
@@ -6526,6 +6790,18 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6802,6 +7078,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -7520,6 +7808,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -8046,6 +8346,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
