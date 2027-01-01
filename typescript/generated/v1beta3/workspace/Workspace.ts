@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all workspaces
-         * @description Gets all workspaces accessible to the current user, optionally scoped to a specific organization. Without orgId the listing spans every organization the caller is a member of, so a caller with one organization (an anonymous user, for example) gets that organization's workspaces. An orgId that is not a UUID is answered 400. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When an organization is supplied via `X-Current-Orgid` or `orgId`, the request is answered with 404 if the caller is not a live member of that organization, the same answer as an organization that does not exist. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.
+         * @description Gets all workspaces accessible to the current user, optionally scoped to a specific organization. Without orgId the listing spans every organization the caller is a member of, so a caller with one organization (an anonymous user, for example) gets that organization's workspaces. An orgId that is not a UUID is answered 400. When `X-Current-Orgid` is also sent, it must name the same organization as the `orgId` query; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When an organization is supplied via `X-Current-Orgid` or `orgId`, the request is answered with 404 (`OrganizationNotFound`) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may name any organization. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.
          */
         get: operations["getWorkspaces"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get a workspace by ID
-         * @description Gets a workspace by its ID. When an organization is supplied via `X-Current-Orgid`, the request is answered with 404 if the caller is not a live member of that organization, the same answer as an organization that does not exist. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt. For a live member, a workspace outside the organization named by `X-Current-Orgid` answers the same 404 as an unknown one.
+         * @description Gets a workspace by its ID. When an organization is supplied via `X-Current-Orgid`, the request is answered with 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may name any organization. For a live member, a workspace outside the organization named by `X-Current-Orgid` answers the same plain-text 404 as an unknown one. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.
          */
         get: operations["getWorkspaceById"];
         /**
@@ -2510,6 +2510,31 @@ export interface components {
                 };
             };
         };
+        /** @description Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body. */
+        OrganizationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown, "Organization not found". */
+                    message: string;
+                };
+            };
+        };
+        /** @description Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization. */
+        OrganizationOrResourceNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown, "Organization not found". */
+                    message: string;
+                };
+                "text/plain": string;
+            };
+        };
         /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
         OrganizationSelectionRequired: {
             headers: {
@@ -2587,7 +2612,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Workspace ID */
         workspaceId: string;
@@ -2684,7 +2709,7 @@ export interface operations {
                 filter?: string;
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -2859,13 +2884,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Result not found */
+            /** @description Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown, "Organization not found". */
+                        message: string;
+                    };
                 };
             };
             /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
@@ -3047,7 +3075,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path: {
@@ -3202,12 +3230,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Result not found */
+            /** @description Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown, "Organization not found". */
+                        message: string;
+                    };
                     "text/plain": string;
                 };
             };
@@ -6144,7 +6176,7 @@ export interface operations {
                 filter?: string;
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path: {

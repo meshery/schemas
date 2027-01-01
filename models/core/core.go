@@ -264,6 +264,12 @@ type NonResolvedAlias struct {
 	RelationshipId Uuid `json:"relationship_id" yaml:"relationship_id"`
 }
 
+// OrganizationNotFoundError Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type OrganizationNotFoundError struct {
+	// Message The sentence the caller is shown, "Organization not found".
+	Message string `json:"message" yaml:"message"`
+}
+
 // OrganizationSelectionChoice An organization the call could act in. Same fields as AvailableOrganization.
 type OrganizationSelectionChoice struct {
 	// Description Description of the organization.

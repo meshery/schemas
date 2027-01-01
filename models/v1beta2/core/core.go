@@ -751,6 +751,12 @@ type OperationID = uuid.UUID
 // OrganizationId defines model for OrganizationId.
 type OrganizationId = uuid.UUID
 
+// OrganizationNotFoundError Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type OrganizationNotFoundError struct {
+	// Message The sentence the caller is shown, "Organization not found".
+	Message string `json:"message" yaml:"message"`
+}
+
 // OrganizationSelectionChoice An organization the call could act in. Same fields as AvailableOrganization.
 type OrganizationSelectionChoice struct {
 	// Description Description of the organization.
@@ -1154,6 +1160,12 @@ type MeshkitError500 = MeshkitError
 
 // MeshkitError502 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type MeshkitError502 = MeshkitError
+
+// OrganizationNotFound Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type OrganizationNotFound = OrganizationNotFoundError
+
+// OrganizationOrResourceNotFound Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type OrganizationOrResourceNotFound = OrganizationNotFoundError
 
 // OrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type OrganizationSelectionRequired = OrganizationSelectionRequiredError

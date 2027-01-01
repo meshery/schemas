@@ -1827,6 +1827,21 @@ const CoreSchema: Record<string, unknown> = {
           }
         }
       },
+      "OrganizationNotFoundError": {
+        "type": "object",
+        "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The sentence the caller is shown, \"Organization not found\"."
+          }
+        }
+      },
       "OrganizationSelectionRequiredError": {
         "type": "object",
         "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
@@ -2499,7 +2514,7 @@ const CoreSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -2712,6 +2727,55 @@ const CoreSchema: Record<string, unknown> = {
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "OrganizationNotFound": {
+        "description": "Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown, \"Organization not found\"."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OrganizationOrResourceNotFound": {
+        "description": "Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown, \"Organization not found\"."
+                }
+              }
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
             }
           }
         }

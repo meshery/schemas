@@ -627,6 +627,11 @@ export interface components {
             /** @description The sentence the caller is shown. */
             message: string;
         };
+        /** @description Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read. */
+        OrganizationNotFoundError: {
+            /** @description The sentence the caller is shown, "Organization not found". */
+            message: string;
+        };
         /** @description The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument). */
         OrganizationSelectionRequiredError: {
             /**

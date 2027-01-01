@@ -192,6 +192,55 @@ const EnvironmentSchema: Record<string, unknown> = {
           }
         }
       },
+      "OrganizationNotFound": {
+        "description": "Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown, \"Organization not found\"."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OrganizationOrResourceNotFound": {
+        "description": "Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown, \"Organization not found\"."
+                }
+              }
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "MeshkitError401": {
         "description": "Expired or missing session, or insufficient privilege",
         "content": {
@@ -2648,7 +2697,7 @@ const EnvironmentSchema: Record<string, unknown> = {
         ],
         "operationId": "getEnvironments",
         "summary": "Get all environments",
-        "description": "Gets the environments of the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is not a UUID, is answered 400 and lists nothing. Returns 403 (`MeshkitError403`) if the caller is not a live member of that organization (uniform whether the organization exists or not). Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.",
+        "description": "Gets the environments of the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is not a UUID, is answered 400 and lists nothing. Returns 404 (`OrganizationNotFound`) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. A 403 (`MeshkitError403`) is a permission refusal, never a membership one.",
         "parameters": [
           {
             "name": "search",
@@ -3204,6 +3253,28 @@ const EnvironmentSchema: Record<string, unknown> = {
               }
             }
           },
+          "404": {
+            "description": "Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown, \"Organization not found\"."
+                    }
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal server error",
             "content": {
@@ -3228,7 +3299,7 @@ const EnvironmentSchema: Record<string, unknown> = {
         ],
         "operationId": "getEnvironmentById",
         "summary": "Get environment by ID",
-        "description": "Gets an environment by its ID within the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is not a UUID, is answered 400. Returns 403 (`MeshkitError403`) if the caller is not a live member of that organization (uniform whether the organization exists or not). Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt. For a live member, an environment outside that organization answers the same 404 as an unknown one.",
+        "description": "Gets an environment by its ID within the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is not a UUID, is answered 400. Returns 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, an environment outside that organization answers the same plain-text 404 as an unknown one. A 403 (`MeshkitError403`) is a permission refusal, never a membership one.",
         "parameters": [
           {
             "name": "environmentId",
@@ -3730,8 +3801,25 @@ const EnvironmentSchema: Record<string, unknown> = {
             }
           },
           "404": {
-            "description": "Result not found",
+            "description": "Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization.",
             "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown, \"Organization not found\"."
+                    }
+                  }
+                }
+              },
               "text/plain": {
                 "schema": {
                   "type": "string"

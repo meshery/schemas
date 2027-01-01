@@ -173,3 +173,9 @@ type CoreMeshkitError401 = core.MeshkitError
 
 // CoreMeshkitError403 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError403 = core.MeshkitError
+
+// CoreOrganizationNotFound Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type CoreOrganizationNotFound = core.OrganizationNotFoundError
+
+// CoreOrganizationOrResourceNotFound Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type CoreOrganizationOrResourceNotFound = core.OrganizationNotFoundError
