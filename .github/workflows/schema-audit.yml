@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/schema-audit.yml'
+      - '.github/workflows/notify-dependents.yml'
       - 'Makefile'
       - 'build/**'
       - 'validation/**'
@@ -26,6 +27,7 @@ on:
       - master
     paths:
       - '.github/workflows/schema-audit.yml'
+      - '.github/workflows/notify-dependents.yml'
       - 'Makefile'
       - 'build/**'
       - 'validation/**'

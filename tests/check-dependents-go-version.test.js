@@ -63,6 +63,15 @@ test("a dependent's toolchain line is the Go its bump job runs", () => {
   assert.deepEqual(findTooNew("1.27.1", [meshkit]), []);
 });
 
+test("a go or toolchain directive ending in a comment still reads", () => {
+  // The go command accepts "go 1.26.4 // comment"; reading it as no go line
+  // would fail the check for a dependent that writes one.
+  assert.deepEqual(parseGoMod("module m\n\ngo 1.26.4 // oldest supported Go\n\ntoolchain go1.27.1 // builds with\n"), {
+    go: "1.26.4",
+    toolchain: "1.27.1",
+  });
+});
+
 test("Go versions order as the go command orders them", () => {
   const ordered = ["1.26", "1.26rc1", "1.26rc2", "1.26.0", "1.26.4", "1.27", "1.27.1"];
   for (let i = 1; i < ordered.length; i++) {

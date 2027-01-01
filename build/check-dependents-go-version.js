@@ -31,8 +31,9 @@ const WORKFLOW = path.join(ROOT, ".github", "workflows", "notify-dependents.yml"
  *   "go" prefix on the toolchain name, e.g. {go: "1.26.4", toolchain: "1.27.1"}
  */
 function parseGoMod(text) {
-  const go = text.match(/^go\s+(\S+)\s*$/m);
-  const toolchain = text.match(/^toolchain\s+go(\S+)\s*$/m);
+  // A directive may end in a // comment, which the go command ignores.
+  const go = text.match(/^go\s+([^\s/]+)\s*(?:\/\/.*)?$/m);
+  const toolchain = text.match(/^toolchain\s+go([^\s/]+)\s*(?:\/\/.*)?$/m);
   return { go: go ? go[1] : null, toolchain: toolchain ? toolchain[1] : null };
 }
 
@@ -121,15 +122,18 @@ async function fetchGoMod(repository, goModPath) {
   // HEAD resolves to the default branch, the one the bump job checks out.
   const url = `https://raw.githubusercontent.com/${repository}/HEAD/${goModPath}`;
   let res;
+  let text;
   try {
+    // The signal also bounds reading the body, so both stalls end here.
     res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    text = await res.text();
   } catch (err) {
     const why = err.name === "TimeoutError" ? `no answer within ${FETCH_TIMEOUT_MS / 1000}s` : err.message;
     throw new Error(`GET ${url} failed: ${why}`);
   }
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`GET ${url} answered ${res.status} ${res.statusText}`);
-  return res.text();
+  return text;
 }
 
 async function main() {
