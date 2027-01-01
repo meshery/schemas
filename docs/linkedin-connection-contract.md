@@ -41,7 +41,7 @@ holds. When it holds none (a disconnected connection or a registered placeholder
 it asks for `metadata.lastGrants`, the grants the connection held when it was disconnected
 (see below), and where there are none for the default grant of the application the connection records,
 `posting` for the posting application and `ownFigures` for the Community Management
-application, so a reconnect that holds no grants does not cross applications (a partial grant can leave a connection that records the Community Management application holding only `posting`, and a reconnect naming no grants then requests `posting`, which the posting application issues, and is refused with `account-identity`; the caller names `ownFigures` to reconnect through the Community Management application);  a connection that records no application, or no connection
+application, so a reconnect that holds no grants does not cross applications (a partial grant can leave a connection that records the Community Management application holding only `posting`, and a reconnect naming no grants then requests `posting`, which the posting application issues, and the sign-in is stored when its verified email matches the `memberEmailDigest` the connection kept (it is refused with `account-identity` only on a mismatch or when the credential kept no digest), after which the connection records the posting application; the caller names `ownFigures` to get figures back through the Community Management application);  a connection that records no application, or no connection
 named, gets `posting`, as before grants existed. An empty, repeated or unknown value redirects with
 `linkedinError=grants-invalid` and asks LinkedIn for nothing. The server picks
 the LinkedIn application that carries the permissions: the posting application
@@ -156,7 +156,9 @@ single-use state bound to user, organization and host; sealed same-site
   connection; `metadata.userId` follows the newest credential's `memberId`.
   Within one application a connection never changes member: a sign-in whose
   `app` equals the stored credential's (`posting` when absent) and whose member
-  differs stores nothing and reports `account-identity`. LinkedIn names a member
+  differs stores nothing and reports `account-identity`, except that a sign-in
+  whose grants are `pages` alone may replace a Community Management credential
+  with another member's. LinkedIn names a member
   differently under each application, so a posting sign-in replaces the other
   application's credential only when both carry a verified email (`email_verified`
   true) and the two emails are equal when lower-cased; any other case stores

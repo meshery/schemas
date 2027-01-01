@@ -328,10 +328,9 @@ const ActivitySchema: Record<string, unknown> = {
                               "minLength": 1,
                               "maxLength": 512
                             },
-                            "x-go-type": "core.StringSlice",
+                            "x-go-type": "pq.StringArray",
                             "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
+                              "path": "github.com/lib/pq"
                             },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -954,7 +953,7 @@ const ActivitySchema: Record<string, unknown> = {
         ],
         "summary": "Create or update activities",
         "operationId": "upsertActivities",
-        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`); a write or a join that would leave a row with\nmore than 8 aliases answers 400 and writes nothing. A write whose\naddresses match two stored activities joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is\nkept with its `platformRef` and `id`. A reading date both rows hold keeps one reading under the\nexisting `readAt` rule (the newer `readAt` wins); other readings and every address move onto the\nkept row, which keeps its own fields and takes the other's only where its own is empty, and the\nkept row's `latestValues` and `latestReadingDate` are recomputed from the readings it then holds.\nThe other rows are deleted. A write answers `409`\nwhen it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\n(two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`; the same address under two subjects names two activities) answers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
+        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`); a write or a join that would leave a row with\nmore than 8 aliases answers 400 and writes nothing. A write whose\naddresses match two stored activities joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is\nkept with its `platformRef` and `id`. A reading date both rows hold keeps one reading under the\nexisting `readAt` rule (the newer `readAt` wins); other readings and every address move onto the\nkept row, which keeps its own fields and takes the other's only where its own is empty, and the\nkept row's `latestValues` and `latestReadingDate` are recomputed from the readings it then holds.\nThe other rows are deleted. A write answers `409`\nwhen it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\n(two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`, or one row's `platformRef` that is an address in another's `platformRefAliases`; the same address under two subjects names two activities) answers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
@@ -1270,10 +1269,9 @@ const ActivitySchema: Record<string, unknown> = {
                               "minLength": 1,
                               "maxLength": 512
                             },
-                            "x-go-type": "core.StringSlice",
+                            "x-go-type": "pq.StringArray",
                             "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
+                              "path": "github.com/lib/pq"
                             },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -2730,10 +2728,9 @@ const ActivitySchema: Record<string, unknown> = {
               "minLength": 1,
               "maxLength": 512
             },
-            "x-go-type": "core.StringSlice",
+            "x-go-type": "pq.StringArray",
             "x-go-type-import": {
-              "path": "github.com/meshery/schemas/models/core",
-              "name": "core"
+              "path": "github.com/lib/pq"
             },
             "x-go-type-skip-optional-pointer": true,
             "x-oapi-codegen-extra-tags": {
@@ -3400,10 +3397,9 @@ const ActivitySchema: Record<string, unknown> = {
                     "minLength": 1,
                     "maxLength": 512
                   },
-                  "x-go-type": "core.StringSlice",
+                  "x-go-type": "pq.StringArray",
                   "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
+                    "path": "github.com/lib/pq"
                   },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {
@@ -3698,10 +3694,9 @@ const ActivitySchema: Record<string, unknown> = {
                     "minLength": 1,
                     "maxLength": 512
                   },
-                  "x-go-type": "core.StringSlice",
+                  "x-go-type": "pq.StringArray",
                   "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
+                    "path": "github.com/lib/pq"
                   },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {

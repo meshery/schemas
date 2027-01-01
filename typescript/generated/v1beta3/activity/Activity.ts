@@ -50,7 +50,7 @@ export interface paths {
          *     when it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its
          *     stored value. A subject or content item that is not the organization's
          *     answers 404. All rows are written or none; a row named twice in one batch
-         *     (two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`; the same address under two subjects names two activities) answers 400. Authorization: a live member of the session organization, the
+         *     (two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`, or one row's `platformRef` that is an address in another's `platformRefAliases`; the same address under two subjects names two activities) answers 400. Authorization: a live member of the session organization, the
          *     rule of the ledger writes these replace.
          */
         post: operations["upsertActivities"];

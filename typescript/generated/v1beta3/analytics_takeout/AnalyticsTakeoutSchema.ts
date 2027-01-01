@@ -694,10 +694,9 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                               "minLength": 1,
                               "maxLength": 512
                             },
-                            "x-go-type": "core.StringSlice",
+                            "x-go-type": "pq.StringArray",
                             "x-go-type-import": {
-                              "path": "github.com/meshery/schemas/models/core",
-                              "name": "core"
+                              "path": "github.com/lib/pq"
                             },
                             "x-go-type-skip-optional-pointer": true,
                             "x-oapi-codegen-extra-tags": {
@@ -2637,10 +2636,9 @@ const AnalyticsTakeoutSchema: Record<string, unknown> = {
                     "minLength": 1,
                     "maxLength": 512
                   },
-                  "x-go-type": "core.StringSlice",
+                  "x-go-type": "pq.StringArray",
                   "x-go-type-import": {
-                    "path": "github.com/meshery/schemas/models/core",
-                    "name": "core"
+                    "path": "github.com/lib/pq"
                   },
                   "x-go-type-skip-optional-pointer": true,
                   "x-oapi-codegen-extra-tags": {

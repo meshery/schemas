@@ -1461,7 +1461,7 @@ paths:
         Where it has none, the server uses the application the connection
         records (`metadata.app`) and requests that application's grants:
         `posting` for the posting application, `ownFigures` for the Community
-        Management application, so a reconnect that holds no grants does not cross applications; a partial grant can leave a connection that records the Community Management application holding only `posting`, and a reconnect naming no grants then requests `posting`, which the posting application issues, and is refused with `account-identity`; the caller names `ownFigures` to reconnect through the Community Management application. A connection that records no application, and a call
+        Management application, so a reconnect that holds no grants does not cross applications; a partial grant can leave a connection that records the Community Management application holding only `posting`, and a reconnect naming no grants then requests `posting`, which the posting application issues, and the sign-in is stored when its verified email matches the `memberEmailDigest` the connection kept (it is refused with `account-identity` only on a mismatch or when the credential kept no digest), after which the connection records the posting application; the caller names `ownFigures` to get figures back through the Community Management application. A connection that records no application, and a call
         naming no connection, get `posting`, what this operation requested before grants
         existed. A request for `ownFigures` or `pages` that names no
         connection, or names one that holds no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection disconnected from the
@@ -1570,7 +1570,8 @@ paths:
         same application (`app`, `posting` when absent) and LinkedIn names a
         different member, nothing is stored and the reason is
         `account-identity`: a connection never changes member within one
-        application. LinkedIn names a member differently for each application,
+        application, except that a sign-in whose grants are `pages` alone may
+        replace a Community Management credential with another member's (below). LinkedIn names a member differently for each application,
         so a posting sign-in replaces a credential from the other application
         only when both carry a verified email (`email_verified` true) and the
         two emails are equal when lower-cased; otherwise nothing is stored and

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/lib/pq"
 
 	"github.com/meshery/schemas/models/v1beta3/activity"
 	"github.com/meshery/schemas/models/v1beta3/activity_reading"
@@ -329,5 +330,10 @@ func TestActivityPlatformRefAliases(t *testing.T) {
 	filter := mustLoadAPISpec(t, analyticsHistoryRoot+"/activity/api.yml").Components.Parameters["platformRef"]
 	if filter == nil || !strings.Contains(filter.Value.Description, "`platformRefAliases`") {
 		t.Error("the platformRef filter must say it matches an alias")
+	}
+	// A store that uses the generated model writes the column through the
+	// column type's Value and reads it through its Scan.
+	if got, want := reflect.TypeOf(activity.Activity{}.PlatformRefAliases), reflect.TypeOf(pq.StringArray{}); got != want {
+		t.Errorf("Activity.PlatformRefAliases is %v; it must be %v, a Postgres text[] the driver scans", got, want)
 	}
 }

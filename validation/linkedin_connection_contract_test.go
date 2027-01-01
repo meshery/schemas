@@ -545,7 +545,7 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"the one `startLinkedInAuthorization` sealed as",
 		"LinkedIn names a member",
 		"differently for each of two applications",
-		"a connection never changes member within one application",
+		"a connection never changes member within one application, except that a sign-in whose grants are `pages` alone may replace a Community Management credential with another member's",
 		"a posting sign-in replaces a credential from the other application only when both carry a verified email (`email_verified` true)",
 		"equal when lower-cased",
 		"`memberEmailDigest`",
@@ -600,7 +600,7 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 		},
 		"start reconnect asks for the last grants": {
 			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
-			[]string{"requests `metadata.lastGrants`, the grants the connection held when it was disconnected", "a reconnect that holds no grants does not cross applications; a partial grant can leave a connection that records the Community Management application holding only `posting`"},
+			[]string{"requests `metadata.lastGrants`, the grants the connection held when it was disconnected", "a reconnect that holds no grants does not cross applications; a partial grant can leave a connection that records the Community Management application holding only `posting`", "is stored when its verified email matches the `memberEmailDigest` the connection kept (it is refused with `account-identity` only on a mismatch or when the credential kept no digest)"},
 		},
 		"disconnect records the grants it removes": {
 			[]string{"paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post"},
