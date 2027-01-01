@@ -136,12 +136,19 @@ func TestRiskDefaultsContract(t *testing.T) {
 	}
 }
 
-// Cloud answers SSO members without a last name, so the schema must not
-// require one on either the user or the identity the hosted getUser returns.
+// A member whose identity provider supplies no last name has none, so the
+// schema must not require one on the v1beta2 user or on the identity the
+// hosted getUser returns, which is the v1beta3 UserIdentity since v1beta3 owns
+// getUser. The v1beta3 User requires lastName because its model always sends
+// it, empty when there is none, so a projection could otherwise require it too.
 func TestUserLastNameIsOptional(t *testing.T) {
-	doc := loadOpenAPIDocument(t, repoRootDir(t)+"/"+userV1beta2ApiSpec)
-	for _, name := range []string{"User", "UserIdentity"} {
-		node := mustLookup(t, doc, "components", "schemas", name)
+	for _, c := range []struct{ spec, name string }{
+		{userV1beta2ApiSpec, "User"},
+		{userV1beta2ApiSpec, "UserIdentity"},
+		{userV1beta3Spec, "UserIdentity"},
+	} {
+		name := c.name
+		node := mustLookup(t, loadOpenAPIDocument(t, repoRootDir(t)+"/"+c.spec), "components", "schemas", name)
 		if name == "User" {
 			tags := mustLookup(t, node, "properties", "lastName", "x-oapi-codegen-extra-tags")
 			if got := mustValue(tags, "json"); got != "lastName,omitempty" {
@@ -150,11 +157,11 @@ func TestUserLastNameIsOptional(t *testing.T) {
 		}
 		for _, r := range requiredList(t, node) {
 			if r == "lastName" {
-				t.Errorf("%s requires lastName", name)
+				t.Errorf("%s %s requires lastName", c.spec, name)
 			}
 		}
 		if mustValue(mustLookup(t, node, "properties", "lastName"), "type") != "string" {
-			t.Errorf("%s.lastName must stay a string property", name)
+			t.Errorf("%s %s.lastName must stay a string property", c.spec, name)
 		}
 	}
 }
