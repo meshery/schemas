@@ -17,6 +17,17 @@ components:
       $ref: "./relationship.yaml"
 
     # Reusable schema components from selector definitions
+    VersionConstraintString:
+      type: string
+      minLength: 1
+      maxLength: 102
+      pattern: "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
+      description: |
+        Semantic version or comparison constraint for relationship selector
+        matching. Supports wildcard `*`, exact versions (`v1.25.2`, `1.25.2`),
+        and operator-prefixed constraints (`>v1.25.2`, `>=v1.25.2`, `<v1.25.2`,
+        `<=v1.25.2`), with optional pre-release and build metadata suffixes.
+
     MutatorRef:
       type: array
       description: |
@@ -184,6 +195,15 @@ components:
           x-go-type: RelationshipDefinitionSelectorsPatch
           x-oapi-codegen-extra-tags:
             json: "patch"
+        version:
+          $ref: "#/components/schemas/VersionConstraintString"
+          x-go-type: VersionConstraintString
+          description: |
+            Optional version constraint for matching target component versions
+            in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+            or `*`).
+          x-oapi-codegen-extra-tags:
+            json: "version,omitempty"
 
     Selector:
       type: object
