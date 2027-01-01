@@ -161,11 +161,11 @@ func getUserSchema(t *testing.T) *openapi3.Schema {
 	return resp.Value.Content.Get("application/json").Schema.Value
 }
 
-// Production Meshery Cloud rows (non-deleted users, read at the end of 2026):
-// of 18,550, bio was NULL for 6,929, socials for 7,000 and country and region
-// for 897 each, while avatar_url is NOT NULL and was the empty string for
-// 7,816. The generated User tags these fields without omitempty, so a NULL
-// column reaches the wire as null and an unset avatar as "". Meshery Cloud's
+// Meshery Cloud reads bio, socials, country and region from nullable columns
+// that many production rows leave NULL, while avatar_url is NOT NULL and is
+// often the empty string. The generated User tags these fields without
+// omitempty, so a NULL column reaches the wire as null and an unset avatar as
+// "". Meshery Cloud's
 // getUser also lists the social sign-ins linked to the session's account
 // (GetLinkedSocialAccountsForTheUser: github, google) as linkedAccounts.
 func TestGetUserResponseAcceptsServedNullsAndLinkedAccounts(t *testing.T) {

@@ -523,8 +523,8 @@ components:
         `outputSchema` of getUser): a projection of User that keeps the
         user's id and name, the selected organization and the organization
         memberships with role names, and drops every other personal detail
-        (email, avatar, bio, location, socials, login and terms times,
-        provider) and every other preference (dashboards, Grafana and
+        (email, avatar, bio, location, socials, linked sign-in providers,
+        login and terms times, provider) and every other preference (dashboards, Grafana and
         Prometheus settings and their URLs, remote provider preferences).
       additionalProperties: false
       required:

@@ -101,7 +101,7 @@ requires an object output schema. The projections today:
 
 | Tool | `outputSchema` | What a model never sees |
 | --- | --- | --- |
-| `getUser` | `UserIdentity` | email, avatar, bio, location, socials, login and terms times, provider, every preference but `selectedOrganizationId` (Grafana and Prometheus settings and URLs included), teams |
+| `getUser` | `UserIdentity` | email, avatar, bio, location, socials, linked sign-in providers (`linkedAccounts`), login and terms times, provider, every preference but `selectedOrganizationId` (Grafana and Prometheus settings and URLs included), teams |
 | `getOrgs` | `OrganizationSummaryPage` | the open invitation id (`inviteId`), the custom domain, owner, location and metadata Cloud serves on the row |
 | `getWorkspaces`, `getWorkspaceById` | `WorkspaceSummaryPage`, `WorkspaceSummary` | the owner's name, email and avatar, and the free-form metadata |
 | `getProfileConnections` | `ProfileConnectionSummaryPage` | each linked connection's URL, description, metadata and credential reference, whoever registered it |
