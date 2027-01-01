@@ -2303,7 +2303,7 @@ const SnapshotShareSchema: Record<string, unknown> = {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "The catalog `activity` key the post is ranked by."
+                                  "description": "The catalog `activity` key the post is ranked by, the same for every post of the subject's list."
                                 },
                                 "value": {
                                   "type": "number",
@@ -3735,7 +3735,7 @@ const SnapshotShareSchema: Record<string, unknown> = {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "The catalog `activity` key the post is ranked by."
+                        "description": "The catalog `activity` key the post is ranked by, the same for every post of the subject's list."
                       },
                       "value": {
                         "type": "number",
@@ -3988,7 +3988,7 @@ const SnapshotShareSchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64,
-                  "description": "The catalog `activity` key the post is ranked by."
+                  "description": "The catalog `activity` key the post is ranked by, the same for every post of the subject's list."
                 },
                 "value": {
                   "type": "number",

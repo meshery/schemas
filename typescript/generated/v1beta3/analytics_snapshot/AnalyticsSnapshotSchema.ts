@@ -1247,7 +1247,7 @@ const AnalyticsSnapshotSchema: Record<string, unknown> = {
                               "topActivities": {
                                 "type": "array",
                                 "maxItems": 10,
-                                "description": "The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them.",
+                                "description": "The subject's most active posts of the range, largest `value` first; empty when no post of the range carries a ranking figure. A post belongs to the range by the UTC day of its `publishedAt`, else the day it was stored, inside the plan's history window. Every post of one list is ranked by the same figure: of the figures `top_activity_ranking.json` in this construct lists for the subject's platform and kind, the one the most of those posts carry, the earlier listed one on a tie. A post without that figure is not ranked. Posts of equal `value` are ordered by `platformRef` in byte order. A snapshot share shows these and nothing of a post beyond them.",
                                 "items": {
                                   "x-go-type": "AnalyticsReportActivity",
                                   "type": "object",
@@ -1278,7 +1278,7 @@ const AnalyticsSnapshotSchema: Record<string, unknown> = {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 64,
-                                      "description": "The catalog `activity` key the post is ranked by."
+                                      "description": "The catalog `activity` key the post is ranked by, the same for every post of the subject's list."
                                     },
                                     "value": {
                                       "type": "number",
@@ -3038,7 +3038,7 @@ const AnalyticsSnapshotSchema: Record<string, unknown> = {
                     "topActivities": {
                       "type": "array",
                       "maxItems": 10,
-                      "description": "The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them.",
+                      "description": "The subject's most active posts of the range, largest `value` first; empty when no post of the range carries a ranking figure. A post belongs to the range by the UTC day of its `publishedAt`, else the day it was stored, inside the plan's history window. Every post of one list is ranked by the same figure: of the figures `top_activity_ranking.json` in this construct lists for the subject's platform and kind, the one the most of those posts carry, the earlier listed one on a tie. A post without that figure is not ranked. Posts of equal `value` are ordered by `platformRef` in byte order. A snapshot share shows these and nothing of a post beyond them.",
                       "items": {
                         "x-go-type": "AnalyticsReportActivity",
                         "type": "object",
@@ -3069,7 +3069,7 @@ const AnalyticsSnapshotSchema: Record<string, unknown> = {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "The catalog `activity` key the post is ranked by."
+                            "description": "The catalog `activity` key the post is ranked by, the same for every post of the subject's list."
                           },
                           "value": {
                             "type": "number",

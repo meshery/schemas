@@ -291,7 +291,7 @@ export interface components {
                     title?: string;
                     /** @description The post's public link, when it has one. */
                     link?: string;
-                    /** @description The catalog `activity` key the post is ranked by. */
+                    /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
                     key: string;
                     /**
                      * Format: double
@@ -359,7 +359,7 @@ export interface components {
                 title?: string;
                 /** @description The post's public link, when it has one. */
                 link?: string;
-                /** @description The catalog `activity` key the post is ranked by. */
+                /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
                 key: string;
                 /**
                  * Format: double
@@ -1540,7 +1540,7 @@ export interface operations {
                                 title?: string;
                                 /** @description The post's public link, when it has one. */
                                 link?: string;
-                                /** @description The catalog `activity` key the post is ranked by. */
+                                /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
                                 key: string;
                                 /**
                                  * Format: double
