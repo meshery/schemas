@@ -196,6 +196,17 @@ async function loadCSV(source, options = {}) {
   }
 
   if (isUrl(source)) {
+    // A published link already selects its tab, so a different --gid cannot
+    // be applied to it. Fail loudly rather than read the wrong tab.
+    if (isGoogleSheetsUrl(source) && options.gid) {
+      const urlGid = new URL(source).searchParams.get("gid");
+      if (String(options.gid) !== urlGid) {
+        throw new Error(
+          `gid ${options.gid} does not match the published Google Sheets URL` +
+            `${urlGid ? ` (gid=${urlGid})` : ""}. Publish the tab you want and pass its URL instead.`,
+        );
+      }
+    }
     logger.step(`Downloading CSV from: ${source}`);
     return downloadUrl(source);
   }

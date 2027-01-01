@@ -61,3 +61,28 @@ test("an edit URL with #gid= exports the selected tab", () => {
     "https://docs.google.com/spreadsheets/d/abc/export?format=csv&gid=7",
   );
 });
+
+test("loadCSV rejects a --gid not selected by the published URL query", async (t) => {
+  const get = t.mock.method(https, "get", () => {
+    throw new Error("unexpected download");
+  });
+  const withoutTab = PUBLISHED_URL.replace("gid=829069645&", "");
+
+  for (const url of [PUBLISHED_URL, withoutTab, `${withoutTab}#gid=123`]) {
+    await assert.rejects(loadCSV(url, { gid: "123" }), /gid 123 does not match/);
+  }
+  assert.equal(get.mock.callCount(), 0);
+});
+
+test("loadCSV downloads a published URL when --gid matches its tab", async (t) => {
+  const csv = "name,role\nAda,admin\n";
+  const get = t.mock.method(https, "get", (url, options, callback) => {
+    const response = Readable.from([Buffer.from(csv)]);
+    response.statusCode = 200;
+    callback(response);
+    return new EventEmitter();
+  });
+
+  assert.equal(await loadCSV(PUBLISHED_URL, { gid: "829069645" }), csv);
+  assert.equal(get.mock.calls[0].arguments[0], PUBLISHED_URL);
+});
