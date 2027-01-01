@@ -66,7 +66,7 @@ const WorkspaceSchema: Record<string, unknown> = {
         ],
         "operationId": "getWorkspaces",
         "summary": "Get all workspaces",
-        "description": "Gets all workspaces accessible to the current user. Returns 403 (`MeshkitError403`) if the caller is not a live member of the active organization context. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.",
+        "description": "Gets all workspaces accessible to the current user. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.",
         "parameters": [
           {
             "name": "search",
@@ -418,6 +418,16 @@ const WorkspaceSchema: Record<string, unknown> = {
               }
             }
           },
+          "404": {
+            "description": "Result not found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal server error",
             "content": {
@@ -675,7 +685,7 @@ const WorkspaceSchema: Record<string, unknown> = {
         ],
         "operationId": "getWorkspaceById",
         "summary": "Get a workspace by ID",
-        "description": "Gets a workspace by its ID. Returns 403 (`MeshkitError403`) if the caller is not a live member of the active organization context. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt; the response is the same whether the organization exists or not.",
+        "description": "Gets a workspace by its ID. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist or a workspace the caller cannot see. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.",
         "parameters": [
           {
             "name": "workspaceId",
