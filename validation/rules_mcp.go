@@ -134,7 +134,7 @@ func checkRule48(filePath string, doc *openapi3.T, opts AuditOptions) []Violatio
 // every version, which is what the OpenAPI bundler merges. Unlike
 // walkValidatedConstructSpecs it does not keep only the newest version of
 // each construct: an operation can still be served from an older version of a
-// construct whose newest version does not define it (getUser, in v1beta2/user).
+// construct whose newest version does not define it (getUsersForOrg, in v1beta2/user).
 // A spec that fails to load is still visited, with a nil doc and the load
 // error, so callers can report it: its operations go unchecked, and silently
 // skipping it would leave them that way. Only a spec that loads and carries

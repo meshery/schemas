@@ -135,6 +135,8 @@ lookbacks of its figures. When a profile has gone unread for 3 days it emails th
 account owner the figures at risk and the date each is lost; one reminder
 follows. `Preference.unreadProfileEmail` turns the email off. If absent it is on,
 on every plan. Turning it off sends no further warning and recalls nothing sent.
+`getUser` returns it typed, under `preferences`, and `updateUserPreferences`
+sets it.
 
 ## Authorization and what is not here
 

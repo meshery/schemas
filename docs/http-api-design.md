@@ -312,7 +312,9 @@ move a route to a later version:
 ```
 
 See [`docs/agent-approval-preference.md`](agent-approval-preference.md#where-the-route-is-declared)
-for the route that uses this rule.
+for the routes that use this rule (`updateUserPreferences` and `getUser`). An
+owned operation that carries `x-mcp` carries it on the owning declaration only:
+the hosted MCP tool list allows one annotation per `operationId`.
 
 ## GitHub integration: verified installations
 
