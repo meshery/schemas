@@ -202,6 +202,44 @@ paths:
         "500":
           $ref: "#/components/responses/500"
 
+  /api/workspaces/{workspaceId}/transfer:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - workspaces
+      operationId: transferWorkspaceOwnership
+      summary: Transfer workspace ownership
+      description: >-
+        Transfers ownership of a workspace to another user
+        without changing its organization or existing resource
+        assignments. This operation is planned for Meshery Cloud
+        (meshery/schemas#1031).
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../../v1beta2/core/api.yml#/components/schemas/OwnershipTransferPayload"
+      responses:
+        "200":
+          description: Workspace after ownership transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
   /api/workspaces/{workspaceId}/teams:
     get:
       x-internal: ["cloud", "meshery"]
