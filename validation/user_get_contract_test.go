@@ -48,7 +48,7 @@ func TestGetUserOwnedByV1beta3(t *testing.T) {
 	if prefs == nil || prefs.Value != schemaOf(t, doc, "Preference") {
 		t.Fatal("getUser 200 preferences must resolve to the v1beta3 Preference")
 	}
-	for _, field := range []string{"unreadProfileEmail", "shareActivityPublicly"} {
+	for _, field := range []string{"unreadProfileEmail", "shareActivityPublicly", "agentsActWithoutApproval"} {
 		p := prefs.Value.Properties[field]
 		if p == nil || p.Value == nil || !p.Value.Type.Is("boolean") {
 			t.Errorf("getUser 200 preferences.%s must be a declared boolean", field)
