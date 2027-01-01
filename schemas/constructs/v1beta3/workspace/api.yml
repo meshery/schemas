@@ -212,15 +212,13 @@ paths:
       security:
         - jwt: []
       description: >-
-        Planned Meshery Cloud operation for handing off a workspace to another
-        user before account deletion. The transfer preserves the workspace's
-        organization and existing assignments. Meshery Cloud must authorize
-        the authenticated caller to transfer this workspace to the specified
-        recipient before changing ownership or returning workspace details.
-        Whether a non-owner may transfer a workspace, which organization-scoped
-        permission authorizes the transfer, and whether the recipient must be a
-        current member of that organization are pending maintainer confirmation
-        in [meshery/schemas#1031](https://github.com/meshery/schemas/issues/1031#issuecomment-8279236728).
+        Transfers ownership of a workspace to another user without changing
+        its organization or existing resource assignments. The authenticated
+        caller must be the current workspace owner or have the Transfer
+        Workspace Ownership RBAC permission for this workspace. Meshery Cloud
+        must verify the caller's authority and the recipient's eligibility
+        before changing ownership or returning workspace details. This
+        operation is planned for Meshery Cloud (layer5io/meshery-cloud#5621).
       parameters:
         - $ref: "#/components/parameters/workspaceId"
       requestBody:
