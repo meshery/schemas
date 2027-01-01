@@ -209,11 +209,14 @@ paths:
         - workspaces
       operationId: transferWorkspaceOwnership
       summary: Transfer workspace ownership
+      security:
+        - jwt: []
       description: >-
-        Transfers ownership of a workspace to another user
-        without changing its organization or existing resource
-        assignments. This operation is planned for Meshery Cloud
-        (meshery/schemas#1031).
+        Transfers ownership of a workspace to another user. The caller must
+        be authenticated and authorized to transfer ownership of this workspace.
+        The transfer preserves the workspace's organization and existing
+        resource assignments. This operation is planned for Meshery Cloud.
+        Related to #1031.
       parameters:
         - $ref: "#/components/parameters/workspaceId"
       requestBody:
