@@ -122,12 +122,20 @@ function resolvePinnedOapiCodegen(env = process.env) {
 
   const version = parseVersion(output);
   if (version !== pinned) {
+    const installDir = goInstallDir(env);
+    const foundDir = path.dirname(found);
+    // Installing replaces the refused copy only when it is the one in the go
+    // install directory; a copy elsewhere on PATH would be found first again.
+    const afterInstall =
+      path.resolve(foundDir) === path.resolve(installDir)
+        ? `(it replaces the copy in ${installDir}), or put a ${pinned} copy earlier on PATH.`
+        : `It installs into ${installDir}, which must then come before ${foundDir} on PATH; ` +
+          `or put another ${pinned} copy earlier on PATH.`;
     throw new Error(
       `oapi-codegen at ${found} is ${version || "of an unknown version"}, but generation requires ${pinned}, ` +
         `the version the committed models and CI use; another version regenerates every model differently ` +
         `and can produce code that does not compile. ` +
-        `Install the pinned version with: ${installCommand()} ` +
-        `(it replaces the copy in ${goInstallDir(env)}), or put a ${pinned} copy earlier on PATH.`,
+        `Install the pinned version with: ${installCommand()} ${afterInstall}`,
     );
   }
 

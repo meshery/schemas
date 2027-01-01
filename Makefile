@@ -386,4 +386,10 @@ endif
 	elif [ "$$(oapi-codegen --version 2>/dev/null | tail -n 1)" != "$(OAPI_CODEGEN_VERSION)" ]; then \
 		echo "Warning: $$(command -v oapi-codegen) is not oapi-codegen $(OAPI_CODEGEN_VERSION); Go generation will refuse it."; \
 		echo "Install the pinned version with: go install $(OAPI_CODEGEN_MODULE)@$(OAPI_CODEGEN_VERSION)"; \
+		found_dir="$$(dirname "$$(command -v oapi-codegen)")"; \
+		install_dir="$$(go env GOBIN)"; \
+		[ -n "$$install_dir" ] || install_dir="$$(go env GOPATH | cut -d: -f1)/bin"; \
+		if [ "$$found_dir" != "$$install_dir" ]; then \
+			echo "It installs into $$install_dir, which must then come before $$found_dir on PATH."; \
+		fi; \
 	fi

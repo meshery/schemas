@@ -57,6 +57,23 @@ test("a newer oapi-codegen is refused with its path, the pin and the pinned inst
   });
 });
 
+test("a refused copy outside the go install directory says that directory must come first on PATH", { skip }, () => {
+  withDirs((dir) => {
+    const elsewhere = dir("usr-local-bin");
+    installStandIn(elsewhere, "v2.9.0");
+    const gobin = dir("gobin");
+
+    assert.throws(
+      () => resolvePinnedOapiCodegen({ PATH: elsewhere, GOBIN: gobin }),
+      (err) => {
+        assert.ok(err.message.includes(`installs into ${gobin}, which must then come before ${elsewhere} on PATH`), err.message);
+        assert.ok(!err.message.includes("replaces the copy"), err.message);
+        return true;
+      },
+    );
+  });
+});
+
 test("a source-built oapi-codegen reporting (devel) is refused", { skip }, () => {
   withDirs((dir) => {
     const bin = dir("bin");
