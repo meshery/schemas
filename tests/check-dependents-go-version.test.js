@@ -28,12 +28,24 @@ replace (
 )
 `;
 
-test("reads every module notify-dependents bumps from the workflow", () => {
+test("reads the go.mod each bump job sets up Go from", () => {
+  // bump-meshery also bumps server/policies/wasm, on the Go of meshery's root
+  // go.mod, so a nested go line that lags root must not be compared.
   assert.deepEqual(dependentModules(workflow), [
     { job: "bump-meshery", repository: "meshery/meshery", path: "go.mod" },
-    { job: "bump-meshery", repository: "meshery/meshery", path: "server/policies/wasm/go.mod" },
     { job: "bump-meshkit", repository: "meshery/meshkit", path: "go.mod" },
   ]);
+});
+
+test("follows a bump job's setup-go go-version-file", () => {
+  const moved = structuredClone(workflow);
+  const setupGo = moved.jobs["bump-meshery"].steps.find((s) => s.uses.startsWith("actions/setup-go@"));
+  setupGo.with["go-version-file"] = "server/policies/wasm/go.mod";
+  assert.deepEqual(dependentModules(moved)[0], {
+    job: "bump-meshery",
+    repository: "meshery/meshery",
+    path: "server/policies/wasm/go.mod",
+  });
 });
 
 test("a go line newer than a dependent's Go is reported, as in the v1.3.180 failure", () => {

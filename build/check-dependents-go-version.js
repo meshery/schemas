@@ -9,7 +9,7 @@
  * github.com/meshery/schemas@<version>`. If schemas' go line is newer than
  * that Go, the bump fails with "requires go >= X (running go Y;
  * GOTOOLCHAIN=local)" and no bump pull request opens. This check reads the
- * same dependents and go.mod files from that workflow and fails before merge
+ * go.mod files those bump jobs set up Go from and fails before merge
  * instead of after the release.
  *
  * Usage:
@@ -71,8 +71,10 @@ function bumpJobGoVersion(goMod) {
 }
 
 /**
- * List the modules notify-dependents bumps: each bump job's checked-out
- * repository and every go.mod its pull request adds.
+ * List the go.mod each bump job sets up Go from: its checked-out repository
+ * and the go-version-file of its actions/setup-go step. A job that bumps a
+ * nested module too (bump-meshery's server/policies/wasm) runs it on that
+ * same Go, so the nested module's own go line does not decide the job's Go.
  * @param {object} workflow - parsed notify-dependents.yml
  * @returns {{job: string, repository: string, path: string}[]}
  */
@@ -81,15 +83,11 @@ function dependentModules(workflow) {
   for (const [job, spec] of Object.entries(workflow.jobs ?? {})) {
     const steps = spec.steps ?? [];
     const checkout = steps.find((s) => String(s.uses ?? "").startsWith("actions/checkout@") && s.with?.repository);
-    const pr = steps.find((s) => String(s.uses ?? "").startsWith("peter-evans/create-pull-request@"));
-    if (!checkout || !pr) continue;
-    const goMods = String(pr.with?.["add-paths"] ?? "")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line === "go.mod" || line.endsWith("/go.mod"));
-    for (const goModPath of goMods) {
-      modules.push({ job, repository: checkout.with.repository, path: goModPath });
-    }
+    const setupGo = steps.find((s) => String(s.uses ?? "").startsWith("actions/setup-go@"));
+    if (!checkout || !setupGo) continue;
+    const goModPath = setupGo.with?.["go-version-file"];
+    if (!goModPath) throw new Error(`${job}: setup-go names no go-version-file to compare against`);
+    modules.push({ job, repository: checkout.with.repository, path: goModPath });
   }
   return modules;
 }
@@ -133,11 +131,7 @@ async function main() {
   const dependents = [];
   for (const m of modules) {
     const text = await fetchGoMod(m.repository, m.path);
-    if (text === null) {
-      // The bump jobs skip a nested module whose go.mod is gone.
-      console.log(`skip ${m.repository}/${m.path}: not on the default branch`);
-      continue;
-    }
+    if (text === null) throw new Error(`${m.repository} has no ${m.path} on its default branch for ${m.job}'s setup-go`);
     const goMod = parseGoMod(text);
     console.log(`${m.repository}/${m.path}: bump job runs Go ${bumpJobGoVersion(goMod) ?? "(none)"}`);
     dependents.push({ ...m, goMod });

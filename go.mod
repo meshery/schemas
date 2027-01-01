@@ -2,8 +2,8 @@ module github.com/meshery/schemas
 
 // The go line is the oldest Go every module that imports schemas must run:
 // notify-dependents bumps meshery/meshery (with server/policies/wasm) and
-// meshery/meshkit on their own go line with GOTOOLCHAIN=local, so raising it
-// above theirs fails those bumps. Raise it only after they have; the toolchain
+// meshery/meshkit on the Go their root go.mod names, with GOTOOLCHAIN=local,
+// so raising it above theirs fails those bumps. Raise it only after they have; the toolchain
 // line picks the Go that builds schemas itself and never reaches consumers.
 go 1.26.4
 
