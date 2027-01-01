@@ -366,6 +366,11 @@ func auditEntitySchemas(constructDir string, opts AuditOptions,
 			addViolation(result, v, baseline)
 		}
 
+		// Rule 54: soft-delete (deletedAt / deleted_at) must use core.NullTime.
+		for _, v := range checkRule54ForEntity(relPath, entity, opts) {
+			addViolation(result, v, baseline)
+		}
+
 		// Rules 37–41: property-constraint advisories.
 		for _, v := range checkEntityPropertyConstraints(relPath, entity, opts) {
 			addViolation(result, v, baseline)
@@ -485,7 +490,7 @@ func auditAPISpec(apiYmlPath, constructDir string, opts AuditOptions,
 		checkRule36,
 		checkRule42, checkRule43, checkRule44,
 		checkRule45ForAPI, checkRule47,
-		checkRule50, checkRule51,
+		checkRule50, checkRule51, checkRule54ForAPI,
 	}
 
 	for _, check := range ruleChecks {
