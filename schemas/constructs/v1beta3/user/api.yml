@@ -507,9 +507,11 @@ components:
           x-go-name: ID
         firstName:
           type: string
+          maxLength: 200
           description: User's first name.
         lastName:
           type: string
+          maxLength: 300
           description: User's last name. Absent for a member whose identity provider supplies none (for example an SSO member).
         preferences:
           $ref: "#/components/schemas/UserIdentityPreferences"
@@ -577,9 +579,11 @@ components:
           x-go-name: ID
         name:
           type: string
+          maxLength: 500
           description: Name of the organization.
         description:
           type: string
+          maxLength: 2000
           description: Human readable description of the organization.
         roleNames:
           type: array
