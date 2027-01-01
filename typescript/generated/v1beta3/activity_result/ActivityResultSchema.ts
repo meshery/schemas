@@ -277,7 +277,7 @@ const ActivityResultSchema: Record<string, unknown> = {
                               },
                               "computer": {
                                 "type": "string",
-                                "description": "Host name of the computer whose run delivered or attempted it.",
+                                "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
                                 "maxLength": 255,
                                 "nullable": true
                               },
@@ -1639,7 +1639,7 @@ const ActivityResultSchema: Record<string, unknown> = {
                     },
                     "computer": {
                       "type": "string",
-                      "description": "Host name of the computer whose run delivered or attempted it.",
+                      "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
                       "maxLength": 255,
                       "nullable": true
                     },
@@ -2145,7 +2145,7 @@ const ActivityResultSchema: Record<string, unknown> = {
               },
               "computer": {
                 "type": "string",
-                "description": "Host name of the computer whose run delivered or attempted it.",
+                "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
                 "maxLength": 255,
                 "nullable": true
               },
@@ -2623,7 +2623,7 @@ const ActivityResultSchema: Record<string, unknown> = {
           },
           "computer": {
             "type": "string",
-            "description": "Host name of the computer whose run delivered or attempted it.",
+            "description": "Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it.",
             "maxLength": 255,
             "nullable": true
           },

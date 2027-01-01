@@ -17,6 +17,7 @@ export const CoreConnectionKinds = {
   prometheus: "prometheus",
   grafana: "grafana",
   github: "github",
+  runner: "runner",
 } as const;
 
 export type CoreConnectionKind =

@@ -137,6 +137,11 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"multi-profile post", base("post", map[string]any{"profile": "alice,bob", "driverMode": "extension"}), false},
 		{"re-arm with a precondition", with(with(with(base("report", nil), "status", "scheduled"), "retryCount", 0), "expectedUpdatedAt", "2026-12-06T11:59:00Z"), false},
 		{"cancel", with(base("report", nil), "status", "cancelled"), false},
+		// The YouTube subscribe (docs/schedule-contract.md, The YouTube subscribe):
+		// scheduled on the API route only, one profile, channels named by ID or URL.
+		{"subscribe a channel by ID", base("subscribe", map[string]any{"profile": "kate", "platform": "youtube", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), false},
+		{"subscribe a channel by handle URL", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "https://www.youtube.com/@mkbhd", "verbose": true}}), false},
+		{"dry-run subscribe on every platform", with(base("subscribe", map[string]any{"profile": "kate", "platform": "all", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), "dryRun", true), false},
 		// Blowhorn's keyword watch (docs/schedule-contract.md, The keyword watch):
 		// the writes its scheduler builds for a watch, on each platform it runs on.
 		{"watch a subreddit with reddit consent", with(base("watch", map[string]any{"profile": "kate", "platform": "reddit", "driverMode": "default", "args": map[string]any{"query": "retry storm", "subreddit": "kubernetes", "sort": "top", "window": "week", "limit": 25, "redditConsent": true}}), "recurrence", "daily"), false},
@@ -177,6 +182,30 @@ func TestSchedulePayloadExamples(t *testing.T) {
 		{"createdByClient is server-managed", with(base("report", nil), "createdByClient", "app"), true},
 		{"lastOutcome is server-managed", with(base("report", nil), "lastOutcome", "completed"), true},
 		{"lastOutcomeEventId is server-managed", with(base("report", nil), "lastOutcomeEventId", "00000000-0000-0000-0000-000000000001"), true},
+		{"subscribe without args", base("subscribe", map[string]any{"profile": "kate", "platform": "youtube"}), true},
+		// Proof recording (docs/schedule-contract.md, Proof recording): the
+		// writes Blowhorn's New order builds when a person picks Record proof.
+		{"post that records proof on failure", base("post", map[string]any{"profile": "alice", "platform": "linkedin", "args": map[string]any{"recordProof": "on_failure"}}), false},
+		{"invite that always records proof", base("invite", map[string]any{"profile": "alice", "platform": "linkedin", "args": map[string]any{"page": "https://www.linkedin.com/company/layer5/", "recordProof": "always"}}), false},
+		{"connect that never records proof", base("connect", map[string]any{"profile": "alice", "args": map[string]any{"limit": 10, "recordProof": "never"}}), false},
+		{"accept that records proof on failure", base("accept", map[string]any{"profile": "alice", "args": map[string]any{"recordProof": "on_failure"}}), false},
+		{"withdraw that always records proof", base("withdraw", map[string]any{"profile": "alice", "args": map[string]any{"olderThan": 30, "apply": true, "recordProof": "always"}}), false},
+		{"follow that records proof on failure", base("follow", map[string]any{"profile": "alice", "platform": "x", "args": map[string]any{"target": "@someone", "recordProof": "on_failure"}}), false},
+		{"comment that always records proof", base("comment", map[string]any{"profile": "alice", "platform": "bluesky", "args": map[string]any{"target": "https://bsky.app/p/1", "message": "Nice", "recordProof": "always"}}), false},
+		{"recordProof outside its values", base("post", map[string]any{"profile": "alice", "args": map[string]any{"recordProof": "sometimes"}}), true},
+		{"recordProof as a boolean", base("post", map[string]any{"profile": "alice", "args": map[string]any{"recordProof": true}}), true},
+		{"reconcile takes no recordProof", base("reconcile", map[string]any{"profile": "alice", "args": map[string]any{"recordProof": "always"}}), true},
+		{"analytics takes no recordProof", base("analytics", map[string]any{"profile": "alice", "args": map[string]any{"recordProof": "always"}}), true},
+		{"report takes no recordProof", base("report", map[string]any{"args": map[string]any{"recordProof": "always"}}), true},
+		{"watch takes no recordProof", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": "kanvas", "recordProof": "always"}}), true},
+		{"subscribe takes no recordProof", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA", "recordProof": "always"}}), true},
+		{"subscribe with an empty target", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": ""}}), true},
+		{"subscribe with a whitespace-only target", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "   "}}), true},
+		{"subscribe does not run on linkedin", base("subscribe", map[string]any{"profile": "kate", "platform": "linkedin", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), true},
+		{"subscribe does not run on x", base("subscribe", map[string]any{"profile": "kate", "platform": "x", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), true},
+		{"subscribe takes no browser argument", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA", "headless": true}}), true},
+		{"subscribe takes no limit", base("subscribe", map[string]any{"profile": "kate", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA", "limit": 3}}), true},
+		{"subscribe for a profile list", base("subscribe", map[string]any{"profile": "kate,bob", "args": map[string]any{"target": "UCX6OQ3DkcsbYNE6H8uQQuVA"}}), true},
 		{"watch without args", base("watch", map[string]any{"profile": "kate", "platform": "github"}), true},
 		{"watch without its query", base("watch", map[string]any{"profile": "kate", "platform": "reddit", "args": map[string]any{"subreddit": "kubernetes", "redditConsent": true}}), true},
 		{"watch with an empty query", base("watch", map[string]any{"profile": "kate", "args": map[string]any{"query": ""}}), true},
@@ -304,7 +333,7 @@ func TestScheduleActionMapsAgreeWithTheSchemas(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"follow", "invite", "connect", "accept", "post", "comment"} {
+	for _, want := range []string{"follow", "invite", "connect", "accept", "post", "comment", "subscribe"} {
 		if _, ok := maps.adHoc[want]; !ok {
 			t.Errorf("x-ad-hoc must mark %s", want)
 		}

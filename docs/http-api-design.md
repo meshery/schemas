@@ -52,6 +52,10 @@ required, so `build/generate-rtk.js` (`markOptionalRequestBodies`) rewrites the 
 
 ## HTTP response codes
 
+Rule 28 identifies a create `POST` by an `operationId` starting with `create`, `add`, or
+`register` (case-insensitive). Give upserts and actions distinct verbs such as `upsertItem`
+or `renewClaim`. Path suffixes and response descriptions do not affect classification.
+
 | Code | Meaning | When to use |
 |---|---|---|
 | 200 | OK | Request succeeded; body contains the result (queries, upserts, actions) |
@@ -89,10 +93,28 @@ badge-assignment and events-aggregate routes - references `MeshkitError400`, `Me
 and `500` bodies of `createInvitation` and `updateInvitation` (plus `updateInvitation`'s `404`),
 the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `500` bodies of
 `acceptInvitation`, and the `404` and `500` bodies of `getEventsAggregate` and
-`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal.
+`getEventSummaryByUser`, whose `404` is Cloud's Provider Admin refusal, and the `403` bodies of
+`v1beta3` `getWorkspaces` and `getWorkspaceById`.
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
-the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, and the MeshKit refusals of the new `v1beta3/github` operations.
+the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, the `403` (`MeshkitError403`)
+responses of `getEnvironments` and `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta1`
+`getWorkspaces` and `getWorkspaceById` (on the workspace reads a restricted-token or
+all-organizations refusal, not the membership answer), and the MeshKit refusals of the new `v1beta3/github` operations.
+On `getEnvironments` and `getEnvironmentById`, `MeshkitError403` is returned uniformly whether the
+organization exists or not when the caller is not a live member. On `getWorkspaces` and
+`getWorkspaceById`, such a caller receives `404`, the same answer as an organization that does not
+exist (Meshery Cloud's acting-organization check), and their `403` remains the refusal of a
+restricted token or of the all-organizations scope. On all four, direct, live-team, or Provider
+Organization membership satisfies it, and provider admins and the existing all-organizations key
+path are exempt. Deprecated `v1beta1/workspace` declares no `orgId` or
+`X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
+`getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
+parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
+sub-read `GET` operations (`getTeamsOfWorkspace`, `getEnvironmentsOfWorkspace`,
+`getDesignsOfWorkspace`, `getProfilesOfWorkspace`, `getViewsOfWorkspace`, and
+`getSchedulesOfWorkspace`) preserve their existing uniform `404` responses for a resource outside the
+acting organization or an unknown one; the six workspace sub-read declarations are unchanged.
 Every other error response keeps its plain-text body. Descriptions
 name a MeshKit refusal by its meaning, never by its numeric `code`: codes
 are the emitting service's internal allocation and are renumbered.
@@ -608,12 +630,13 @@ in one transaction at `POST /api/schedules/claims`), and renewed and released at
 `/api/claims/{claimId}/renew` and `/release`. The schedule carries its
 live claim as the read-only `claim` field. Releasing a schedule's claim records the run's outcome
 on the schedule in the same transaction (`lastRunAt`, `lastError`, `status`, `retryCount`,
-`nextRunAt`), and deleting a schedule expires its live claim. `GET /api/schedules/{scheduleId}`
+`nextRunAt`), and deleting a schedule expires its live claim. A computer's claim on an `account` schedule answers `409` until its `fallbackWaitMinutes` have passed (no wait applies with the organization's `hostedRuns` switch off, no live runner connection of the owner, the plan does not grant the feature for the action, or a daily or at-once cap is spent); a hosted runner's claim is taken only by `takeRunnerRuns`. `GET /api/schedules/{scheduleId}`
 answers an `ETag`; send it as `If-Match` on `PUT` to make the update conditional (412 when stale).
 The rules a consumer must enforce:
 
 - The race is decided server-side in one statement; of two racing claimants exactly one wins.
-- Only the holding connection renews. The holder (from any of its connections) or a member holding
+- Only the holding connection renews, and a `runner` connection's claim is never extended
+  (renewing it answers 409). The holder (from any of its connections) or a member holding
   "Release claims of other members" releases; anyone else gets 409 and the claim is never taken back.
 - A claim past `expiresAt` reads as `expired` and the resource is claimable again; at most one claim
   per resource is active in an organization.
@@ -676,9 +699,12 @@ call a native client makes after it authenticates. Besides the provider's
 features and their endpoints, it carries `contractVersion` (`MAJOR.MINOR`;
 a client refuses a different major; 1.1 added `compatibility` and `session`,
 1.2 added `permissionKeys` to `session`; 1.3 added `usageEndpoint`, the path
-of the anonymous link click counts route; 1.4 adds `analyticsWriteWindow`, the
+of the anonymous link click counts route; 1.4 added `analyticsWriteWindow`, the
 first and last day the analytics history writes accept
 ([`analytics-history-contract.md`](analytics-history-contract.md#the-write-window));
+1.5 adds no field to the document: it says that `upsertMetricDaily` accepts
+and stores a daily row's `readWith`
+([`analytics-history-contract.md`](analytics-history-contract.md#which-credential-read-a-day));
 `diagnosticsEndpoint` and
 `supportEndpoint` name the anonymous diagnostics and support routes under
 1.2) and, on an authenticated request that
@@ -868,14 +894,17 @@ with the `{entryKey}` route. It returns `201` when it created the entry, `200`
 when the connection now holds an existing entry or already held it, and `409`
 when another live connection holds it. The holder is returned as
 `claimedByConnectionId`, a reference to `connections.id`; a claim ends when the
-entry is deleted or the holding connection is deleted.
+entry is deleted or the holding connection is deleted, except in the ledger
+`pending-send`, where a claim is never moved and `claim` answers `409` for
+that key while the entry exists.
 
 `GET`, `PUT` and `DELETE /api/ledgers/{ledger}/entries/{entryKey}` read,
 replace and release a key; a key outside that ledger is `404`. `PUT`
 (`updateLedgerEntry`) replaces `value` wholesale and advances `updatedAt`
 (strictly increasing, so it works as a version token). It never changes
 `entryKey`, `claimedByConnectionId`, `claimedAt`, `createdAt` or `id`, does
-not create a missing key, and does not check who holds a claim. Optional
+not create a missing key, and does not check who holds a claim, except in the ledger `pending-send`, where
+it must carry the holder's `connectionId` (`409` otherwise). Optional
 `expectedValue` and `expectedUpdatedAt` make the write conditional: JSON
 equality for the value (key order and whitespace do not matter) and exact
 equality for `updatedAt`. Both may be sent, and then both must hold. With
@@ -896,7 +925,9 @@ Ledgers are organization-shared bookkeeping: any member of the session
 organization may record, claim, list, read, update and delete. A claim is
 bound to a connection the caller owns, so one member cannot claim on behalf
 of another member's machine; a delete or an update is not checked against
-who holds the key. The two reads are to also check View Ledger Entries
+who holds the key, except in the ledger `pending-send`, where an update must
+name the connection that wrote the entry and a delete is refused while its
+occurrence is open (`409`). The two reads are to also check View Ledger Entries
 (Workflow Management / Ledgers), which every member role holds, so an OAuth
 token without `analytics:read` gets `403` (planned with the typed analytics
 reads in Cloud; until then they check membership only). The analytics ledgers have typed,

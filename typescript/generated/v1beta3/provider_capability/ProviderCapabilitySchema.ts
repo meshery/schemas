@@ -100,7 +100,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                 "schema": {
                   "$schema": "http://json-schema.org/draft-07/schema#",
                   "title": "Provider Capability Schema",
-                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.\n",
+                  "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 added `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2. A minor\nversion can also announce what a route accepts without adding a field\nhere: 1.5 says that `upsertMetricDaily` accepts and stores a daily row's\n`readWith` and that the daily reads return it.\n",
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
@@ -148,7 +148,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     },
                     "contractVersion": {
                       "type": "string",
-                      "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract.\n",
+                      "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract. A client sends\nwhat a minor version announced only to a provider of the same major\nwhose minor is that one or later.\n",
                       "pattern": "^[0-9]+\\.[0-9]+$",
                       "maxLength": 32
                     },
@@ -569,7 +569,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornAnalyticsReports",
                                   "BlowhornAnalyticsRollup",
                                   "BlowhornVoices",
-                                  "BlowhornPublishApproval"
+                                  "BlowhornPublishApproval",
+                                  "HostedSending",
+                                  "HostedSendsPerDay",
+                                  "HostedRunsAtOnce",
+                                  "HostedReadings"
                                 ],
                                 "x-enumDescriptions": {
                                   "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -597,7 +601,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
                                   "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
                                   "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-                                  "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+                                  "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+                                  "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+                                  "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+                                  "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+                                  "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
                                 },
                                 "x-enumTitles": {
                                   "ComponentsInDesign": "Components per design",
@@ -625,7 +633,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                                   "BlowhornAnalyticsReports": "Blowhorn analytics reports",
                                   "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
                                   "BlowhornVoices": "Blowhorn voices",
-                                  "BlowhornPublishApproval": "Blowhorn approval before publishing"
+                                  "BlowhornPublishApproval": "Blowhorn approval before publishing",
+                                  "HostedSending": "Hosted sending",
+                                  "HostedSendsPerDay": "Hosted sends per day",
+                                  "HostedRunsAtOnce": "Hosted runs at once",
+                                  "HostedReadings": "Hosted analytics readings"
                                 }
                               },
                               "quantity": {
@@ -1212,7 +1224,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
       "ProviderCapability": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Provider Capability Schema",
-        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.\n",
+        "description": "The remote provider's capabilities document. Existing fields describe the\nprovider and its extensions; `contractVersion` and `membership` let a\nnative client gate on the provider's contract and on its organization\nmembership after authenticating; `compatibility` tells a client that\nnamed itself whether its version is still accepted, and `session`\ndescribes the authenticated caller's roles, plan, entitlements and\npermission keys. New fields arrive only with a new `contractVersion`\n(1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to\n`session`; 1.3 added `usageEndpoint`; 1.4 added `analyticsWriteWindow`).\n`diagnosticsEndpoint` and `supportEndpoint` are served under 1.2. A minor\nversion can also announce what a route accepts without adding a field\nhere: 1.5 says that `upsertMetricDaily` accepts and stores a daily row's\n`readWith` and that the daily reads return it.\n",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -1260,7 +1272,7 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
           },
           "contractVersion": {
             "type": "string",
-            "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract.\n",
+            "description": "Version of the provider's REST contract for native clients, as\n`MAJOR.MINOR`. A client refuses a provider whose major differs from the\none it was built against. A provider that predates this field omits\nit, which a client treats as not serving the contract. A client sends\nwhat a minor version announced only to a provider of the same major\nwhose minor is that one or later.\n",
             "pattern": "^[0-9]+\\.[0-9]+$",
             "maxLength": 32
           },
@@ -1681,7 +1693,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornAnalyticsReports",
                         "BlowhornAnalyticsRollup",
                         "BlowhornVoices",
-                        "BlowhornPublishApproval"
+                        "BlowhornPublishApproval",
+                        "HostedSending",
+                        "HostedSendsPerDay",
+                        "HostedRunsAtOnce",
+                        "HostedReadings"
                       ],
                       "x-enumDescriptions": {
                         "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -1709,7 +1725,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
                         "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
                         "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-                        "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+                        "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+                        "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+                        "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+                        "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+                        "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
                       },
                       "x-enumTitles": {
                         "ComponentsInDesign": "Components per design",
@@ -1737,7 +1757,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                         "BlowhornAnalyticsReports": "Blowhorn analytics reports",
                         "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
                         "BlowhornVoices": "Blowhorn voices",
-                        "BlowhornPublishApproval": "Blowhorn approval before publishing"
+                        "BlowhornPublishApproval": "Blowhorn approval before publishing",
+                        "HostedSending": "Hosted sending",
+                        "HostedSendsPerDay": "Hosted sends per day",
+                        "HostedRunsAtOnce": "Hosted runs at once",
+                        "HostedReadings": "Hosted analytics readings"
                       }
                     },
                     "quantity": {
@@ -2478,7 +2502,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornAnalyticsReports",
                     "BlowhornAnalyticsRollup",
                     "BlowhornVoices",
-                    "BlowhornPublishApproval"
+                    "BlowhornPublishApproval",
+                    "HostedSending",
+                    "HostedSendsPerDay",
+                    "HostedRunsAtOnce",
+                    "HostedReadings"
                   ],
                   "x-enumDescriptions": {
                     "ComponentsInDesign": "Maximum number of components in a single design; 999999999999 is unlimited.",
@@ -2506,7 +2534,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornAnalyticsReports": "The client may export analytics reports; granted when quantity is greater than 0, and quarterly snapshots, scheduled delivery and snapshot shares where quantity is 2.",
                     "BlowhornAnalyticsRollup": "The client may read analytics totals across every seat of the workspace; granted when quantity is greater than 0.",
                     "BlowhornVoices": "Maximum number of voices, meaning v1beta3 profiles, the organization may run; 999999999999 is unlimited. Profiles past the count sit out, the ones added last first.",
-                    "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0."
+                    "BlowhornPublishApproval": "The client may require approval before publishing (the Team plan); granted when quantity is greater than 0.",
+                    "HostedSending": "A hosted runner may run the organization's schedules that send (post, upload and the other actions that change a platform), instead of a client computer; granted when quantity is greater than 0. The plan grants it; `HostedSendsPerDay` limits how much.",
+                    "HostedSendsPerDay": "Maximum number of hosted sending runs an organization may start per UTC day, counting every run a hosted runner took since UTC midnight for a schedule that sends, whoever owns the schedule, except a take that ended without a recorded send attempt (no `pending-send` ledger entry for its schedule written during the take by that take's own runner connection (a claim on it never moves, so the writer stays that connection)); 999999999999 is unlimited. Granted only with `HostedSending`. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap. Hosted readings are never counted.",
+                    "HostedRunsAtOnce": "Maximum number of hosted runs of any kind (sending or readings) an organization may have in progress at once, counting every live hosted claim; 999999999999 is unlimited. A plan that has not decided an amount lists the 999999999999 sentinel; unlisted reads as 0, as for every cap.",
+                    "HostedReadings": "A hosted runner may collect the organization's analytics readings (the `analytics` action) instead of a client computer; granted when quantity is greater than 0. Independent of `HostedSending`, and never counted against `HostedSendsPerDay`."
                   },
                   "x-enumTitles": {
                     "ComponentsInDesign": "Components per design",
@@ -2534,7 +2566,11 @@ const ProviderCapabilitySchema: Record<string, unknown> = {
                     "BlowhornAnalyticsReports": "Blowhorn analytics reports",
                     "BlowhornAnalyticsRollup": "Blowhorn workspace analytics",
                     "BlowhornVoices": "Blowhorn voices",
-                    "BlowhornPublishApproval": "Blowhorn approval before publishing"
+                    "BlowhornPublishApproval": "Blowhorn approval before publishing",
+                    "HostedSending": "Hosted sending",
+                    "HostedSendsPerDay": "Hosted sends per day",
+                    "HostedRunsAtOnce": "Hosted runs at once",
+                    "HostedReadings": "Hosted analytics readings"
                   }
                 },
                 "quantity": {

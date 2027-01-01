@@ -572,14 +572,21 @@ to the live-membership rule and does not have to equal a selected organization.
 The comparison, when both are sent, is on the parsed UUID and is
 case-insensitive, so the same organization written in upper or lower case
 matches; the raw strings are never compared. Both operation descriptions
-reference this section and declare the `400`. A `403` on these operations is a
-membership or permission refusal, not a mismatch against a selected organization.
+reference this section and declare the `400`. A `403` or `404` on these
+operations is a membership or permission refusal, not a mismatch against a
+selected organization.
 
 An operation that names a resource in its path that belongs to one
 organization (a profile, a workspace, a content item, a request) acts in the
 organization the selector resolves, and a resource outside it answers the same
 `404` as an unknown one, never a `400`: a mismatch must not disclose that the
-resource exists in another organization.
+resource exists in another organization. On `getWorkspaceById`, a caller who is
+not a live member of the organization named by `X-Current-Orgid` receives `404`,
+the same answer as an organization that does not exist; for a live member, a
+workspace outside it still answers the same `404` as an unknown one, and the workspace sub-read `GET` operations keep their uniform `404`
+responses (of the six listed in
+[HTTP response codes](http-api-design.md#http-response-codes), only
+`getProfilesOfWorkspace` declares `X-Current-Orgid`).
 
 A UUID-constrained parameter that is not a UUID answers `400` on every hosted
 read: `X-Current-Orgid` on every x-mcp read, `profileId`, `workspaceId`,
@@ -588,11 +595,17 @@ declares the `400`.
 
 This rule covers the operations that declare `X-Current-Orgid`, including the
 organization schedule pause and stop, which take the path `orgId` too and
-declare no `409`. An operation that takes an organization in its path and does
+declare no `409`. On `getWorkspaces` (a list read taking `X-Current-Orgid` or
+the `orgId` query, with no path resource), a caller who is not a live member of
+the supplied organization receives `404`, the same answer as an organization
+that does not exist. An operation that takes an organization in its path and does
 not declare the header checks instead that the caller is a live member of the
 organization in its path: a caller who is not receives `404`, the same answer
 as an unknown resource, and the operation's permission check runs in that
-organization.
+organization. Separately, `getEnvironments` and `getEnvironmentById` are not
+`x-mcp` operations and do not declare `X-Current-Orgid`; they take the required
+`orgId` query parameter and follow the `MeshkitError403`/`404` rules in
+[HTTP response codes](http-api-design.md#http-response-codes).
 
 ## `Idempotency-Key`
 

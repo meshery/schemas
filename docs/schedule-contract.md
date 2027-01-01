@@ -1,8 +1,9 @@
 # Schedule contract
 
 `schemas/constructs/v1beta3/schedule` is an organization schedule: one action
-that a worker (the posting client's desktop app) runs when it is due, once or
-on a recurrence. This page is the contract a server, a worker and a hosted MCP
+that a worker (the posting client's desktop app, or a
+[hosted runner](hosted-runner-contract.md)) runs when it is due, once or on a
+recurrence. This page is the contract a server, a worker and a hosted MCP
 client hold in common. The organization-wide pause and stop are in
 [schedule-pause-contract.md](schedule-pause-contract.md); claims are in
 [claim-contract.md](claim-contract.md).
@@ -11,9 +12,9 @@ client hold in common. The organization-wide pause and stop are in
 
 `action` is one of the schedulable commands, the enum `ScheduleAction`:
 `post`, `invite`, `connect`, `accept`, `withdraw`, `reconcile`, `follow`,
-`comment`, `analytics`, `report`, `watch`. Anything else (unfollow, find, star,
-send, session checks, sign-in) cannot be scheduled. A write with another action
-is refused with `400`.
+`comment`, `analytics`, `report`, `watch`, `subscribe`. Anything else (unfollow,
+find, star, send, session checks, sign-in) cannot be scheduled. A write with
+another action is refused with `400`.
 
 `params` has a typed layout. A write sends `ScheduleParamsPayload` (closed); a
 read returns `ScheduleParams`:
@@ -45,7 +46,8 @@ carries `x-decision-key`:
 - `x-args-schema` names the component schema of the action's `args`
   (`ScheduleArgsPost`, `ScheduleArgsInvite`, ...). Each is closed and lists
   the keys the action accepts, their types and the ones it requires (`invite`
-  requires `page`, `follow` requires `target`, `watch` requires `query`).
+  requires `page`, `follow` and `subscribe` require `target`, `watch` requires
+  `query`).
 - `x-platforms` lists the platforms the action runs on, `all` among them.
 - `x-multi-profile` lists the actions whose `profile` may be a list or `all`.
 - `x-ad-hoc` marks the ad-hoc engagement schedules (approval, below).
@@ -68,6 +70,45 @@ server makes.
 The schedulable set and each action's arguments mirror the worker's activity
 catalog (`ALLOWED_COMMANDS` in the posting client). A command or argument the
 worker gains is added here first, then served.
+
+### Proof recording
+
+`recordProof` says whether a run keeps proof: a video of the tab the posting
+client drives, from the run's first action to its end. It is one of
+`ScheduleRecordProof`'s values:
+
+| Value | The run keeps |
+|---|---|
+| `never` | no video |
+| `on_failure` | the video only when the run fails |
+| `always` | the video of every run |
+
+Left out, the client uses the profile's own default; a value on the schedule
+wins over that default for the schedule's runs. The actions that drive a
+browser to act on a platform accept it: `post`, `invite`, `connect`, `accept`,
+`withdraw`, `follow` and `comment`. `reconcile`, `analytics`, `report`, `watch`
+and `subscribe` refuse it with `400`, as they refuse any key their schema does
+not list. The video stays on the computer that ran the schedule; no operation
+here carries or returns it.
+
+A server that validates `args` against the per-action schemas accepts the key
+once it takes the release that carries it, and answers `400` for it until then.
+
+### The YouTube subscribe
+
+`subscribe` subscribes one profile to the YouTube channels `args.target` names,
+through the YouTube Data API. It runs on `youtube` (or `all`, which reads as
+YouTube), as one profile, never a list. `target` is required and names channels
+by channel ID (`UC...`) or channel URL (a target of only whitespace is refused
+with `400`); a `youtube.com/@handle` URL is resolved to its channel by the
+client before it subscribes. `verbose` is its only other argument. It takes no
+`headless`, `limit` or `exclude`: a schedule runs it on the API route only, so a
+profile whose credential cannot write waits for a run a person starts. The
+client's outreach limits (the Posture gate and the person's daily cap) hold each
+subscribe at run time; the contract does not repeat them.
+
+A subscribe acts on an audience nobody queued content for, so it is always an
+ad-hoc engagement schedule (`x-ad-hoc`) and follows the approval rule below.
 
 ### The keyword watch
 
@@ -117,6 +158,19 @@ watch's reads; no action cap counts a read.
 is not refused, and it is ignored: it grants nothing and withholds nothing. It
 will be removed in a later API version.
 
+## Placement
+
+`placement` (`account`, the default, or `computer`) says which kind of runner
+runs the schedule, and `fallbackWaitMinutes` (default 5) how long past due an
+`account` schedule waits before a client computer may claim it. The wait is one
+way: a hosted runner never takes a `computer` schedule, and a computer's claim
+on an `account` schedule before the wait is refused with `409`, unless the organization's `hostedRuns` switch is off, the owner has no live runner connection, the plan does not grant the feature for the action, or a daily or at-once cap is spent, when a computer claims it at its due time. Both are
+settable and kept on update when omitted, with one exception. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action. A stored `computer` is never resolved again, including on a
+schedule stored before the hosted runner shipped and one `createScheduleClaim`
+stored with no `placement`. The schedule carries no list of
+platforms a hosted runner may take: the Blowhorn routes registry decides. A schedule created without `placement` reads `account` (through `createScheduleClaim` it is stored as `computer`, since a computer claims it at creation, and an explicit `account` there answers `409` as in `createClaim`), resolved to `computer` when the registry does not allow the account for the action.
+See [hosted-runner-contract.md](hosted-runner-contract.md).
+
 ## The row number is the server's
 
 `params.rowNumber` is assigned in the create transaction: one more than the
@@ -135,9 +189,9 @@ set), so every schedule it returns carries its `rowNumber`.
 ## One-time, recurring and run-now
 
 - One-time: `recurrence` empty (or `once`, `none`) and a `runAt`.
-- Run now: a one-time schedule whose `runAt` is now or past. A worker of the
-  organization that is online picks it up at its next scan, at most about a
-  minute later, unless the organization is paused or stopped, the schedule is
+- Run now: a one-time schedule whose `runAt` is now or past. A client
+  computer of the organization, or a hosted runner for an `account` schedule,
+  picks it up at its next scan, usually within about a minute, unless the organization is paused or stopped, the schedule is
   paused, or a worker-side hold (quiet hours, caps) applies.
 - Recurring: `recurrence` `hourly`, `daily`, `weekly`, `monthly` or
   `every:<minutes>`, with `timezone`.
@@ -212,7 +266,7 @@ and its release leaves the schedule `cancelled`. Re-arm it with `status`
 ## Approval of ad-hoc engagement
 
 An ad-hoc engagement schedule acts on an audience nobody queued content for:
-`follow`, `invite`, `connect` and `accept` always, a `post` with
+`follow`, `invite`, `connect`, `accept` and `subscribe` always, a `post` with
 `args.amplify`, and a `comment` with `args.message` (`x-ad-hoc`). When the
 organization's plan has publish approval, a write that arms such a schedule
 with `dryRun` false is refused with `403` and nothing is stored, unless the

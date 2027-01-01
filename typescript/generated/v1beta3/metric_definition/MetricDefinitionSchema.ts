@@ -1751,6 +1751,18 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           "MetricCollectorDesktop"
         ]
       },
+      "MetricReadWith": {
+        "type": "string",
+        "description": "The kind of credential a row's latest read used, on a platform that can be read with more than one: the platform's app installed on the account, or a personal access token. It names a kind of credential, never a token or any part of one.",
+        "enum": [
+          "app",
+          "personal_access_token"
+        ],
+        "x-enum-varnames": [
+          "MetricReadWithApp",
+          "MetricReadWithPersonalAccessToken"
+        ]
+      },
       "HistoryWindow": {
         "type": "object",
         "additionalProperties": false,

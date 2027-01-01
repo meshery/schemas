@@ -37,7 +37,13 @@ paths:
         - workspaces
       operationId: getWorkspaces
       summary: Get all workspaces
-      description: Gets all workspaces accessible to the current user.
+      description: >-
+        Gets all workspaces accessible to the current user. Returns 404 if the
+        caller is not a live member of the active organization context, the
+        same answer as an organization that does not exist. Membership may be
+        direct, through a live team, or through the Provider Organization.
+        Provider admins and the existing all-organizations key path are
+        exempt.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -53,6 +59,10 @@ paths:
                 $ref: "#/components/schemas/WorkspacePage"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/404"
         "500":
           $ref: "#/components/responses/500"
     post:
@@ -85,7 +95,13 @@ paths:
         - workspaces
       operationId: getWorkspaceById
       summary: Get a workspace by ID
-      description: Gets a workspace by its ID.
+      description: >-
+        Gets a workspace by its ID. Returns 404 if the caller is not a live
+        member of the active organization context, the same answer as an
+        organization that does not exist or a workspace the caller cannot see.
+        Membership may be direct, through a live team, or through the Provider
+        Organization. Provider admins and the existing all-organizations key
+        path are exempt.
       parameters:
         - $ref: "#/components/parameters/workspaceId"
       responses:
@@ -99,6 +115,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -480,6 +498,8 @@ components:
       $ref: "../core/api.yml#/components/responses/400"
     401:
       $ref: "../core/api.yml#/components/responses/401"
+    MeshkitError403:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     404:
       $ref: "../core/api.yml#/components/responses/404"
     500:

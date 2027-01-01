@@ -445,6 +445,12 @@ type SelectorItem struct {
 
 	// RelationshipDefinitionSelectorsPatch Patch configuration for a matched selector. mutatorRef is the value source; mutatedRef is the value sink. Sequence lengths must match, and the two sequences pair across the related selector items - the source paths on one item feed the sink paths on the related item of the other side, index by index. Omit this object when the relationship only matches.
 	RelationshipDefinitionSelectorsPatch *RelationshipDefinitionSelectorsPatch `json:"patch" yaml:"patch,omitempty"`
+
+	// Version Semantic version or comparison constraint for relationship selector
+	// matching. Supports wildcard `*`, exact versions (`v1.25.2`, `1.25.2`),
+	// and operator-prefixed constraints (`>v1.25.2`, `>=v1.25.2`, `<v1.25.2`,
+	// `<=v1.25.2`), with optional pre-release and build metadata suffixes.
+	Version *VersionConstraintString `json:"version,omitempty" yaml:"version,omitempty"`
 }
 
 // SelectorSet Selectors are organized as an array, with each item containing a distinct set of selectors that share a common functionality. This structure allows for flexibility in defining relationships, even when different components are involved.
@@ -458,6 +464,12 @@ type SelectorSetItem struct {
 	// Deny Describes the component(s) which are involved in the relationship along with a set of actions to perform upon selection match.
 	Deny *Selector `json:"deny,omitempty" yaml:"deny,omitempty"`
 }
+
+// VersionConstraintString Semantic version or comparison constraint for relationship selector
+// matching. Supports wildcard `*`, exact versions (`v1.25.2`, `1.25.2`),
+// and operator-prefixed constraints (`>v1.25.2`, `>=v1.25.2`, `<v1.25.2`,
+// `<=v1.25.2`), with optional pre-release and build metadata suffixes.
+type VersionConstraintString = string
 
 // Getter for additional properties for RelationshipMetadata. Returns the specified
 // element and whether it was found

@@ -6,7 +6,7 @@ description: |
   where the platform reports them, the following count, the page's measured
   new followers over 30 days, and its impressions and reactions totals at
   the reading. The posting client records a reading each time it collects
-  analytics on a computer; nothing is collected in the cloud. One row is
+  analytics on a computer, or a hosted runner records it in the account; Cloud itself collects nothing. One row is
   one (organizationId, subject, kind, platform, readingDate): the ledger
   keeps one entry per key, so a second collection on the same day replaces
   that day's reading and readings of other days are never changed. The

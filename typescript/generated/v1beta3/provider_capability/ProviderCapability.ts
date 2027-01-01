@@ -48,8 +48,11 @@ export interface components {
          *     describes the authenticated caller's roles, plan, entitlements and
          *     permission keys. New fields arrive only with a new `contractVersion`
          *     (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-         *     `session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).
-         *     `diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.
+         *     `session`; 1.3 added `usageEndpoint`; 1.4 added `analyticsWriteWindow`).
+         *     `diagnosticsEndpoint` and `supportEndpoint` are served under 1.2. A minor
+         *     version can also announce what a route accepts without adding a field
+         *     here: 1.5 says that `upsertMetricDaily` accepts and stores a daily row's
+         *     `readWith` and that the daily reads return it.
          */
         ProviderCapability: {
             /** @description Provider type, for example `remote`. */
@@ -72,7 +75,9 @@ export interface components {
              * @description Version of the provider's REST contract for native clients, as
              *     `MAJOR.MINOR`. A client refuses a provider whose major differs from the
              *     one it was built against. A provider that predates this field omits
-             *     it, which a client treats as not serving the contract.
+             *     it, which a client treats as not serving the contract. A client sends
+             *     what a minor version announced only to a provider of the same major
+             *     whose minor is that one or later.
              */
             contractVersion?: string;
             /**
@@ -193,7 +198,7 @@ export interface components {
                      * @description Name of the entitled feature.
                      * @enum {string}
                      */
-                    name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup" | "BlowhornVoices" | "BlowhornPublishApproval";
+                    name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup" | "BlowhornVoices" | "BlowhornPublishApproval" | "HostedSending" | "HostedSendsPerDay" | "HostedRunsAtOnce" | "HostedReadings";
                     /**
                      * Format: double
                      * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -426,7 +431,7 @@ export interface components {
                  * @description Name of the entitled feature.
                  * @enum {string}
                  */
-                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup" | "BlowhornVoices" | "BlowhornPublishApproval";
+                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup" | "BlowhornVoices" | "BlowhornPublishApproval" | "HostedSending" | "HostedSendsPerDay" | "HostedRunsAtOnce" | "HostedReadings";
                 /**
                  * Format: double
                  * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.
@@ -603,7 +608,9 @@ export interface operations {
                          * @description Version of the provider's REST contract for native clients, as
                          *     `MAJOR.MINOR`. A client refuses a provider whose major differs from the
                          *     one it was built against. A provider that predates this field omits
-                         *     it, which a client treats as not serving the contract.
+                         *     it, which a client treats as not serving the contract. A client sends
+                         *     what a minor version announced only to a provider of the same major
+                         *     whose minor is that one or later.
                          */
                         contractVersion?: string;
                         /**
@@ -724,7 +731,7 @@ export interface operations {
                                  * @description Name of the entitled feature.
                                  * @enum {string}
                                  */
-                                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup" | "BlowhornVoices" | "BlowhornPublishApproval";
+                                name: "ComponentsInDesign" | "RelationshipsInDesign" | "DesignsInWorkspace" | "WorkspacesInOrganization" | "ImageSizeInDesign" | "SizePerDesign" | "BlowhornProfiles" | "BlowhornBrowserAutomation" | "BlowhornScheduler" | "BlowhornDevicesPerSeat" | "BlowhornPlatformLinkedIn" | "BlowhornPlatformX" | "BlowhornPlatformReddit" | "BlowhornPlatformHackerNews" | "BlowhornPlatformSlack" | "BlowhornPlatformBluesky" | "BlowhornPlatformGitHub" | "BlowhornPlatformBlog" | "SchedulesPerDay" | "ContentItemsPerDay" | "PendingMediaUploadsPerMember" | "BlowhornAnalyticsHistoryDays" | "BlowhornAnalyticsReports" | "BlowhornAnalyticsRollup" | "BlowhornVoices" | "BlowhornPublishApproval" | "HostedSending" | "HostedSendsPerDay" | "HostedRunsAtOnce" | "HostedReadings";
                                 /**
                                  * Format: double
                                  * @description Quantity of the feature granted by the plan. For a cap-style feature this is the maximum, and the sentinel value 999999999999 denotes unlimited. For a capability-style feature any value greater than 0 grants the capability.

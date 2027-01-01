@@ -59,8 +59,11 @@ type ClientUpgradeRequiredError struct {
 // describes the authenticated caller's roles, plan, entitlements and
 // permission keys. New fields arrive only with a new `contractVersion`
 // (1.1 added `compatibility` and `session`; 1.2 added `permissionKeys` to
-// `session`; 1.3 added `usageEndpoint`; 1.4 adds `analyticsWriteWindow`).
-// `diagnosticsEndpoint` and `supportEndpoint` are served under 1.2.
+// `session`; 1.3 added `usageEndpoint`; 1.4 added `analyticsWriteWindow`).
+// `diagnosticsEndpoint` and `supportEndpoint` are served under 1.2. A minor
+// version can also announce what a route accepts without adding a field
+// here: 1.5 says that `upsertMetricDaily` accepts and stores a daily row's
+// `readWith` and that the daily reads return it.
 type ProviderCapability struct {
 	// AnalyticsWriteWindow The days the provider's analytics history tables accept on a write today, so that a collector leaves out a row the provider would refuse for its date and copies no retention rule. `upsertMetricDaily` refuses a row whose `day` is before `firstDay` or after `lastDay`, and `upsertMetricRollups` a period that ends before `firstDay` or starts after `lastDay`; either answers 400 and writes nothing of the batch. Both days are inclusive UTC days worked out when the document was answered, and both move as days pass, so a client reads the window again on each run and does not keep it across runs. It is the provider's rule, the same for every caller and organization, and is not the plan's read window (`HistoryWindow`). Absent when the provider does not advertise it; a client then falls back to the window it was built with. Added in contract 1.4. See docs/analytics-history-contract.md, "The write window".
 	AnalyticsWriteWindow *AnalyticsWriteWindow `json:"analyticsWriteWindow,omitempty" yaml:"analyticsWriteWindow,omitempty"`
@@ -74,7 +77,9 @@ type ProviderCapability struct {
 	// ContractVersion Version of the provider's REST contract for native clients, as
 	// `MAJOR.MINOR`. A client refuses a provider whose major differs from the
 	// one it was built against. A provider that predates this field omits
-	// it, which a client treats as not serving the contract.
+	// it, which a client treats as not serving the contract. A client sends
+	// what a minor version announced only to a provider of the same major
+	// whose minor is that one or later.
 	ContractVersion *string `json:"contractVersion,omitempty" yaml:"contractVersion,omitempty"`
 
 	// DiagnosticsEndpoint Path that accepts anonymous failure diagnostics, for example `/api/diagnostics/failures` (`v1beta1/diagnostics`). Absent when the provider does not serve it.

@@ -541,6 +541,22 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                               "description": "Identity that last changed the map. Server-managed."
                             }
                           }
+                        },
+                        "hostedRuns": {
+                          "x-go-type": "HostedRunsPreference",
+                          "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "enabled"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "default": true,
+                              "description": "Whether hosted runners may run the organization's schedules."
+                            }
+                          }
                         }
                       }
                     },
@@ -2320,7 +2336,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                                     "properties": {
                                       "target": {
                                         "type": "string",
-                                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                                         "minLength": 1,
                                         "maxLength": 2048
                                       },
@@ -2396,6 +2412,25 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                                       "verbose": {
                                         "type": "boolean",
                                         "description": "Write a detailed run log."
+                                      },
+                                      "recordProof": {
+                                        "type": "string",
+                                        "description": "Whether a run of a browser action keeps proof: a video of the tab\nthe posting client drives, from the run's first action to its end.\nLeft out, the client uses the profile's own default; a value here\nwins over that default for this schedule's runs. Accepted by the\nactions that drive a browser to act on a platform (`post`, `invite`,\n`connect`, `accept`, `withdraw`, `follow` and `comment`); any other\naction refuses it with 400. The video stays on the computer that ran\nthe schedule.\n",
+                                        "enum": [
+                                          "never",
+                                          "on_failure",
+                                          "always"
+                                        ],
+                                        "x-enum-varnames": [
+                                          "ScheduleRecordProofNever",
+                                          "ScheduleRecordProofOnFailure",
+                                          "ScheduleRecordProofAlways"
+                                        ],
+                                        "x-enumDescriptions": {
+                                          "never": "Keep no video.",
+                                          "on_failure": "Keep the video only when the run fails.",
+                                          "always": "Keep the video of every run."
+                                        }
                                       },
                                       "query": {
                                         "type": "string",
@@ -3019,6 +3054,36 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                                 "x-go-type-import": {
                                   "path": "github.com/gofrs/uuid"
                                 }
+                              },
+                              "placement": {
+                                "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                                "default": "account",
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "placement",
+                                  "json": "placement,omitempty"
+                                },
+                                "x-order": 34,
+                                "type": "string",
+                                "enum": [
+                                  "computer",
+                                  "account"
+                                ],
+                                "x-enum-varnames": [
+                                  "SchedulePlacementComputer",
+                                  "SchedulePlacementAccount"
+                                ]
+                              },
+                              "fallbackWaitMinutes": {
+                                "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                                "default": 5,
+                                "x-oapi-codegen-extra-tags": {
+                                  "db": "fallback_wait_minutes",
+                                  "json": "fallbackWaitMinutes,omitempty"
+                                },
+                                "x-order": 35,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1440
                               }
                             }
                           },
@@ -4948,6 +5013,22 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                     "type": "string",
                     "maxLength": 255,
                     "description": "Identity that last changed the map. Server-managed."
+                  }
+                }
+              },
+              "hostedRuns": {
+                "x-go-type": "HostedRunsPreference",
+                "description": "Whether hosted runners may run the organization's schedules; false turns hosted runs off and every schedule runs on a client computer. Changing it through updateOrg or patchOrgPreferences requires organization admin; a write from anyone else that changes it is refused with 403. Omitting hostedRuns from a preferences write keeps the current value; unset reads as enabled.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Whether hosted runners may run the organization's schedules."
                   }
                 }
               }
@@ -6909,7 +6990,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                     "properties": {
                       "target": {
                         "type": "string",
-                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                        "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                         "minLength": 1,
                         "maxLength": 2048
                       },
@@ -6985,6 +7066,25 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                       "verbose": {
                         "type": "boolean",
                         "description": "Write a detailed run log."
+                      },
+                      "recordProof": {
+                        "type": "string",
+                        "description": "Whether a run of a browser action keeps proof: a video of the tab\nthe posting client drives, from the run's first action to its end.\nLeft out, the client uses the profile's own default; a value here\nwins over that default for this schedule's runs. Accepted by the\nactions that drive a browser to act on a platform (`post`, `invite`,\n`connect`, `accept`, `withdraw`, `follow` and `comment`); any other\naction refuses it with 400. The video stays on the computer that ran\nthe schedule.\n",
+                        "enum": [
+                          "never",
+                          "on_failure",
+                          "always"
+                        ],
+                        "x-enum-varnames": [
+                          "ScheduleRecordProofNever",
+                          "ScheduleRecordProofOnFailure",
+                          "ScheduleRecordProofAlways"
+                        ],
+                        "x-enumDescriptions": {
+                          "never": "Keep no video.",
+                          "on_failure": "Keep the video only when the run fails.",
+                          "always": "Keep the video of every run."
+                        }
                       },
                       "query": {
                         "type": "string",
@@ -7608,6 +7708,36 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                 "x-go-type-import": {
                   "path": "github.com/gofrs/uuid"
                 }
+              },
+              "placement": {
+                "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                "default": "account",
+                "x-oapi-codegen-extra-tags": {
+                  "db": "placement",
+                  "json": "placement,omitempty"
+                },
+                "x-order": 34,
+                "type": "string",
+                "enum": [
+                  "computer",
+                  "account"
+                ],
+                "x-enum-varnames": [
+                  "SchedulePlacementComputer",
+                  "SchedulePlacementAccount"
+                ]
+              },
+              "fallbackWaitMinutes": {
+                "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                "default": 5,
+                "x-oapi-codegen-extra-tags": {
+                  "db": "fallback_wait_minutes",
+                  "json": "fallbackWaitMinutes,omitempty"
+                },
+                "x-order": 35,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
               }
             }
           },
@@ -8600,7 +8730,7 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                           "properties": {
                             "target": {
                               "type": "string",
-                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.",
+                              "description": "What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.",
                               "minLength": 1,
                               "maxLength": 2048
                             },
@@ -8676,6 +8806,25 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                             "verbose": {
                               "type": "boolean",
                               "description": "Write a detailed run log."
+                            },
+                            "recordProof": {
+                              "type": "string",
+                              "description": "Whether a run of a browser action keeps proof: a video of the tab\nthe posting client drives, from the run's first action to its end.\nLeft out, the client uses the profile's own default; a value here\nwins over that default for this schedule's runs. Accepted by the\nactions that drive a browser to act on a platform (`post`, `invite`,\n`connect`, `accept`, `withdraw`, `follow` and `comment`); any other\naction refuses it with 400. The video stays on the computer that ran\nthe schedule.\n",
+                              "enum": [
+                                "never",
+                                "on_failure",
+                                "always"
+                              ],
+                              "x-enum-varnames": [
+                                "ScheduleRecordProofNever",
+                                "ScheduleRecordProofOnFailure",
+                                "ScheduleRecordProofAlways"
+                              ],
+                              "x-enumDescriptions": {
+                                "never": "Keep no video.",
+                                "on_failure": "Keep the video only when the run fails.",
+                                "always": "Keep the video of every run."
+                              }
                             },
                             "query": {
                               "type": "string",
@@ -9299,6 +9448,36 @@ const BlowhornDesktopSchema: Record<string, unknown> = {
                       "x-go-type-import": {
                         "path": "github.com/gofrs/uuid"
                       }
+                    },
+                    "placement": {
+                      "description": "Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.\n",
+                      "default": "account",
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "placement",
+                        "json": "placement,omitempty"
+                      },
+                      "x-order": 34,
+                      "type": "string",
+                      "enum": [
+                        "computer",
+                        "account"
+                      ],
+                      "x-enum-varnames": [
+                        "SchedulePlacementComputer",
+                        "SchedulePlacementAccount"
+                      ]
+                    },
+                    "fallbackWaitMinutes": {
+                      "description": "Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.\n",
+                      "default": 5,
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "fallback_wait_minutes",
+                        "json": "fallbackWaitMinutes,omitempty"
+                      },
+                      "x-order": 35,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1440
                     }
                   }
                 },

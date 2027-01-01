@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Register a new connection
-         * @description Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity.
+         * @description Register a new connection with credentials. Meshery Cloud reserves the GitHub App connection's identity (name `GitHub App`, sub_type `git`): only its GitHub authorization flow creates that connection, so a request naming it is refused with a `409` MeshKit error that names the reserved GitHub App connection identity. The kind `runner` is reserved the same way: a client creates a hosted runner connection only with `createRunnerConnection` and deletes it only with `deleteRunnerConnection` (the runner construct; the server also makes one itself, see there), so a body whose kind is `runner` is refused with a `409` MeshKit error that names the reserved kind, and so is a generic update or delete of such a connection.
          *
          *     A `linkedin` connection of sub-type `oauth` gets its credential only from `handleLinkedInCallback`. A client with no browser session at Cloud, such as a desktop app that signs in with an API token, registers one with status `registered`, no credential and no `credentialId`, and the `201` connection carries `metadata.connectUrl`: a single-use Cloud address, valid for about 60 seconds and bound to the user and the organization, that it opens in the browser where the person is signed in to LinkedIn. Cloud returns it only in that answer and never stores or returns it from a read. Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error. See "Connecting LinkedIn from a client with no browser session" in `docs/http-api-design.md`. Registering a `linkedin` connection of any other sub-type is unchanged.
          *
@@ -92,7 +92,7 @@ export interface paths {
         get: operations["getConnectionById"];
         /**
          * Update a connection
-         * @description Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`). On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt`, `scopes` and `credentialFingerprint` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. The same holds for a `youtube` connection of sub-type `oauth`: its server-written metadata keys `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` (`HeldSignInConnectionMetadata`) and its `status` are carried forward, and an edit that would give a connection that kind and sub-type, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error. Only `handleYouTubeCallback` gives it a credential, apart from the `registered` placeholder `registerConnection` accepts, and only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status. `organizationId` is not in the body. The server keeps the organization assigned at registration.
+         * @description Update an existing connection. Meshery Cloud refuses, with a `409` MeshKit error naming the reserved identity, an edit that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type `git`), and any edit of a hosted runner connection (kind `runner`) or to that kind. On the GitHub App connection itself, the server-written metadata keys `installations`, `installationId` and `installationsVerifiedAt` are carried forward from the stored row: a client edit can neither set nor erase them (other metadata keys are written as sent). Their shape is `GithubConnectionMetadata` in the v1beta3 `github` construct. On a `desktop` connection the server-written metadata keys `tokenId`, `lastSeenAt`, `platformSessions`, `platformSessionsReportedAt`, `chromeProfileMappings` and `chromeProfileMappingsReportedAt` are likewise carried forward from the stored row: an edit can neither set nor erase them, so a report can only be written through `reportDesktopPlatformSessions` or `reportDesktopChromeProfileMappings`. On a `linkedin` connection of sub-type `oauth`, the server-written metadata keys `userId`, `memberName`, `expiresAt`, `scopes` and `credentialFingerprint` (`LinkedInConnectionMetadata`) are likewise carried forward: an edit can neither set nor erase them. The connection's `status` is carried forward too, so only `handleLinkedInCallback` and `disconnectLinkedIn` change it. An edit that would give a connection kind `linkedin` with sub-type `oauth`, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error: only `handleLinkedInCallback` gives it a credential or changes it, apart from the `registered` placeholder `registerConnection` accepts. The same holds for a `youtube` connection of sub-type `oauth`: its server-written metadata keys `accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason` (`HeldSignInConnectionMetadata`) and its `status` are carried forward, and an edit that would give a connection that kind and sub-type, or change the kind, sub-type or `credentialId` of one that has them, is refused with a `409` MeshKit error. Only `handleYouTubeCallback` gives it a credential, apart from the `registered` placeholder `registerConnection` accepts, and only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status. `organizationId` is not in the body. The server keeps the organization assigned at registration.
          */
         put: operations["updateConnection"];
         post?: never;
@@ -106,7 +106,7 @@ export interface paths {
          *
          *     Deleting a `linkedin` connection of sub-type `oauth` whose status is `connected` does what `disconnectLinkedIn` does before the row goes: the server asks LinkedIn to revoke the access token and deletes the stored `LinkedInCredential` without waiting on LinkedIn, then deletes the connection and answers `204`. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection. Meshery Cloud does not serve the LinkedIn sign-in operations yet; this rule is part of serving them (layer5io/meshery-cloud#6862).
          *
-         *     Deleting a `youtube` connection of sub-type `oauth` whose status is `connected` does what `revokeYouTubeSignIn` does before the row goes: the server asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth`, of any person, holds that channel, and deletes the stored `youtube-oauth` credential, with its refresh token, without waiting on Google, then deletes the connection and answers `204`. Revoking at Google would end the other connection's sign-in, so while another live connection holds the channel the grant stays live. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection.
+         *     Deleting a `youtube` connection of sub-type `oauth` whose status is `connected` does what `revokeYouTubeSignIn` does before the row goes: the server asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth`, of any person, holds that channel, and deletes the stored `youtube-oauth` credential, with its refresh token, without waiting on Google, then deletes the connection and answers `204`. Revoking at Google would end the other connection's sign-in, so while another live connection holds the channel the grant stays live. One that is `disconnected`, or the `registered` placeholder `registerConnection` accepts, holds no credential and is deleted as any other connection. A hosted runner connection (kind `runner`) is reserved and refused with `409`; `deleteRunnerConnection` deletes it.
          */
         delete: operations["deleteConnection"];
         options?: never;
@@ -1017,7 +1017,7 @@ export interface components {
          * @description A core connection kind that receives bespoke, kind-specific handling in Meshery. The `kind` field itself remains an open-ended string; this names only the kinds with special behavior.
          * @enum {string}
          */
-        CoreKind: "meshery" | "kubernetes" | "prometheus" | "grafana" | "github";
+        CoreKind: "meshery" | "kubernetes" | "prometheus" | "grafana" | "github" | "runner";
         /**
          * @description The known keys of `metadata` on a publishing-destination connection
          *     (a connection whose kind is a Platform value). `url` is the public
@@ -6824,6 +6824,52 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
                 };
             };
             /** @description Internal server error */

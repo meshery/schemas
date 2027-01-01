@@ -149,7 +149,7 @@ export interface components {
                     scheduledFor?: string | null;
                     /** @description Link to the live item on the platform. */
                     link?: string | null;
-                    /** @description Host name of the computer whose run delivered or attempted it. */
+                    /** @description Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it. */
                     computer?: string | null;
                     /** @description The browser profile a run used on its computer, when one was mapped. Null when unknown. */
                     browserProfile?: {
@@ -412,7 +412,7 @@ export interface components {
                 scheduledFor?: string | null;
                 /** @description Link to the live item on the platform. */
                 link?: string | null;
-                /** @description Host name of the computer whose run delivered or attempted it. */
+                /** @description Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it. */
                 computer?: string | null;
                 /** @description The browser profile a run used on its computer, when one was mapped. Null when unknown. */
                 browserProfile?: {
@@ -668,7 +668,7 @@ export interface components {
             scheduledFor?: string | null;
             /** @description Link to the live item on the platform. */
             link?: string | null;
-            /** @description Host name of the computer whose run delivered or attempted it. */
+            /** @description Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it. */
             computer?: string | null;
             /** @description The browser profile a run used on its computer, when one was mapped. Null when unknown. */
             browserProfile?: {
@@ -1306,7 +1306,7 @@ export interface operations {
                                 scheduledFor?: string | null;
                                 /** @description Link to the live item on the platform. */
                                 link?: string | null;
-                                /** @description Host name of the computer whose run delivered or attempted it. */
+                                /** @description Host name of the computer whose run delivered or attempted it, or the name of the hosted runner when a hosted runner ran it. */
                                 computer?: string | null;
                                 /** @description The browser profile a run used on its computer, when one was mapped. Null when unknown. */
                                 browserProfile?: {

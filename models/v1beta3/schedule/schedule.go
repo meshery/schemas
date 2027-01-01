@@ -47,6 +47,7 @@ const (
 	ScheduleActionPost      ScheduleAction = "post"
 	ScheduleActionReconcile ScheduleAction = "reconcile"
 	ScheduleActionReport    ScheduleAction = "report"
+	ScheduleActionSubscribe ScheduleAction = "subscribe"
 	ScheduleActionWatch     ScheduleAction = "watch"
 	ScheduleActionWithdraw  ScheduleAction = "withdraw"
 )
@@ -59,6 +60,12 @@ const (
 	ScheduleDriverModeExtensionBackground ScheduleDriverMode = "extension-background"
 	ScheduleDriverModeExtensionClassic    ScheduleDriverMode = "extension-classic"
 	ScheduleDriverModePersistent          ScheduleDriverMode = "persistent"
+)
+
+// Defines values for SchedulePlacement.
+const (
+	SchedulePlacementAccount  SchedulePlacement = "account"
+	SchedulePlacementComputer SchedulePlacement = "computer"
 )
 
 // Defines values for SchedulePlatform.
@@ -75,6 +82,13 @@ const (
 	SchedulePlatformTiktok   SchedulePlatform = "tiktok"
 	SchedulePlatformX        SchedulePlatform = "x"
 	SchedulePlatformYoutube  SchedulePlatform = "youtube"
+)
+
+// Defines values for ScheduleRecordProof.
+const (
+	ScheduleRecordProofAlways    ScheduleRecordProof = "always"
+	ScheduleRecordProofNever     ScheduleRecordProof = "never"
+	ScheduleRecordProofOnFailure ScheduleRecordProof = "on_failure"
 )
 
 // Defines values for ScheduleStatus.
@@ -344,6 +358,32 @@ type Schedule struct {
 
 	// LastOutcomeEventId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	LastOutcomeEventID *core.Uuid `db:"last_outcome_event_id" json:"lastOutcomeEventId,omitempty" yaml:"lastOutcomeEventId,omitempty"`
+
+	// Placement Where the schedule runs first: `account` (the default) is a hosted
+	// runner of the account, `computer` is a client computer the person
+	// chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+	// the Blowhorn routes registry, to `computer` when the registry does not
+	// allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+	// hosted runner takes only an `account` schedule and never a `computer`
+	// one, and drops without performing it a run its registry refuses (an
+	// explicit `account` on a refused action, or a registry that differs from
+	// the server's). The wait is one-way: a client computer may also take a
+	// due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+	// due, so a stopped hosted runner never strands it. The claim enforces it
+	// (a claim that placement refuses answers `409`). The wait applies only
+	// while a hosted runner could take the schedule: with the organization's
+	// `hostedRuns` switch off, no live runner connection of the owner, a plan
+	// that does not grant the feature for the action, or a spent daily or
+	// at-once cap, a computer claims an `account` schedule at its due time.
+	// A hosted lease never extends, and turning `hostedRuns` off ends live
+	// hosted claims, so it returns schedules to computers at once. This value
+	// carries no list of platforms.
+	Placement *SchedulePlacement `db:"placement" json:"placement,omitempty" yaml:"placement,omitempty"`
+
+	// FallbackWaitMinutes Minutes past an `account` schedule's due time after which a client
+	// computer may claim it while it is still unclaimed. It has no effect on
+	// a `computer` schedule. Default 5.
+	FallbackWaitMinutes *ScheduleFallbackWaitMinutes `db:"fallback_wait_minutes" json:"fallbackWaitMinutes,omitempty" yaml:"fallbackWaitMinutes,omitempty"`
 }
 
 // ScheduleLastOutcome The `outcome` of the claim release that recorded the most recent attempt: `completed`, `failed` or `cancelled`. Kept across a recurring schedule's return to `scheduled`, so it says how the last run went. Omitted before the first release. Server-managed.
@@ -415,6 +455,16 @@ type ScheduleArgs struct {
 	// Reconcile For `connect`, reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// RedditConsent Deprecated and ignored: it grants nothing and withholds nothing.
 	// Still accepted so existing clients are not refused, and slated
 	// for removal in a later API version. Whether Reddit is read is
@@ -437,7 +487,7 @@ type ScheduleArgs struct {
 	// Subreddit For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400.
 	Subreddit *string `json:"subreddit,omitempty" yaml:"subreddit,omitempty"`
 
-	// Target What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`.
+	// Target What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
 
 	// Verbose Write a detailed run log.
@@ -459,6 +509,16 @@ type ScheduleArgsAccept struct {
 
 	// Limit The most invitations one run accepts.
 	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
@@ -490,6 +550,16 @@ type ScheduleArgsComment struct {
 	// Message The comment text.
 	Message *string `json:"message,omitempty" yaml:"message,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Target The URL of the post to comment on.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
 
@@ -517,6 +587,16 @@ type ScheduleArgsConnect struct {
 	// Reconcile Reconcile the roster first.
 	Reconcile *bool `json:"reconcile,omitempty" yaml:"reconcile,omitempty"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Sample How many roster entries to sample.
 	Sample *int `json:"sample,omitempty" yaml:"sample,omitempty"`
 
@@ -534,6 +614,16 @@ type ScheduleArgsFollow struct {
 
 	// Limit The most accounts one run follows; 0 follows the target alone.
 	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Target The accounts to follow.
 	Target string `json:"target" yaml:"target"`
@@ -556,6 +646,16 @@ type ScheduleArgsInvite struct {
 	// Page The page to invite connections to follow.
 	Page string `json:"page" yaml:"page"`
 
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
+
 	// Source Where to find the people to invite.
 	Source *string `json:"source,omitempty" yaml:"source,omitempty"`
 
@@ -573,6 +673,16 @@ type ScheduleArgsPost struct {
 
 	// Headless Run the browser without a window (true) or with one (false); omitted lets the app choose.
 	Headless *bool `json:"headless,omitempty" yaml:"headless,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Target The channel or thread to post to.
 	Target *string `json:"target,omitempty" yaml:"target,omitempty"`
@@ -603,6 +713,21 @@ type ScheduleArgsReconcile struct {
 type ScheduleArgsReport struct {
 	// Exclude Items the report leaves out.
 	Exclude *string `json:"exclude,omitempty" yaml:"exclude,omitempty"`
+
+	// Verbose Write a detailed run log.
+	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
+}
+
+// ScheduleArgsSubscribe The `args` `subscribe` accepts. `target` is required: a subscribe has
+// no audience without it. It names YouTube channels by channel ID
+// (`UC...`) or by channel URL, including a `youtube.com/@handle` URL,
+// which the client resolves to a channel through the YouTube Data API
+// before it subscribes. The action has no browser arguments: a
+// schedule runs it through the API route only, and a profile whose
+// credential cannot write waits for a run a person starts.
+type ScheduleArgsSubscribe struct {
+	// Target The YouTube channels to subscribe to
+	Target string `json:"target" yaml:"target"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
@@ -660,6 +785,16 @@ type ScheduleArgsWithdraw struct {
 
 	// OlderThan The age in days an invitation must exceed.
 	OlderThan *int `json:"olderThan,omitempty" yaml:"olderThan,omitempty"`
+
+	// RecordProof Whether a run of a browser action keeps proof: a video of the tab
+	// the posting client drives, from the run's first action to its end.
+	// Left out, the client uses the profile's own default; a value here
+	// wins over that default for this schedule's runs. Accepted by the
+	// actions that drive a browser to act on a platform (`post`, `invite`,
+	// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+	// action refuses it with 400. The video stays on the computer that ran
+	// the schedule.
+	RecordProof *ScheduleRecordProof `json:"recordProof,omitempty" yaml:"recordProof,omitempty"`
 
 	// Verbose Write a detailed run log.
 	Verbose *bool `json:"verbose,omitempty" yaml:"verbose,omitempty"`
@@ -731,6 +866,11 @@ type ScheduleClaimPayload struct {
 // ScheduleDriverMode How the desktop app drives the browser for the run. `default` (the
 // value an omitted `params.driverMode` reads as) lets the app choose.
 type ScheduleDriverMode string
+
+// ScheduleFallbackWaitMinutes Minutes past an `account` schedule's due time after which a client
+// computer may claim it while it is still unclaimed. It has no effect on
+// a `computer` schedule. Default 5.
+type ScheduleFallbackWaitMinutes = int
 
 // SchedulePage Paginated collection of schedules.
 type SchedulePage struct {
@@ -878,6 +1018,11 @@ type SchedulePayload struct {
 	// written. Ignored on create.
 	ExpectedUpdatedAt *time.Time `json:"expectedUpdatedAt,omitempty" yaml:"expectedUpdatedAt,omitempty"`
 
+	// FallbackWaitMinutes Minutes past an `account` schedule's due time after which a client
+	// computer may claim it while it is still unclaimed. It has no effect on
+	// a `computer` schedule. Default 5.
+	FallbackWaitMinutes *ScheduleFallbackWaitMinutes `json:"fallbackWaitMinutes,omitempty" yaml:"fallbackWaitMinutes,omitempty"`
+
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ID *core.Uuid `json:"id,omitempty" yaml:"id,omitempty"`
 
@@ -910,6 +1055,27 @@ type SchedulePayload struct {
 	// resumes it. Omit to leave the pause unchanged. The server records
 	// `pausedAt` and `pausedBy`.
 	Paused *bool `json:"paused,omitempty" yaml:"paused,omitempty"`
+
+	// Placement Where the schedule runs first: `account` (the default) is a hosted
+	// runner of the account, `computer` is a client computer the person
+	// chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+	// the Blowhorn routes registry, to `computer` when the registry does not
+	// allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+	// hosted runner takes only an `account` schedule and never a `computer`
+	// one, and drops without performing it a run its registry refuses (an
+	// explicit `account` on a refused action, or a registry that differs from
+	// the server's). The wait is one-way: a client computer may also take a
+	// due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+	// due, so a stopped hosted runner never strands it. The claim enforces it
+	// (a claim that placement refuses answers `409`). The wait applies only
+	// while a hosted runner could take the schedule: with the organization's
+	// `hostedRuns` switch off, no live runner connection of the owner, a plan
+	// that does not grant the feature for the action, or a spent daily or
+	// at-once cap, a computer claims an `account` schedule at its due time.
+	// A hosted lease never extends, and turning `hostedRuns` off ends live
+	// hosted claims, so it returns schedules to computers at once. This value
+	// carries no list of platforms.
+	Placement *SchedulePlacement `json:"placement,omitempty" yaml:"placement,omitempty"`
 
 	// Posture The Posture preset value. Wherever the value is carried, the workload
 	// runs that preset end to end - pace, share of each built-in cap, quiet
@@ -978,11 +1144,42 @@ type SchedulePayload struct {
 	WorkspaceId *core.Uuid `json:"workspaceId,omitempty" yaml:"workspaceId,omitempty"`
 }
 
+// SchedulePlacement Where the schedule runs first: `account` (the default) is a hosted
+// runner of the account, `computer` is a client computer the person
+// chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+// the Blowhorn routes registry, to `computer` when the registry does not
+// allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+// hosted runner takes only an `account` schedule and never a `computer`
+// one, and drops without performing it a run its registry refuses (an
+// explicit `account` on a refused action, or a registry that differs from
+// the server's). The wait is one-way: a client computer may also take a
+// due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+// due, so a stopped hosted runner never strands it. The claim enforces it
+// (a claim that placement refuses answers `409`). The wait applies only
+// while a hosted runner could take the schedule: with the organization's
+// `hostedRuns` switch off, no live runner connection of the owner, a plan
+// that does not grant the feature for the action, or a spent daily or
+// at-once cap, a computer claims an `account` schedule at its due time.
+// A hosted lease never extends, and turning `hostedRuns` off ends live
+// hosted claims, so it returns schedules to computers at once. This value
+// carries no list of platforms.
+type SchedulePlacement string
+
 // SchedulePlatform The platform a schedule's action runs on. `all` runs it on every
 // platform the action supports; an omitted `params.platform` reads as
 // `all`. `tiktok` is accepted for `post` only. Which platforms each
 // action accepts is the `x-platforms` map on `ScheduleAction`.
 type SchedulePlatform string
+
+// ScheduleRecordProof Whether a run of a browser action keeps proof: a video of the tab
+// the posting client drives, from the run's first action to its end.
+// Left out, the client uses the profile's own default; a value here
+// wins over that default for this schedule's runs. Accepted by the
+// actions that drive a browser to act on a platform (`post`, `invite`,
+// `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+// action refuses it with 400. The video stays on the computer that ran
+// the schedule.
+type ScheduleRecordProof string
 
 // ScheduleRecurrence How the schedule repeats once it has run. Empty, `once` and `none`
 // mean run once. `hourly` repeats every hour; `daily`, `weekly` and

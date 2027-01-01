@@ -95,7 +95,15 @@ export interface paths {
         /**
          * Create a schedule and claim it
          * @description Creates a schedule and takes its claim for the caller's connection in
-         *     one transaction, and answers with both. It is `createSchedule`
+         *     one transaction, and answers with both. A schedule created here with
+         *     no `placement` is stored as `computer`, since a computer is claiming
+         *     it at creation; an explicit `account` here is a computer's claim on an
+         *     `account` schedule, refused with `409` and nothing is stored, as in
+         *     `createClaim`, until `fallbackWaitMinutes` have passed since it was due,
+         *     or unless no hosted runner could take it (the
+         *     organization's `hostedRuns` switch is off, the owner has no live
+         *     runner connection, the plan does not grant the feature for the
+         *     action, or a daily or at-once cap is spent). It is `createSchedule`
          *     followed by `createClaim` (`resourceType` `schedule`), and either both
          *     happen or neither does: a refusal at any step stores no schedule and
          *     no claim, so a refused start leaves no schedule row behind. It is for
@@ -384,7 +392,7 @@ export interface components {
                  *     and `visibility`.
                  */
                 args?: {
-                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                     target?: string;
                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                     amplify?: string;
@@ -419,6 +427,18 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /**
+                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                     *     the posting client drives, from the run's first action to its end.
+                     *     Left out, the client uses the profile's own default; a value here
+                     *     wins over that default for this schedule's runs. Accepted by the
+                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                     *     action refuses it with 400. The video stays on the computer that ran
+                     *     the schedule.
+                     * @enum {string}
+                     */
+                    recordProof?: "never" | "on_failure" | "always";
                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                     query?: string;
                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -674,6 +694,17 @@ export interface components {
              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
              */
             lastOutcomeEventId?: string;
+            /**
+             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+             * @default account
+             * @enum {string}
+             */
+            placement: "computer" | "account";
+            /**
+             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+             * @default 5
+             */
+            fallbackWaitMinutes: number;
         };
         /**
          * @description Lifecycle status of a schedule. `pending`: created, not yet
@@ -739,6 +770,37 @@ export interface components {
          */
         ScheduleVisibility: "public" | "org" | "private";
         /**
+         * @description Where the schedule runs first: `account` (the default) is a hosted
+         *     runner of the account, `computer` is a client computer the person
+         *     chose. An explicit value is kept as set at creation. A defaulted one is resolved by
+         *     the Blowhorn routes registry, to `computer` when the registry does not
+         *     allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. A
+         *     hosted runner takes only an `account` schedule and never a `computer`
+         *     one, and drops without performing it a run its registry refuses (an
+         *     explicit `account` on a refused action, or a registry that differs from
+         *     the server's). The wait is one-way: a client computer may also take a
+         *     due, unclaimed `account` schedule once it is `fallbackWaitMinutes` past
+         *     due, so a stopped hosted runner never strands it. The claim enforces it
+         *     (a claim that placement refuses answers `409`). The wait applies only
+         *     while a hosted runner could take the schedule: with the organization's
+         *     `hostedRuns` switch off, no live runner connection of the owner, a plan
+         *     that does not grant the feature for the action, or a spent daily or
+         *     at-once cap, a computer claims an `account` schedule at its due time.
+         *     A hosted lease never extends, and turning `hostedRuns` off ends live
+         *     hosted claims, so it returns schedules to computers at once. This value
+         *     carries no list of platforms.
+         * @default account
+         * @enum {string}
+         */
+        SchedulePlacement: "computer" | "account";
+        /**
+         * @description Minutes past an `account` schedule's due time after which a client
+         *     computer may claim it while it is still unclaimed. It has no effect on
+         *     a `computer` schedule. Default 5.
+         * @default 5
+         */
+        ScheduleFallbackWaitMinutes: number;
+        /**
          * @description The command the posting client runs when it holds the schedule's
          *     claim: one of its schedulable commands. Commands that are not here
          *     (unfollow, find, star, send, session checks, sign-in) cannot be
@@ -757,7 +819,7 @@ export interface components {
          *     run) follows the approval rule (createSchedule).
          * @enum {string}
          */
-        ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+        ScheduleAction: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
         /**
          * @description The platform a schedule's action runs on. `all` runs it on every
          *     platform the action supports; an omitted `params.platform` reads as
@@ -818,7 +880,7 @@ export interface components {
              *     and `visibility`.
              */
             args?: {
-                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                 target?: string;
                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                 amplify?: string;
@@ -853,6 +915,18 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /**
+                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                 *     the posting client drives, from the run's first action to its end.
+                 *     Left out, the client uses the profile's own default; a value here
+                 *     wins over that default for this schedule's runs. Accepted by the
+                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                 *     action refuses it with 400. The video stays on the computer that ran
+                 *     the schedule.
+                 * @enum {string}
+                 */
+                recordProof?: "never" | "on_failure" | "always";
                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                 query?: string;
                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -931,7 +1005,7 @@ export interface components {
              *     and `visibility`.
              */
             args?: {
-                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                 target?: string;
                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                 amplify?: string;
@@ -966,6 +1040,18 @@ export interface components {
                 headless?: boolean;
                 /** @description Write a detailed run log. */
                 verbose?: boolean;
+                /**
+                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                 *     the posting client drives, from the run's first action to its end.
+                 *     Left out, the client uses the profile's own default; a value here
+                 *     wins over that default for this schedule's runs. Accepted by the
+                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                 *     action refuses it with 400. The video stays on the computer that ran
+                 *     the schedule.
+                 * @enum {string}
+                 */
+                recordProof?: "never" | "on_failure" | "always";
                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                 query?: string;
                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1008,7 +1094,7 @@ export interface components {
          *     and `visibility`.
          */
         ScheduleArgs: {
-            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
             target?: string;
             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
             amplify?: string;
@@ -1043,6 +1129,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
             query?: string;
             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1083,6 +1181,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `invite` accepts. `page` is required. */
         ScheduleArgsInvite: {
@@ -1098,6 +1208,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `connect` accepts. */
         ScheduleArgsConnect: {
@@ -1117,6 +1239,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `accept` accepts. */
         ScheduleArgsAccept: {
@@ -1128,6 +1262,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `withdraw` accepts. It takes no Posture. */
         ScheduleArgsWithdraw: {
@@ -1143,6 +1289,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `reconcile` accepts. It takes no Posture. */
         ScheduleArgsReconcile: {
@@ -1169,6 +1327,33 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
+        };
+        /**
+         * @description The `args` `subscribe` accepts. `target` is required: a subscribe has
+         *     no audience without it. It names YouTube channels by channel ID
+         *     (`UC...`) or by channel URL, including a `youtube.com/@handle` URL,
+         *     which the client resolves to a channel through the YouTube Data API
+         *     before it subscribes. The action has no browser arguments: a
+         *     schedule runs it through the API route only, and a profile whose
+         *     credential cannot write waits for a run a person starts.
+         */
+        ScheduleArgsSubscribe: {
+            /** @description The YouTube channels to subscribe to */
+            target: string;
+            /** @description Write a detailed run log. */
+            verbose?: boolean;
         };
         /** @description The `args` `comment` accepts. Without `target` and `message` it posts the queued comment item. */
         ScheduleArgsComment: {
@@ -1182,6 +1367,18 @@ export interface components {
             headless?: boolean;
             /** @description Write a detailed run log. */
             verbose?: boolean;
+            /**
+             * @description Whether a run of a browser action keeps proof: a video of the tab
+             *     the posting client drives, from the run's first action to its end.
+             *     Left out, the client uses the profile's own default; a value here
+             *     wins over that default for this schedule's runs. Accepted by the
+             *     actions that drive a browser to act on a platform (`post`, `invite`,
+             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+             *     action refuses it with 400. The video stays on the computer that ran
+             *     the schedule.
+             * @enum {string}
+             */
+            recordProof?: "never" | "on_failure" | "always";
         };
         /** @description The `args` `analytics` accepts. It takes no Posture. */
         ScheduleArgsAnalytics: {
@@ -1240,6 +1437,18 @@ export interface components {
             verbose?: boolean;
         };
         /**
+         * @description Whether a run of a browser action keeps proof: a video of the tab
+         *     the posting client drives, from the run's first action to its end.
+         *     Left out, the client uses the profile's own default; a value here
+         *     wins over that default for this schedule's runs. Accepted by the
+         *     actions that drive a browser to act on a platform (`post`, `invite`,
+         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+         *     action refuses it with 400. The video stays on the computer that ran
+         *     the schedule.
+         * @enum {string}
+         */
+        ScheduleRecordProof: "never" | "on_failure" | "always";
+        /**
          * @description The order a `watch` ranks results in. The posting client reads `top`
          *     or `latest` on every platform, and `latest` when it is left out; its
          *     Reddit and GitHub searches refuse any other value.
@@ -1297,7 +1506,7 @@ export interface components {
              *     run) follows the approval rule (createSchedule).
              * @enum {string}
              */
-            action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+            action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
             /**
              * @description Type of the resource the schedule acts on (`content_item` or
              *     `profile` where the server serves them). Stored and checked, but
@@ -1357,7 +1566,7 @@ export interface components {
                  *     and `visibility`.
                  */
                 args?: {
-                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                     target?: string;
                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                     amplify?: string;
@@ -1392,6 +1601,18 @@ export interface components {
                     headless?: boolean;
                     /** @description Write a detailed run log. */
                     verbose?: boolean;
+                    /**
+                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                     *     the posting client drives, from the run's first action to its end.
+                     *     Left out, the client uses the profile's own default; a value here
+                     *     wins over that default for this schedule's runs. Accepted by the
+                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                     *     action refuses it with 400. The video stays on the computer that ran
+                     *     the schedule.
+                     * @enum {string}
+                     */
+                    recordProof?: "never" | "on_failure" | "always";
                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                     query?: string;
                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1526,6 +1747,25 @@ export interface components {
              * @enum {string}
              */
             visibility?: "public" | "org" | "private";
+            /**
+             * @description Where the schedule runs first: `account` or `computer`. Defaults
+             *     to `account` on creation, which the server resolves to `computer`
+             *     when the Blowhorn routes registry does not allow the account for
+             *     the action; an explicit value is kept as set at creation. Omitted on update,
+             *     the stored value is kept, except that an update changing `action`
+             *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+             * @default account
+             * @enum {string}
+             */
+            placement?: "computer" | "account";
+            /**
+             * @description Minutes past due after which a client computer may claim a
+             *     `account` schedule while it is unclaimed. Defaults to 5 on
+             *     creation.
+             *     Omitted on update, the stored value is kept.
+             * @default 5
+             */
+            fallbackWaitMinutes?: number;
         };
         /**
          * @description Payload for creating a schedule and taking its claim in one call: the
@@ -1578,7 +1818,7 @@ export interface components {
                  *     run) follows the approval rule (createSchedule).
                  * @enum {string}
                  */
-                action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                 /**
                  * @description Type of the resource the schedule acts on (`content_item` or
                  *     `profile` where the server serves them). Stored and checked, but
@@ -1638,7 +1878,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -1673,6 +1913,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -1807,6 +2059,25 @@ export interface components {
                  * @enum {string}
                  */
                 visibility?: "public" | "org" | "private";
+                /**
+                 * @description Where the schedule runs first: `account` or `computer`. Defaults
+                 *     to `account` on creation, which the server resolves to `computer`
+                 *     when the Blowhorn routes registry does not allow the account for
+                 *     the action; an explicit value is kept as set at creation. Omitted on update,
+                 *     the stored value is kept, except that an update changing `action`
+                 *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement?: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim a
+                 *     `account` schedule while it is unclaimed. Defaults to 5 on
+                 *     creation.
+                 *     Omitted on update, the stored value is kept.
+                 * @default 5
+                 */
+                fallbackWaitMinutes?: number;
             };
             /**
              * Format: uuid
@@ -1916,7 +2187,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -1951,6 +2222,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -2206,6 +2489,17 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 lastOutcomeEventId?: string;
+                /**
+                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                 * @default 5
+                 */
+                fallbackWaitMinutes: number;
             };
             /**
              * Claim Schema
@@ -2378,7 +2672,7 @@ export interface components {
                      *     and `visibility`.
                      */
                     args?: {
-                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                        /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                         target?: string;
                         /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                         amplify?: string;
@@ -2413,6 +2707,18 @@ export interface components {
                         headless?: boolean;
                         /** @description Write a detailed run log. */
                         verbose?: boolean;
+                        /**
+                         * @description Whether a run of a browser action keeps proof: a video of the tab
+                         *     the posting client drives, from the run's first action to its end.
+                         *     Left out, the client uses the profile's own default; a value here
+                         *     wins over that default for this schedule's runs. Accepted by the
+                         *     actions that drive a browser to act on a platform (`post`, `invite`,
+                         *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                         *     action refuses it with 400. The video stays on the computer that ran
+                         *     the schedule.
+                         * @enum {string}
+                         */
+                        recordProof?: "never" | "on_failure" | "always";
                         /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                         query?: string;
                         /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -2668,6 +2974,17 @@ export interface components {
                  * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                  */
                 lastOutcomeEventId?: string;
+                /**
+                 * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                 * @default account
+                 * @enum {string}
+                 */
+                placement: "computer" | "account";
+                /**
+                 * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                 * @default 5
+                 */
+                fallbackWaitMinutes: number;
             }[];
             /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
             nextCursor?: string | null;
@@ -3271,7 +3588,7 @@ export interface operations {
                                  *     and `visibility`.
                                  */
                                 args?: {
-                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                     target?: string;
                                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                     amplify?: string;
@@ -3306,6 +3623,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -3561,6 +3890,17 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
+                            /**
+                             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                             * @default account
+                             * @enum {string}
+                             */
+                            placement: "computer" | "account";
+                            /**
+                             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                             * @default 5
+                             */
+                            fallbackWaitMinutes: number;
                         }[];
                         /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
                         nextCursor?: string | null;
@@ -3765,7 +4105,7 @@ export interface operations {
                      *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
-                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                     /**
                      * @description Type of the resource the schedule acts on (`content_item` or
                      *     `profile` where the server serves them). Stored and checked, but
@@ -3825,7 +4165,7 @@ export interface operations {
                          *     and `visibility`.
                          */
                         args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                             target?: string;
                             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                             amplify?: string;
@@ -3860,6 +4200,18 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -3994,6 +4346,25 @@ export interface operations {
                      * @enum {string}
                      */
                     visibility?: "public" | "org" | "private";
+                    /**
+                     * @description Where the schedule runs first: `account` or `computer`. Defaults
+                     *     to `account` on creation, which the server resolves to `computer`
+                     *     when the Blowhorn routes registry does not allow the account for
+                     *     the action; an explicit value is kept as set at creation. Omitted on update,
+                     *     the stored value is kept, except that an update changing `action`
+                     *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                     * @default account
+                     * @enum {string}
+                     */
+                    placement?: "computer" | "account";
+                    /**
+                     * @description Minutes past due after which a client computer may claim a
+                     *     `account` schedule while it is unclaimed. Defaults to 5 on
+                     *     creation.
+                     *     Omitted on update, the stored value is kept.
+                     * @default 5
+                     */
+                    fallbackWaitMinutes?: number;
                 };
             };
         };
@@ -4082,7 +4453,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -4117,6 +4488,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -4372,6 +4755,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };
@@ -4650,7 +5044,7 @@ export interface operations {
                          *     run) follows the approval rule (createSchedule).
                          * @enum {string}
                          */
-                        action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                        action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                         /**
                          * @description Type of the resource the schedule acts on (`content_item` or
                          *     `profile` where the server serves them). Stored and checked, but
@@ -4710,7 +5104,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -4745,6 +5139,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -4879,6 +5285,25 @@ export interface operations {
                          * @enum {string}
                          */
                         visibility?: "public" | "org" | "private";
+                        /**
+                         * @description Where the schedule runs first: `account` or `computer`. Defaults
+                         *     to `account` on creation, which the server resolves to `computer`
+                         *     when the Blowhorn routes registry does not allow the account for
+                         *     the action; an explicit value is kept as set at creation. Omitted on update,
+                         *     the stored value is kept, except that an update changing `action`
+                         *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement?: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim a
+                         *     `account` schedule while it is unclaimed. Defaults to 5 on
+                         *     creation.
+                         *     Omitted on update, the stored value is kept.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes?: number;
                     };
                     /**
                      * Format: uuid
@@ -4998,7 +5423,7 @@ export interface operations {
                                  *     and `visibility`.
                                  */
                                 args?: {
-                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                     target?: string;
                                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                     amplify?: string;
@@ -5033,6 +5458,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -5288,6 +5725,17 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
+                            /**
+                             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                             * @default account
+                             * @enum {string}
+                             */
+                            placement: "computer" | "account";
+                            /**
+                             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                             * @default 5
+                             */
+                            fallbackWaitMinutes: number;
                         };
                         /**
                          * Claim Schema
@@ -5730,7 +6178,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -5765,6 +6213,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6020,6 +6480,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };
@@ -6224,7 +6695,7 @@ export interface operations {
                      *     run) follows the approval rule (createSchedule).
                      * @enum {string}
                      */
-                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch";
+                    action: "post" | "invite" | "connect" | "accept" | "withdraw" | "reconcile" | "follow" | "comment" | "analytics" | "report" | "watch" | "subscribe";
                     /**
                      * @description Type of the resource the schedule acts on (`content_item` or
                      *     `profile` where the server serves them). Stored and checked, but
@@ -6284,7 +6755,7 @@ export interface operations {
                          *     and `visibility`.
                          */
                         args?: {
-                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                            /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                             target?: string;
                             /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                             amplify?: string;
@@ -6319,6 +6790,18 @@ export interface operations {
                             headless?: boolean;
                             /** @description Write a detailed run log. */
                             verbose?: boolean;
+                            /**
+                             * @description Whether a run of a browser action keeps proof: a video of the tab
+                             *     the posting client drives, from the run's first action to its end.
+                             *     Left out, the client uses the profile's own default; a value here
+                             *     wins over that default for this schedule's runs. Accepted by the
+                             *     actions that drive a browser to act on a platform (`post`, `invite`,
+                             *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                             *     action refuses it with 400. The video stays on the computer that ran
+                             *     the schedule.
+                             * @enum {string}
+                             */
+                            recordProof?: "never" | "on_failure" | "always";
                             /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                             query?: string;
                             /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6453,6 +6936,25 @@ export interface operations {
                      * @enum {string}
                      */
                     visibility?: "public" | "org" | "private";
+                    /**
+                     * @description Where the schedule runs first: `account` or `computer`. Defaults
+                     *     to `account` on creation, which the server resolves to `computer`
+                     *     when the Blowhorn routes registry does not allow the account for
+                     *     the action; an explicit value is kept as set at creation. Omitted on update,
+                     *     the stored value is kept, except that an update changing `action`
+                     *     or `params.platform` resolves a stored `account` again; a stored `computer` is never resolved again.
+                     * @default account
+                     * @enum {string}
+                     */
+                    placement?: "computer" | "account";
+                    /**
+                     * @description Minutes past due after which a client computer may claim a
+                     *     `account` schedule while it is unclaimed. Defaults to 5 on
+                     *     creation.
+                     *     Omitted on update, the stored value is kept.
+                     * @default 5
+                     */
+                    fallbackWaitMinutes?: number;
                 };
             };
         };
@@ -6541,7 +7043,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -6576,6 +7078,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -6831,6 +7345,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };
@@ -7248,7 +7773,7 @@ export interface operations {
                                  *     and `visibility`.
                                  */
                                 args?: {
-                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                    /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                     target?: string;
                                     /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                     amplify?: string;
@@ -7283,6 +7808,18 @@ export interface operations {
                                     headless?: boolean;
                                     /** @description Write a detailed run log. */
                                     verbose?: boolean;
+                                    /**
+                                     * @description Whether a run of a browser action keeps proof: a video of the tab
+                                     *     the posting client drives, from the run's first action to its end.
+                                     *     Left out, the client uses the profile's own default; a value here
+                                     *     wins over that default for this schedule's runs. Accepted by the
+                                     *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                     *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                     *     action refuses it with 400. The video stays on the computer that ran
+                                     *     the schedule.
+                                     * @enum {string}
+                                     */
+                                    recordProof?: "never" | "on_failure" | "always";
                                     /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                     query?: string;
                                     /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -7538,6 +8075,17 @@ export interface operations {
                              * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                              */
                             lastOutcomeEventId?: string;
+                            /**
+                             * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                             * @default account
+                             * @enum {string}
+                             */
+                            placement: "computer" | "account";
+                            /**
+                             * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                             * @default 5
+                             */
+                            fallbackWaitMinutes: number;
                         }[];
                         /** @description Opaque keyset cursor for the next page when paged with `cursor` or `limit`. Send it back unchanged as `cursor` with the same filters; null or omitted on the last cursor page, and omitted in offset mode. */
                         nextCursor?: string | null;
@@ -7763,7 +8311,7 @@ export interface operations {
                              *     and `visibility`.
                              */
                             args?: {
-                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`. */
+                                /** @description What the action acts on - a channel or thread for `post`, the accounts for `follow`, a post URL for `comment`, the YouTube channels for `subscribe`. */
                                 target?: string;
                                 /** @description A URL `post` amplifies instead of posting the queue. Makes the schedule ad-hoc. */
                                 amplify?: string;
@@ -7798,6 +8346,18 @@ export interface operations {
                                 headless?: boolean;
                                 /** @description Write a detailed run log. */
                                 verbose?: boolean;
+                                /**
+                                 * @description Whether a run of a browser action keeps proof: a video of the tab
+                                 *     the posting client drives, from the run's first action to its end.
+                                 *     Left out, the client uses the profile's own default; a value here
+                                 *     wins over that default for this schedule's runs. Accepted by the
+                                 *     actions that drive a browser to act on a platform (`post`, `invite`,
+                                 *     `connect`, `accept`, `withdraw`, `follow` and `comment`); any other
+                                 *     action refuses it with 400. The video stays on the computer that ran
+                                 *     the schedule.
+                                 * @enum {string}
+                                 */
+                                recordProof?: "never" | "on_failure" | "always";
                                 /** @description The words `watch` searches for. The posting client accepts Lucene syntax. */
                                 query?: string;
                                 /** @description For `watch` with `platform` `reddit`, the one subreddit to search, named without the `r/` prefix. A write that sets it with any other platform, or with none, is refused with 400. */
@@ -8053,6 +8613,17 @@ export interface operations {
                          * @description A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
                          */
                         lastOutcomeEventId?: string;
+                        /**
+                         * @description Where the schedule runs first: `account` (the default) or `computer`. An explicit value is kept as set at creation. The account server resolves a defaulted one to `computer` when the Blowhorn routes registry does not allow the account for the action. A stored `account` is resolved again, on an update that changes `action` or `params.platform` and sends no `placement`, to `computer` when the registry does not allow the account for the new action; a stored `computer` is never resolved again. The claim enforces it: a hosted runner takes only `account` schedules, and a client computer takes `computer` schedules at their due time and `account` ones once they are `fallbackWaitMinutes` past due and unclaimed. A computer's claim on an `account` schedule before then answers `409`; with the organization's `hostedRuns` switch off, no live runner connection of the owner, a plan that does not grant the feature for the action, or a spent daily or at-once cap, no wait applies and a computer claims it at its due time. Schedules stored before the hosted runner shipped read `computer`.
+                         * @default account
+                         * @enum {string}
+                         */
+                        placement: "computer" | "account";
+                        /**
+                         * @description Minutes past due after which a client computer may claim an `account` schedule while it is unclaimed. No effect on a `computer` schedule. Default 5.
+                         * @default 5
+                         */
+                        fallbackWaitMinutes: number;
                     };
                 };
             };

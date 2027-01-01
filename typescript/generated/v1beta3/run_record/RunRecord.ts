@@ -177,7 +177,7 @@ export interface components {
             profile: string;
             /** @description The platform the record is for; empty when the record covers no single platform. */
             platform: string;
-            /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+            /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
             source: string;
             /** @description The row number of the schedule that started the run; null when no schedule did. */
             scheduleRow?: number | null;
@@ -209,7 +209,7 @@ export interface components {
             error?: string | null;
             /** @description The run's log file, on the computer that ran it; null when unknown. */
             logPath?: string | null;
-            /** @description Host name of the computer that ran it; empty when unknown. */
+            /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
             host: string;
             /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
             note?: string | null;
@@ -249,7 +249,7 @@ export interface components {
             profile: string;
             /** @description The platform the record is for; empty when the record covers no single platform. */
             platform: string;
-            /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+            /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
             source: string;
             /** @description The row number of the schedule that started the run; null when no schedule did. */
             scheduleRow?: number | null;
@@ -281,7 +281,7 @@ export interface components {
             error?: string | null;
             /** @description The run's log file, on the computer that ran it; null when unknown. */
             logPath?: string | null;
-            /** @description Host name of the computer that ran it; empty when unknown. */
+            /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
             host: string;
             /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
             note?: string | null;
@@ -328,7 +328,7 @@ export interface components {
                 profile: string;
                 /** @description The platform the record is for; empty when the record covers no single platform. */
                 platform: string;
-                /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+                /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
                 source: string;
                 /** @description The row number of the schedule that started the run; null when no schedule did. */
                 scheduleRow?: number | null;
@@ -360,7 +360,7 @@ export interface components {
                 error?: string | null;
                 /** @description The run's log file, on the computer that ran it; null when unknown. */
                 logPath?: string | null;
-                /** @description Host name of the computer that ran it; empty when unknown. */
+                /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
                 host: string;
                 /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
                 note?: string | null;
@@ -979,7 +979,7 @@ export interface operations {
                             profile: string;
                             /** @description The platform the record is for; empty when the record covers no single platform. */
                             platform: string;
-                            /** @description What started the run (`cli`, `scheduler` or `desktop`); empty when unknown. */
+                            /** @description What started the run (`cli`, `scheduler`, `desktop` or `hosted`, a hosted runner); empty when unknown. */
                             source: string;
                             /** @description The row number of the schedule that started the run; null when no schedule did. */
                             scheduleRow?: number | null;
@@ -1011,7 +1011,7 @@ export interface operations {
                             error?: string | null;
                             /** @description The run's log file, on the computer that ran it; null when unknown. */
                             logPath?: string | null;
-                            /** @description Host name of the computer that ran it; empty when unknown. */
+                            /** @description Host name of the computer that ran it, or the name of the hosted runner when `source` is `hosted`; empty when unknown. */
                             host: string;
                             /** @description One plain sentence a person reads beside a run that went through cleanly but did less than its counts suggest (for example, a page with no invite credits left); null when the run carried none. Information, never an error: the status stays `ok`. */
                             note?: string | null;
