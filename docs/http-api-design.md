@@ -529,7 +529,7 @@ The contract is [`youtube-connection-contract.md`](youtube-connection-contract.m
   `signInConnected` and `signInError` (`HeldSignInCallbackLanding`).
 - `getYouTubeSignIn` (`GET /api/integrations/youtube/{connectionId}`) reads the
   state, `issueYouTubeAccessToken` (`POST .../access-token`) mints the token
-  and `revokeYouTubeSignIn` (`POST .../revoke`) ends the sign-in, asking Google to revoke the grant only when no other live YouTube connection of any person holds the channel.
+  and `revokeYouTubeSignIn` (`POST .../revoke`) ends the sign-in, asking Google to revoke the grant only when no other live YouTube connection of any person holds the same Google account's grant (`metadata.googleAccountKey`).
 - No response carries the refresh token or the client secret.
 
 ### Connecting YouTube from a client with no browser session

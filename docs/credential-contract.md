@@ -85,7 +85,7 @@ the connection and the credential together.
 | --- | --- | --- |
 | `gdrive` holding a `gdrive-oauth` credential | Asks Google to revoke the grant when no other live connection holds that Google account, then deletes the connection and the credential. This is how a Drive connection is disconnected. When Google cannot be reached or refuses, `502` (MeshKit error body) and both stay. | Yes |
 | `linkedin` of sub-type `oauth`, `connected` | Does what `disconnectLinkedIn` does (asks LinkedIn to revoke, deletes the credential without waiting on LinkedIn), then deletes the connection: `204`. | Not yet: Cloud does not serve the LinkedIn sign-in operations (layer5io/meshery-cloud#6862) |
-| `youtube` of sub-type `oauth`, `connected` | Does what `revokeYouTubeSignIn` does (asks Google to revoke when no other live `youtube` `oauth` connection of any person holds the channel, deletes the `youtube-oauth` credential without waiting on Google), then deletes the connection: `204`. | Not yet: Cloud does not serve the YouTube sign-in operations |
+| `youtube` of sub-type `oauth`, `connected` | Does what `revokeYouTubeSignIn` does (asks Google to revoke when no other live `youtube` `oauth` connection of any person holds the same Google account's grant, deletes the `youtube-oauth` credential without waiting on Google), then deletes the connection: `204`. | Not yet: Cloud does not serve the YouTube sign-in operations |
 | Any other connection | Deleted as before. A credential that is not managed stays, as it may serve other connections. | Yes |
 
 A connection kind whose sign-in flow stores a credential states its own row in
