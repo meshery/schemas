@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/meshery/schemas"
 )
 
 // The analytics report, snapshot, report schedule and snapshot share
@@ -487,7 +489,9 @@ func TestTopActivityRankingFollowsTheCatalog(t *testing.T) {
 		cumulative[id][row.Key] = true
 	}
 
-	rawRanking, err := os.ReadFile(filepath.Join(root, analyticsHistoryRoot, "analytics_report", "top_activity_ranking.json"))
+	// Providers read the file through the module's embedded schemas, so the
+	// test reads it there too: a file the embed leaves out fails here.
+	rawRanking, err := schemas.Schemas.ReadFile(analyticsHistoryRoot + "/analytics_report/top_activity_ranking.json")
 	if err != nil {
 		t.Fatal(err)
 	}
