@@ -453,12 +453,16 @@ paths:
         Deleting a `youtube` connection of sub-type `oauth` whose status is
         `connected` does what `revokeYouTubeSignIn` does before the row goes:
         the server asks Google to revoke the grant when no other live
-        `youtube` connection of sub-type `oauth`, of any person, holds that
-        channel, and deletes the stored `youtube-oauth` credential, with its
-        refresh token, without waiting on Google, then deletes the connection
-        and answers `204`. Revoking at Google would end the other
-        connection's sign-in, so while another live connection holds the
-        channel the grant stays live. One that is
+        `youtube` connection of sub-type `oauth`, of any person, holds the
+        same Google account's grant, and deletes the stored `youtube-oauth`
+        credential, with its refresh token, without waiting on Google, then
+        deletes the connection and answers `204`. Google ends a Google
+        account's whole grant to the application, so while another live
+        connection holds it the grant stays live. Another connection holds the
+        same grant when its `metadata.googleAccountKey` is the same, or when
+        it is on the same channel and either connection has no
+        `googleAccountKey` (one stored before the key existed). Two Google
+        accounts managing one channel each hold their own grant. One that is
         `disconnected`, or the `registered` placeholder `registerConnection`
         accepts, holds no credential and is deleted as any other connection.
         A hosted runner connection (kind `runner`) is reserved and refused
@@ -1636,9 +1640,12 @@ paths:
 
 
         The server always requests `youtube.readonly` and
-        `yt-analytics.readonly` (`YouTubeReadOnlyScope`), asks Google for
-        offline access so it holds a refresh token, and requests no other
-        scope. Reading figures is all this connection does: it cannot upload,
+        `yt-analytics.readonly` (`YouTubeReadOnlyScope`), plus `openid`, and
+        asks Google for offline access so it holds a refresh token. It
+        requests no other scope. `openid` only makes Google name the Google
+        account the grant belongs to, in the `id_token` of the code exchange,
+        so a disconnect can tell whether another connection holds the same
+        grant; it is not stored in `metadata.scopes`. Reading figures is all this connection does: it cannot upload,
         edit or delete anything on the channel. Uploads stay on a Google
         client the person registered themselves. A profile may still hold
         such a person-registered client, which keeps working beside this
@@ -1728,7 +1735,9 @@ paths:
         `organization-unresolved`, `scopes-not-granted`. Google's `error` (a
         declined consent included) or a missing `code` is reported as
         `authorization-failed` after a valid state is redeemed.
-        `account-identity` means the Google account has no YouTube channel.
+        `account-identity` means the Google account has no YouTube channel,
+        or the code exchange returned no `id_token` from Google for this
+        application, unexpired, naming the account; nothing is stored then.
         `scopes-not-granted` means Google did not grant both read-only
         scopes; nothing is stored then.
 
@@ -1912,7 +1921,9 @@ paths:
         Ends the caller's own `youtube` connection of sub-type `oauth`: the
         server asks Google to revoke the grant, only when no other live
         `youtube` connection of sub-type `oauth`, of any person, holds the
-        channel (revoking at Google would end that connection's sign-in too),
+        same Google account's grant (the same `metadata.googleAccountKey`, or
+        the same channel when either connection has no `googleAccountKey`;
+        revoking at Google would end that connection's sign-in too),
         deletes the stored
         `youtube-oauth` credential, with its refresh token, and sets the
         connection's status to `disconnected` with `metadata.disconnectedReason`
@@ -4252,11 +4263,13 @@ components:
     YouTubeReadOnlyScope:
       type: string
       description: >-
-        The only Google scopes the Blowhorn-owned application requests:
+        The only Google data scopes the Blowhorn-owned application requests:
         `youtube.readonly` (channel and video figures) and
         `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the
         application change anything on the channel, so uploads stay on a
-        Google client the person registered themselves.
+        Google client the person registered themselves. Beside them the
+        sign-in requests only `openid`, which names the Google account and
+        reads no data.
       enum:
         - https://www.googleapis.com/auth/youtube.readonly
         - https://www.googleapis.com/auth/yt-analytics.readonly
@@ -4344,11 +4357,12 @@ components:
         The known keys of `metadata` on a `youtube` connection of sub-type
         `oauth`, as Meshery Cloud writes them: the part of the sign-in a
         client may read without any token. `accountId`, `accountName`,
-        `scopes`, `consentCheckedAt` and `disconnectedReason` are
-        server-written: a connection edit can neither set nor erase them (see
+        `scopes`, `consentCheckedAt`, `disconnectedReason` and
+        `googleAccountKey` are server-written: a connection edit can neither set nor erase them (see
         `updateConnection`). `revokeYouTubeSignIn` and a lapsed consent
         delete the credential, remove `scopes` and `consentCheckedAt`, set
-        `disconnectedReason`, and keep `accountId` and `accountName`, so
+        `disconnectedReason`, and keep `accountId`, `accountName` and
+        `googleAccountKey`, so
         connecting again finds the same connection for that account.
         `handleYouTubeCallback` removes `disconnectedReason` and writes the
         other keys. Never carries the refresh token, an access token, the
@@ -4380,6 +4394,17 @@ components:
         disconnectedReason:
           $ref: "#/components/schemas/HeldSignInDisconnectedReason"
           description: Why the sign-in is `disconnected`. Absent while `connected`.
+        googleAccountKey:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            The lowercase hex SHA-256 of the Google account id (`sub`) the
+            grant belongs to, read from the `id_token` of the code exchange;
+            the raw account id is never stored. Connections with the same key
+            share one Google grant, which Google revokes as a whole, so a
+            disconnect revokes at Google only when no other live connection
+            holds the same key. Absent on a connection stored before the key
+            existed, until it connects again.
     HeldSignInDisconnectedReason:
       type: string
       description: >-
