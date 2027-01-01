@@ -1155,7 +1155,19 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		if _, ok := mappingValue(mustLookup(t, tc.op, "responses"), "404"); !ok {
 			t.Errorf("%s %s must declare the 404 a non-member of the named organization receives", tc.version, tc.operationID)
 		}
+		texts := map[string]string{"description": fmt.Sprint(mustValue(tc.op, "description"))}
+		if mcp, ok := mappingValue(tc.op, "x-mcp"); ok {
+			texts["x-mcp description"] = fmt.Sprint(mustValue(mcp, "description"))
+		}
+		for field, text := range texts {
+			assertNonMemberAnswer404(t, tc.version+" "+tc.operationID+" "+field, text)
+		}
 	}
+	// The shared X-Current-Orgid description is what every workspace read's
+	// header parameter shows, so it must not carve the workspace reads out as 403.
+	coreDoc := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
+	assertNonMemberAnswer404(t, "v1beta2 core currentOrgId description",
+		fmt.Sprint(mustLookup(t, coreDoc, "components", "parameters", "currentOrgId", "description")))
 
 	// The organization schedule pause and stop take their organization in the
 	// path and, as hosted tools, X-Current-Orgid too: both, the 400 a
@@ -1739,4 +1751,25 @@ func projectionPaths(s *openapi3.Schema, at string) []string {
 		out = append(out, projectionPaths(schemaProperty(s, name), path)...)
 	}
 	return out
+}
+
+// assertNonMemberAnswer404 checks every sentence of text that speaks of a
+// caller who is not a live member: it must name 404 and must not name 403,
+// the wrong answer these descriptions carried before Meshery Cloud's 404
+// (requireActingOrganization) was documented.
+func assertNonMemberAnswer404(t *testing.T, where, text string) {
+	t.Helper()
+	found := false
+	for _, sentence := range strings.Split(text, ". ") {
+		if !strings.Contains(sentence, "not a live member") {
+			continue
+		}
+		found = true
+		if !strings.Contains(sentence, "404") || strings.Contains(sentence, "403") {
+			t.Errorf("%s must give a non-member of the named organization 404, not 403: %q", where, sentence)
+		}
+	}
+	if !found {
+		t.Errorf("%s must state what a caller who is not a live member of the named organization receives", where)
+	}
 }
