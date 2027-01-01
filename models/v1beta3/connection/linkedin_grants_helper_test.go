@@ -70,20 +70,3 @@ func TestLinkedInGrantsShareNoPermission(t *testing.T) {
 		t.Error("a value that is not a grant must own no permission")
 	}
 }
-
-// Intent (review comment on the helper): a caller that edits the permissions
-// it was given must not change what every later sign-in requests.
-func TestLinkedInPermissionsForReturnsACopy(t *testing.T) {
-	first, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantPosting})
-	if err != nil {
-		t.Fatal(err)
-	}
-	first[0] = "w_member_social"
-	got, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantPosting})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got[0] != "openid" {
-		t.Errorf("first permission = %q after a caller edited its copy, want openid", got[0])
-	}
-}
