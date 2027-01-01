@@ -1133,6 +1133,17 @@ const RelationshipSchema: Record<string, unknown> = {
                                 }
                               }
                             }
+                          },
+                          "version": {
+                            "x-go-type": "VersionConstraintString",
+                            "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "json": "version,omitempty"
+                            },
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 102,
+                            "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                           }
                         }
                       },
@@ -1483,6 +1494,17 @@ const RelationshipSchema: Record<string, unknown> = {
                                 }
                               }
                             }
+                          },
+                          "version": {
+                            "x-go-type": "VersionConstraintString",
+                            "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "json": "version,omitempty"
+                            },
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 102,
+                            "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                           }
                         }
                       },
@@ -1847,6 +1869,17 @@ const RelationshipSchema: Record<string, unknown> = {
                                 }
                               }
                             }
+                          },
+                          "version": {
+                            "x-go-type": "VersionConstraintString",
+                            "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "json": "version,omitempty"
+                            },
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 102,
+                            "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                           }
                         }
                       },
@@ -2197,6 +2230,17 @@ const RelationshipSchema: Record<string, unknown> = {
                                 }
                               }
                             }
+                          },
+                          "version": {
+                            "x-go-type": "VersionConstraintString",
+                            "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                            "x-oapi-codegen-extra-tags": {
+                              "json": "version,omitempty"
+                            },
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 102,
+                            "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                           }
                         }
                       },
@@ -2210,6 +2254,13 @@ const RelationshipSchema: Record<string, unknown> = {
             }
           }
         }
+      },
+      "VersionConstraintString": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 102,
+        "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$",
+        "description": "Semantic version or comparison constraint for relationship selector\nmatching. Supports wildcard `*`, exact versions (`v1.25.2`, `1.25.2`),\nand operator-prefixed constraints (`>v1.25.2`, `>=v1.25.2`, `<v1.25.2`,\n`<=v1.25.2`), with optional pre-release and build metadata suffixes.\n"
       },
       "MutatorRef": {
         "type": "array",
@@ -2847,6 +2898,17 @@ const RelationshipSchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "version": {
+            "x-go-type": "VersionConstraintString",
+            "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+            "x-oapi-codegen-extra-tags": {
+              "json": "version,omitempty"
+            },
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 102,
+            "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
           }
         }
       },
@@ -3201,6 +3263,17 @@ const RelationshipSchema: Record<string, unknown> = {
                       }
                     }
                   }
+                },
+                "version": {
+                  "x-go-type": "VersionConstraintString",
+                  "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "version,omitempty"
+                  },
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 102,
+                  "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                 }
               }
             },
@@ -3551,6 +3624,17 @@ const RelationshipSchema: Record<string, unknown> = {
                       }
                     }
                   }
+                },
+                "version": {
+                  "x-go-type": "VersionConstraintString",
+                  "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                  "x-oapi-codegen-extra-tags": {
+                    "json": "version,omitempty"
+                  },
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 102,
+                  "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                 }
               }
             },
@@ -3922,6 +4006,17 @@ const RelationshipSchema: Record<string, unknown> = {
                           }
                         }
                       }
+                    },
+                    "version": {
+                      "x-go-type": "VersionConstraintString",
+                      "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "version,omitempty"
+                      },
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 102,
+                      "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                     }
                   }
                 },
@@ -4272,6 +4367,17 @@ const RelationshipSchema: Record<string, unknown> = {
                           }
                         }
                       }
+                    },
+                    "version": {
+                      "x-go-type": "VersionConstraintString",
+                      "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "version,omitempty"
+                      },
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 102,
+                      "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                     }
                   }
                 },
@@ -4636,6 +4742,17 @@ const RelationshipSchema: Record<string, unknown> = {
                           }
                         }
                       }
+                    },
+                    "version": {
+                      "x-go-type": "VersionConstraintString",
+                      "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "version,omitempty"
+                      },
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 102,
+                      "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                     }
                   }
                 },
@@ -4986,6 +5103,17 @@ const RelationshipSchema: Record<string, unknown> = {
                           }
                         }
                       }
+                    },
+                    "version": {
+                      "x-go-type": "VersionConstraintString",
+                      "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                      "x-oapi-codegen-extra-tags": {
+                        "json": "version,omitempty"
+                      },
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 102,
+                      "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                     }
                   }
                 },
@@ -5366,6 +5494,17 @@ const RelationshipSchema: Record<string, unknown> = {
                             }
                           }
                         }
+                      },
+                      "version": {
+                        "x-go-type": "VersionConstraintString",
+                        "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "version,omitempty"
+                        },
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 102,
+                        "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                       }
                     }
                   },
@@ -5716,6 +5855,17 @@ const RelationshipSchema: Record<string, unknown> = {
                             }
                           }
                         }
+                      },
+                      "version": {
+                        "x-go-type": "VersionConstraintString",
+                        "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "version,omitempty"
+                        },
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 102,
+                        "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                       }
                     }
                   },
@@ -6080,6 +6230,17 @@ const RelationshipSchema: Record<string, unknown> = {
                             }
                           }
                         }
+                      },
+                      "version": {
+                        "x-go-type": "VersionConstraintString",
+                        "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "version,omitempty"
+                        },
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 102,
+                        "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                       }
                     }
                   },
@@ -6430,6 +6591,17 @@ const RelationshipSchema: Record<string, unknown> = {
                             }
                           }
                         }
+                      },
+                      "version": {
+                        "x-go-type": "VersionConstraintString",
+                        "description": "Optional version constraint for matching target component versions\nin this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,\nor `*`).\n",
+                        "x-oapi-codegen-extra-tags": {
+                          "json": "version,omitempty"
+                        },
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 102,
+                        "pattern": "^(?:\\*|(?:>=|<=|>|<)?v?[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?)$"
                       }
                     }
                   },

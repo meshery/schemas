@@ -373,6 +373,12 @@ export interface components {
                              */
                             mutatedRef?: string[][];
                         };
+                        /**
+                         * @description Optional version constraint for matching target component versions
+                         *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                         *     or `*`).
+                         */
+                        version?: string;
                     }[];
                     /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
                     to: {
@@ -498,6 +504,12 @@ export interface components {
                              */
                             mutatedRef?: string[][];
                         };
+                        /**
+                         * @description Optional version constraint for matching target component versions
+                         *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                         *     or `*`).
+                         */
+                        version?: string;
                     }[];
                 };
                 /** @description Optional selectors used to define relationships which should not be created / is restricted. */
@@ -626,6 +638,12 @@ export interface components {
                              */
                             mutatedRef?: string[][];
                         };
+                        /**
+                         * @description Optional version constraint for matching target component versions
+                         *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                         *     or `*`).
+                         */
+                        version?: string;
                     }[];
                     /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
                     to: {
@@ -751,10 +769,23 @@ export interface components {
                              */
                             mutatedRef?: string[][];
                         };
+                        /**
+                         * @description Optional version constraint for matching target component versions
+                         *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                         *     or `*`).
+                         */
+                        version?: string;
                     }[];
                 };
             }[];
         };
+        /**
+         * @description Semantic version or comparison constraint for relationship selector
+         *     matching. Supports wildcard `*`, exact versions (`v1.25.2`, `1.25.2`),
+         *     and operator-prefixed constraints (`>v1.25.2`, `>=v1.25.2`, `<v1.25.2`,
+         *     `<=v1.25.2`), with optional pre-release and build metadata suffixes.
+         */
+        VersionConstraintString: string;
         /**
          * @description Source of a patch: nested JSON path segments of the value to read. Pair with mutatedRef; sequences must be the same length. Index i of mutatorRef is copied onto index i of mutatedRef.
          *
@@ -1015,6 +1046,12 @@ export interface components {
                  */
                 mutatedRef?: string[][];
             };
+            /**
+             * @description Optional version constraint for matching target component versions
+             *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+             *     or `*`).
+             */
+            version?: string;
         };
         /** @description Describes the component(s) which are involved in the relationship along with a set of actions to perform upon selection match. */
         Selector: {
@@ -1142,6 +1179,12 @@ export interface components {
                      */
                     mutatedRef?: string[][];
                 };
+                /**
+                 * @description Optional version constraint for matching target component versions
+                 *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                 *     or `*`).
+                 */
+                version?: string;
             }[];
             /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
             to: {
@@ -1267,6 +1310,12 @@ export interface components {
                      */
                     mutatedRef?: string[][];
                 };
+                /**
+                 * @description Optional version constraint for matching target component versions
+                 *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                 *     or `*`).
+                 */
+                version?: string;
             }[];
         };
         /** @description Optional selectors used to match Components. Absence of a selector means that it is applied to all Components. */
@@ -1397,6 +1446,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
                 /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
                 to: {
@@ -1522,6 +1577,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
             };
             /** @description Optional selectors used to define relationships which should not be created / is restricted. */
@@ -1650,6 +1711,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
                 /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
                 to: {
@@ -1775,6 +1842,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
             };
         };
@@ -1906,6 +1979,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
                 /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
                 to: {
@@ -2031,6 +2110,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
             };
             /** @description Optional selectors used to define relationships which should not be created / is restricted. */
@@ -2159,6 +2244,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
                 /** @description Destination side of the selector. For kind=hierarchical, to is the parent. */
                 to: {
@@ -2284,6 +2375,12 @@ export interface components {
                          */
                         mutatedRef?: string[][];
                     };
+                    /**
+                     * @description Optional version constraint for matching target component versions
+                     *     in this selector (for example `>=v1.25.2`, `>v1.25.2`, `v1.25.2`,
+                     *     or `*`).
+                     */
+                    version?: string;
                 }[];
             };
         }[];
