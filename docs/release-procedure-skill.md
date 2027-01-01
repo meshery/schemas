@@ -176,7 +176,7 @@ gh run view <RUN_ID> --log
 
 Common issues:
 - Dependency installation failures (Node/Go)
-- oapi-codegen not found (check PATH in workflow)
+- oapi-codegen not found, or not the version pinned as `oapiCodegen` in `build/lib/config.js` (check the workflow's install step and PATH)
 - Git auth issues (check MESHERY_CI token)
 - `GH006: Protected branch update failed ... Required status check "PR must be raised via no-mistakes" is expected` on a workflow's commit-back step. `master` requires that check, so a workflow can push to it only with a token that bypasses branch protection (`MESHERY_CI` or `GH_ACCESS_TOKEN`). `stefanzweifel/git-auto-commit-action@v7` has no `token` input; it pushes with whatever credential `actions/checkout` persisted, so the token must be set on the checkout step, not on the commit step.
 - `push declined due to repository rule violations ... Changes must be made through the merge queue` from a job that writes to `meshery/meshery`. Its `master` accepts changes only through a pull request and the merge queue, and no token bypasses that. Such a job must open a pull request (`peter-evans/create-pull-request`), as `notify-dependents.yml` and the `publish-openapi-docs` job do, never push to `master`.

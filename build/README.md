@@ -114,6 +114,7 @@ All build scripts share common utilities located in `build/lib/`:
 | `config.js` | Dynamic schema discovery and path configuration |
 | `exec.js` | Command execution utilities |
 | `gofmt.js` | Runs `gofmt -w` on emitted Go files; every Go emitter must use it |
+| `oapi-codegen.js` | Finds oapi-codegen (PATH first, then the `go install` directory) and refuses any version but the `oapiCodegen` pin in `config.js` |
 | `paths.js` | Path resolution and file operations |
 
 ## Dynamic Schema Discovery
@@ -196,7 +197,12 @@ make bundle-openapi
 Generates Go structs from the bundled OpenAPI specifications.
 
 **What it does:**
-1. Reads bundled OpenAPI JSON files from `_openapi_build/constructs/`
+1. Reads bundled OpenAPI JSON files from `_openapi_build/constructs/`, after
+   checking that the oapi-codegen it found is the version pinned as
+   `oapiCodegen` in `lib/config.js` (the one CI uses); any other version stops
+   the run before a model is written, since it would regenerate every model
+   differently. It looks on `PATH` first, then in the `go install` directory
+   (`GOBIN`, else `$GOPATH/bin`, else `~/go/bin`)
 2. Generates Go structs with JSON and YAML struct tags using `oapi-codegen`.
    An `AdditionalProperties` map is tagged `yaml:",inline"` and its struct gets
    a `MarshalYAML`, so YAML keeps undeclared keys as the generated JSON methods
@@ -387,8 +393,10 @@ Install via `npm install`:
 ### Go Tools
 
 ```bash
-go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
 ```
+
+This is the version pinned as `oapiCodegen` in `lib/config.js`, which the Makefile and CI read; `generate-golang.js` refuses any other. `make dep-check` installs it when no oapi-codegen is on `PATH`, and warns without replacing a copy of another version.
 
 `openapi-compat-report.js` installs [oasdiff](https://github.com/oasdiff/oasdiff) into a temporary folder with `go install` at the version pinned as `openapiCompat` in `lib/config.js`; it needs Go on the `PATH` and no install step of your own.
 
@@ -426,10 +434,15 @@ go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
 
 ## Troubleshooting
 
-### oapi-codegen not found
+### oapi-codegen not found, or not the pinned version
+`generate-golang.js` names the copy it found and its version. Install the pinned version:
 ```bash
-go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
-export PATH="${GOPATH:-$HOME/go}/bin:$PATH"
+go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
+```
+That replaces the copy in your `go install` directory. To keep another version there for other projects, install the pinned one elsewhere and put it first on `PATH`:
+```bash
+GOBIN="$HOME/.local/oapi-codegen-v2.5.1" go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
+export PATH="$HOME/.local/oapi-codegen-v2.5.1:$PATH"
 ```
 
 ### Node dependencies missing

@@ -121,6 +121,21 @@ const openapiCompat = {
 };
 
 /**
+ * oapi-codegen, the Go model generator (build/generate-golang.js).
+ *
+ * The committed models in models/ are this version's output, so it is the
+ * pin for every run: build/generate-golang.js refuses any other version, and
+ * the Makefile and the CI install steps read this object for the version they
+ * install. A new release can change the emitted code and the
+ * oapi-codegen/runtime version it needs, so bump it deliberately together
+ * with go.mod and a full regeneration.
+ */
+const oapiCodegen = {
+  module: "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen",
+  version: "v2.5.1",
+};
+
+/**
  * Package name overrides
  * Maps directory name to a different package name for Go code generation
  * Key: "version/dirname", Value: package name
@@ -389,6 +404,7 @@ module.exports = {
   python,
   rust,
   openapiCompat,
+  oapiCodegen,
   packageNameOverrides,
   excludePackages,
   excludeFromMerge,
