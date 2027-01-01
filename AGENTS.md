@@ -255,6 +255,7 @@ Long-form reference material lives in `docs/` to keep this file concise. Consult
 - **[`docs/youtube-connection-contract.md`](docs/youtube-connection-contract.md)** - the YouTube connection held by the account service: kind `youtube` sub-type `oauth`, the generic `HeldSignIn` shapes, read-only scopes, start, callback, state, short-lived access token and revoke, why no response carries the refresh token or client secret, and the person-registered client that keeps working.
 - **[`docs/hosted-runner-contract.md`](docs/hosted-runner-contract.md)** - the hosted runner: schedule `placement` and `fallbackWaitMinutes`, the reserved `runner` connection kind and its consent operations, the internal `takeRunnerRuns` and run token claims, the organization `hostedRuns` switch and the four hosted features.
 - **[`docs/blowhorn-desktop-contract.md`](docs/blowhorn-desktop-contract.md)** - the Blowhorn desktop shell, activity and revision reads: the embedded constructs, the secret-free account and member shapes, the key per part and `withheld`, cursor paging and the revision token.
+- **[`docs/soft-delete-contract.md`](docs/soft-delete-contract.md)** - the canonical `DeletedAt` (`core.NullTime`) soft-delete contract, Pop/GORM compatibility, `sql.NullTime` migration guide, and deferred legacy entities.
 
 ## Questions?
 
