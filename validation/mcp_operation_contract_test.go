@@ -1096,7 +1096,7 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		}
 		want403 := "../../v1beta2/core/api.yml#/components/responses/403"
 		if tc.operationID == "getWorkspaces" {
-			want403 = "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+			want403 = "../../v1beta2/core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
 		}
 		if ref := response(tc.doc, tc.op, "403"); ref != want403 {
 			t.Errorf("%s must declare %s for 403, got %v", tc.operationID, want403, ref)
@@ -1113,19 +1113,13 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 	}
 
 	v1beta1Workspaces := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/workspace/api.yml"))
-	v1beta1Environments := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta1/environment/api.yml"))
-	environments := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta3/environment/api.yml"))
 	meshkit403Reads := []struct {
 		version, operationID string
 		doc, op              any
 	}{
 		{"v1beta3", "getWorkspaceById", workspaces, mustLookup(t, workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
-		{"v1beta3", "getEnvironments", environments, mustLookup(t, environments, "paths", "/api/environments", "get")},
-		{"v1beta3", "getEnvironmentById", environments, mustLookup(t, environments, "paths", "/api/environments/{environmentId}", "get")},
 		{"v1beta1", "getWorkspaces", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces", "get")},
 		{"v1beta1", "getWorkspaceById", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
-		{"v1beta1", "getEnvironments", v1beta1Environments, mustLookup(t, v1beta1Environments, "paths", "/api/environments", "get")},
-		{"v1beta1", "getEnvironmentById", v1beta1Environments, mustLookup(t, v1beta1Environments, "paths", "/api/environments/{environmentId}", "get")},
 	}
 	for _, tc := range meshkit403Reads {
 		if got := mustValue(tc.op, "operationId"); got != tc.operationID {

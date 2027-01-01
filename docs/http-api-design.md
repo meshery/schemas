@@ -98,8 +98,7 @@ the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `5
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, the `403` (`MeshkitError403`)
-responses of `getEnvironments` and `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta1`
-`getWorkspaces` and `getWorkspaceById`, and the MeshKit refusals of the new `v1beta3/github` operations.
+responses of `v1beta1` `getWorkspaces` and `getWorkspaceById`, and the MeshKit refusals of the new `v1beta3/github` operations.
 On `getWorkspaces`, `getWorkspaceById`, `getEnvironments`, and `getEnvironmentById` (`v1beta1` and
 `v1beta3`), an organization the request names that does not exist, or that the caller is not a live
 member of, answers `404` with the `OrganizationNotFoundError` body, `{"message": "Organization not
@@ -107,8 +106,17 @@ found"}` as `application/json`, which Meshery Cloud writes through echo's defaul
 (direct, live-team, or Provider Organization membership satisfies it; a holder of View All
 Organizations may name any organization). The list reads reference `OrganizationNotFound`. The by-id
 reads reference `OrganizationOrResourceNotFound`, which carries that JSON body beside the
-`text/plain` body of an unknown workspace or environment. Their `403` (`MeshkitError403`) stays
-declared for a permission refusal, such as a keychain-scoped token without View Workspace. Deprecated `v1beta1/workspace` declares no `orgId` or
+`text/plain` body of an unknown workspace or environment. A `403` on these reads is never a
+membership refusal. `getWorkspaceById` and `v1beta1` `getWorkspaces`, which take no `orgId`, declare
+`MeshkitError403` for a permission refusal, such as a keychain-scoped token without View Workspace.
+`getEnvironments`, `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta3` `getWorkspaces` take
+an `orgId` that may be `all`, the scope of every organization, which only a holder of View All
+Organizations may send. They declare `PermissionOrAllOrganizationsScopeRefused`, whose
+`application/json` body is one of two: the `MeshkitError` of a credential that may not make the call,
+such as a keychain-scoped token, or the `AllOrganizationsScopeRefusedError` body, `{"message":
+"user <email> lacks the permission to operate across all organizations"}`, which Meshery Cloud writes
+through echo's default error handler for `orgId=all` from anyone else. The `v1beta3` `orgId` of these
+reads is a UUID or the literal `all` (a `pattern`, not `format: uuid`). Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
 `getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
 parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
