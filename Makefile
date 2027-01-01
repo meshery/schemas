@@ -161,7 +161,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-csv test-no-mistakes-worktree test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -193,13 +193,9 @@ test-oauth-scopes:
 test-oauth-verified-clients:
 	node --test tests/oauth-verified-clients.test.js
 
-## Run the permission rename script tests (build/apply-permissions-updates.js)
-test-apply-permissions: test-csv
-	node --test tests/apply-permissions-updates.test.js
-
-## Run the CSV source helper tests (build/lib/csv.js)
-test-csv:
-	node --test tests/csv.test.js
+## Run the permission rename script and CSV source helper tests
+test-apply-permissions:
+	node --test tests/apply-permissions-updates.test.js tests/csv.test.js
 
 ## Run the build/no-mistakes.js tests (a run reaches its own worktree's gate)
 test-no-mistakes-worktree:
