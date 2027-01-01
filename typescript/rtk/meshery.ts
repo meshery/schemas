@@ -17157,20 +17157,20 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   firstName: string;
   /** User's last name */
   lastName: string;
-  /** URL to user's avatar image */
+  /** URL to user's avatar image, or an empty string when the user has no avatar. */
   avatarUrl?: string;
   /** User account status */
   status: "active" | "inactive" | "pending" | "anonymous";
-  /** User's biography or description */
-  bio?: string;
-  /** User's country information stored as JSONB */
+  /** User's biography or description. null when the user has not set one. */
+  bio?: string | null;
+  /** User's country information stored as JSONB. null when none was recorded for the user. */
   country?: {
     [key: string]: any;
-  };
-  /** User's region information stored as JSONB */
+  } | null;
+  /** User's region information stored as JSONB. null when none was recorded for the user. */
   region?: {
     [key: string]: any;
-  };
+  } | null;
   /** User preferences stored as JSONB */
   preferences?: {
     /** The mesh adapters of the preference. */
@@ -17254,15 +17254,19 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   createdAt: string;
   /** Timestamp when the user record was last updated */
   updatedAt: string;
-  /** Various online profiles associated with the user account */
-  socials?: {
-    /** The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.
-     */
-    site: string;
-    /** The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.
-     */
-    link: string;
-  }[];
+  /** Various online profiles associated with the user account. null when none were ever recorded for the user. */
+  socials?:
+    | {
+        /** The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.
+         */
+        site: string;
+        /** The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.
+         */
+        link: string;
+      }[]
+    | null;
+  /** Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record. */
+  linkedAccounts?: ("github" | "google")[];
   /** Timestamp when the user record was soft-deleted (null if not deleted) */
   deletedAt: string | null;
   /** Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set. */
