@@ -579,11 +579,11 @@ components:
           x-go-name: ID
         name:
           type: string
-          maxLength: 500
+          maxLength: 255
           description: Name of the organization.
         description:
           type: string
-          maxLength: 2000
+          maxLength: 5000
           description: Human readable description of the organization.
         roleNames:
           type: array
