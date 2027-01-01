@@ -161,7 +161,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-permission-args test-no-mistakes-worktree test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows check-dependents-go-version test-oauth-scopes test-oauth-verified-clients test-permission-args test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
@@ -181,9 +181,13 @@ test-permissions-source:
 	go build ./...
 	go test ./validation/... ./models/...
 
-## Run the GitHub Actions workflow tests (job order, triggers, the refresh's check before its commit)
+## Run the GitHub Actions workflow tests (job order, triggers, the refresh's check before its commit, the bump jobs' Go check)
 test-workflows:
-	node --test tests/publish-openapi-docs.workflow.test.js tests/publish-schemas.workflow.test.js tests/refresh-permissions.workflow.test.js
+	node --test tests/publish-openapi-docs.workflow.test.js tests/publish-schemas.workflow.test.js tests/refresh-permissions.workflow.test.js tests/check-dependents-go-version.test.js
+
+## Check that go.mod's go line is at or below the Go each notify-dependents bump job runs (reads the dependents' go.mod from GitHub)
+check-dependents-go-version:
+	node build/check-dependents-go-version.js
 
 ## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
 test-oauth-scopes:

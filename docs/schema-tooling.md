@@ -252,6 +252,21 @@ without a failure, so pin each key a change depends on in a test under
 `validation/`. The repair is the same three steps: the row goes into the sheet,
 never back into the file by hand.
 
+## Go version: the go line and the toolchain line
+
+`go.mod` carries two Go versions with different audiences:
+
+- The `go` line is the oldest Go that every module importing `github.com/meshery/schemas` must run. The go command refuses a dependency whose `go` line is newer than the running toolchain when `GOTOOLCHAIN=local`, which `actions/setup-go` exports.
+- The `toolchain` line is the Go that builds and tests schemas itself. It never reaches consumers. `actions/setup-go` v6 installs it when it reads `go-version-file: go.mod`; with v5, or locally, the go command switches to it under the default `GOTOOLCHAIN=auto`.
+
+After each release, `notify-dependents.yml` bumps `meshery/meshery` (with its nested `server/policies/wasm` module) and `meshery/meshkit`, each on the Go its own `go.mod` names, with `GOTOOLCHAIN=local`. A `go` line newer than theirs fails those bump jobs with `requires go >= X (running go Y; GOTOOLCHAIN=local)` and no bump pull request opens; this happened for v1.3.180 through v1.3.184, after the `go` line was raised to 1.27.1 while both dependents ran 1.26.4.
+
+So:
+
+- To build schemas on a newer Go, raise the `toolchain` line (and the `setup-go` pins and `GOVERSION` in `build/Makefile.core.mk` that name it), not the `go` line.
+- Raise the `go` line only after every dependent's `go.mod` has, or when a dependency of schemas needs it (`go mod tidy` raises it by itself then), and raise the dependents first.
+- `make check-dependents-go-version` reads the dependents and their `go.mod` paths from `notify-dependents.yml`, fetches those files from each default branch and fails when the `go` line is newer than the Go their bump job runs (a dependent's `toolchain` line when it has one, its `go` line otherwise). The Schema Audit workflow runs it on pull requests.
+
 ## Running no-mistakes from a worktree
 
 Run every `no-mistakes` command through the wrapper, with the same arguments:
