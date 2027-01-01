@@ -20,7 +20,8 @@
  *   node build/generate-golang.js
  *
  * DEPENDENCIES:
- *   - oapi-codegen (Go tool)
+ *   - oapi-codegen at the version pinned in build/lib/config.js (oapiCodegen);
+ *     any other version is refused, see build/lib/oapi-codegen.js
  *
  * OUTPUT:
  *   - models/<version>/<package>/<package>.go
@@ -34,7 +35,7 @@ const yaml = require("js-yaml");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
 const paths = require("./lib/paths");
-const { commandExists } = require("./lib/exec");
+const { resolvePinnedOapiCodegen } = require("./lib/oapi-codegen");
 const { writeGeneratedHelperFile } = require("./lib/generated-go-helpers");
 const generatedOutputs = require("./lib/generated-outputs");
 const { formatGoFile, requireGofmt } = require("./lib/gofmt");
@@ -1490,9 +1491,10 @@ function createGeneratorConfig(pkg, inputPath, tempDir) {
 /**
  * Generate Go models for a single package
  * @param {Object} pkg - Package definition
+ * @param {string} [oapiCodegenPath] - The pinned oapi-codegen; found and checked when omitted
  * @returns {Promise<void>}
  */
-async function generateGoModels(pkg) {
+async function generateGoModels(pkg, oapiCodegenPath = resolvePinnedOapiCodegen().path) {
   const outputPath = paths.fromRoot(config.getGoOutputPath(pkg));
   const outputDir = path.dirname(outputPath);
   const sourceInputPath = resolveGoInputSchemaPath(pkg);
@@ -1517,7 +1519,7 @@ async function generateGoModels(pkg) {
     const generatedConfig = createGeneratorConfig(pkg, inputPath, tempDir);
 
     execSync(
-      `oapi-codegen --config "${generatedConfig.tempConfigPath}" ` +
+      `"${oapiCodegenPath}" --config "${generatedConfig.tempConfigPath}" ` +
         `--package "${pkg.name}" ` +
         `-generate types ` +
         `--include-tags all ` +
@@ -1564,19 +1566,21 @@ async function generateGoModels(pkg) {
 
 /**
  * Check prerequisites
+ * @returns {string} Path of the pinned oapi-codegen to run
  */
 function checkPrerequisites() {
-  // Check for oapi-codegen
-  if (!commandExists("oapi-codegen")) {
-    logger.error("oapi-codegen not found.");
-    logger.info(
-      "Install it with: go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest",
-    );
+  let oapiCodegen;
+  try {
+    oapiCodegen = resolvePinnedOapiCodegen();
+  } catch (err) {
+    logger.error(err.message);
     process.exit(1);
   }
+  logger.info(`Using oapi-codegen ${oapiCodegen.version} at ${oapiCodegen.path}`);
 
   // Generated Go must be gofmt-clean as generated.
   requireGofmt(logger);
+  return oapiCodegen.path;
 }
 
 /**
@@ -1589,14 +1593,9 @@ async function main() {
     // Change to project root
     process.chdir(paths.getProjectRoot());
 
-    // Add Go bin to PATH
-    const goPath = process.env.GOPATH || `${process.env.HOME || process.env.USERPROFILE}/go`;
-    process.env.PATH = `${path.join(goPath, "bin")}${path.delimiter}${process.env.PATH}`;
-
     logger.header("🔧 Starting Go code generation...");
 
-    // Check prerequisites
-    checkPrerequisites();
+    const oapiCodegenPath = checkPrerequisites();
 
     // Discover packages dynamically
     const packageFilter = process.env.SCHEMA_PACKAGE
@@ -1631,7 +1630,7 @@ async function main() {
 
     // Generate Go models for all packages
     for (const pkg of schemaPackages) {
-      await generateGoModels(pkg);
+      await generateGoModels(pkg, oapiCodegenPath);
     }
 
     // A filtered run does not regenerate every package, so only a full run
