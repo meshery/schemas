@@ -1136,6 +1136,27 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		}
 	}
 
+	// A caller who is not a live member of the organization a workspace read
+	// names receives 404, the same answer as an organization that does not
+	// exist (Meshery Cloud's requireActingOrganization), so every workspace
+	// read declares the 404 its description states.
+	for _, tc := range []struct {
+		version, operationID string
+		op                   any
+	}{
+		{"v1beta3", "getWorkspaces", mustLookup(t, workspaces, "paths", "/api/workspaces", "get")},
+		{"v1beta3", "getWorkspaceById", mustLookup(t, workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
+		{"v1beta1", "getWorkspaces", mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces", "get")},
+		{"v1beta1", "getWorkspaceById", mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
+	} {
+		if got := mustValue(tc.op, "operationId"); got != tc.operationID {
+			t.Fatalf("%s operation has operationId %v, want %s", tc.version, got, tc.operationID)
+		}
+		if _, ok := mappingValue(mustLookup(t, tc.op, "responses"), "404"); !ok {
+			t.Errorf("%s %s must declare the 404 a non-member of the named organization receives", tc.version, tc.operationID)
+		}
+	}
+
 	// The organization schedule pause and stop take their organization in the
 	// path and, as hosted tools, X-Current-Orgid too: both, the 400 a
 	// mismatch answers, the 403 a missing key answers, and a description that
