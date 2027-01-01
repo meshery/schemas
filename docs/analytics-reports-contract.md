@@ -86,8 +86,8 @@ posts, so its entry is `impressions`, then `likes`.
 `validation/analytics_reports_contract_test.go` fails when an entry names a key
 the catalog does not list as a cumulative activity figure of its platform and
 kind, lists a reach figure after an engagement figure, or when a platform and
-kind with such figures has no entry. A new platform
-or post figure in the catalog adds or changes an entry here in the same change.
+kind with such figures has no entry. A new platform or post figure in the catalog
+adds or changes an entry here in the same change.
 
 ## Snapshots
 
