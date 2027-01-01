@@ -30,8 +30,8 @@ components:
       $ref: "../core/api.yml#/components/responses/400"
     401:
       $ref: "../core/api.yml#/components/responses/401"
-    MeshkitError403:
-      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
+    PermissionOrAllOrganizationsScopeRefused:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
     OrganizationNotFound:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationNotFound"
     OrganizationOrResourceNotFound:
@@ -60,7 +60,9 @@ components:
     orgIdQuery:
       name: orgId
       in: query
-      description: User's organization ID
+      description: >-
+        Organization ID, or `all` for every organization. Only a holder of
+        View All Organizations may send `all`; anyone else is answered 403.
       schema:
         type: string
       required: true
@@ -200,9 +202,12 @@ paths:
         404 (`OrganizationNotFound`) if that organization does not exist or
         the caller is not a live member of it. Membership may be direct,
         through a live team, or through the Provider Organization; a holder of
-        View All Organizations (a provider admin) may read any organization. A
-        403 (`MeshkitError403`) is a permission refusal, never a membership
-        one.
+        View All Organizations (a provider admin) may read any organization,
+        or every organization at once with `orgId=all`. A 403 is never a membership refusal.
+        A `MeshkitError` body means the credential may not make this call,
+        such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError`
+        body answers `orgId=all` from a caller who does not hold View All
+        Organizations.
       parameters:
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -219,7 +224,7 @@ paths:
         "401":
           $ref: "#/components/responses/401"
         "403":
-          $ref: "#/components/responses/MeshkitError403"
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/OrganizationNotFound"
         "500":
@@ -239,8 +244,13 @@ paths:
         direct, through a live team, or through the Provider Organization; a
         holder of View All Organizations (a provider admin) may read any
         organization. For a live member, an environment outside that
-        organization answers the same plain-text 404 as an unknown one. A 403
-        (`MeshkitError403`) is a permission refusal, never a membership one.
+        organization answers the same plain-text 404 as an unknown one.
+        With `orgId=all` a holder of View All Organizations reads the
+        environment in any organization. A 403 is never a membership refusal.
+        A `MeshkitError` body means the credential may not make this call,
+        such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError`
+        body answers `orgId=all` from a caller who does not hold View All
+        Organizations.
       parameters:
         - $ref: "#/components/parameters/environmentId"
         - $ref: "#/components/parameters/orgIdQuery"
@@ -256,7 +266,7 @@ paths:
         "401":
           $ref: "#/components/responses/401"
         "403":
-          $ref: "#/components/responses/MeshkitError403"
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/OrganizationOrResourceNotFound"
         "500":

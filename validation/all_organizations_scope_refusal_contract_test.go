@@ -1,0 +1,103 @@
+package validation
+
+import (
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+// Meshery Cloud answers two kinds of 403 on the environment reads and on
+// getWorkspaces. These are the bodies it serves, captured from its middleware
+// chain as router.go registers it (the echo body names the caller's email):
+//
+//   - orgId=all from a caller without View All Organizations: the org-context
+//     middleware returns echo.NewHTTPError(403, "user <email> lacks ..."), which
+//     echo's default error handler writes as {"message": ...}.
+//   - A keychain-scoped token its route does not admit: TokenScopeRouteGate
+//     answers a MeshKit error body.
+const (
+	servedAllOrganizationsScopeRefusal = `{"message":"user someone@example.com lacks the permission to operate across all organizations"}`
+	servedTokenScopeRefusal            = `{"code":"meshery_cloud-3639","error":"This token is restricted to keychains and cannot be used for this request","probableCause":["The token was issued restricted to keychains, and the route is not yet gated by a permission key"],"severity":"alert","suggestedRemediation":["Use an unrestricted token for this request, or wait until the route is gated by a permission key a keychain can grant"]}`
+)
+
+func TestAllOrganizationsScopeRefusalIsDeclared(t *testing.T) {
+	root := repoRootDir(t)
+	core := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
+	v1alpha1 := loadOpenAPIDocument(t, filepath.Join(root, coreV1alpha1Spec))
+	if !reflect.DeepEqual(mustLookup(t, core, "components", "schemas", "AllOrganizationsScopeRefusedError"),
+		mustLookup(t, v1alpha1, "components", "schemas", "AllOrganizationsScopeRefusedError")) {
+		t.Error("v1alpha1/core AllOrganizationsScopeRefusedError differs from v1beta2/core; keep the mirror identical")
+	}
+
+	reads := []struct {
+		spec, path, operationID string
+	}{
+		{"schemas/constructs/v1beta1/environment/api.yml", "/api/environments", "getEnvironments"},
+		{"schemas/constructs/v1beta1/environment/api.yml", "/api/environments/{environmentId}", "getEnvironmentById"},
+		{"schemas/constructs/v1beta3/environment/api.yml", "/api/environments", "getEnvironments"},
+		{"schemas/constructs/v1beta3/environment/api.yml", "/api/environments/{environmentId}", "getEnvironmentById"},
+		{"schemas/constructs/v1beta3/workspace/api.yml", "/api/workspaces", "getWorkspaces"},
+	}
+	for _, r := range reads {
+		version := strings.Split(r.spec, "/")[2]
+		t.Run(version+"/"+r.operationID, func(t *testing.T) {
+			spec := mustLoadAPISpec(t, r.spec)
+			op := spec.Paths.Value(r.path).Get
+			if op == nil || op.OperationID != r.operationID {
+				t.Fatalf("GET %s is not %s", r.path, r.operationID)
+			}
+			forbidden := op.Responses.Status(403)
+			if forbidden == nil || forbidden.Value == nil {
+				t.Fatal("declares no 403")
+			}
+			body := forbidden.Value.Content.Get("application/json")
+			if body == nil || body.Schema == nil || body.Schema.Value == nil {
+				t.Fatal("the 403 declares no application/json body")
+			}
+			schema := body.Schema.Value
+			for name, served := range map[string]string{
+				"orgId=all refusal":   servedAllOrganizationsScopeRefusal,
+				"token scope refusal": servedTokenScopeRefusal,
+			} {
+				if err := schema.VisitJSON(mustDecodeJSON(t, served)); err != nil {
+					t.Errorf("the %s Meshery Cloud serves does not match the declared 403: %v", name, err)
+				}
+			}
+			for _, wrong := range []string{`{}`, `{"message":""}`, `{"error":""}`} {
+				if err := schema.VisitJSON(mustDecodeJSON(t, wrong)); err == nil {
+					t.Errorf("the declared 403 accepts %s", wrong)
+				}
+			}
+
+			orgID := op.Parameters.GetByInAndName("query", "orgId")
+			if orgID == nil || orgID.Schema == nil || orgID.Schema.Value == nil {
+				t.Fatal("takes no orgId query parameter")
+			}
+			assertOrgIDAdmitsAllScope(t, orgID.Schema.Value)
+		})
+	}
+}
+
+// Meshery Cloud compares orgId with the literal "all" and otherwise parses a
+// UUID, so those two are the values the contract admits.
+func assertOrgIDAdmitsAllScope(t *testing.T, schema *openapi3.Schema) {
+	t.Helper()
+	for _, accepted := range []string{"all", "3a1c1f1e-2b64-4f4c-9d7e-6c8b5a4e2f10"} {
+		if err := schema.VisitJSON(accepted); err != nil {
+			t.Errorf("orgId rejects %q: %v", accepted, err)
+		}
+	}
+	// v1beta1 declares orgId as a bare string and never rejected anything, so
+	// only the versions that constrain it must reject these.
+	if schema.Pattern == "" && schema.Format == "" {
+		return
+	}
+	for _, rejected := range []string{"everything", "ALL", "all ", "3a1c1f1e-2b64-4f4c-9d7e"} {
+		if err := schema.VisitJSON(rejected); err == nil {
+			t.Errorf("orgId accepts %q", rejected)
+		}
+	}
+}
