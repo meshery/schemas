@@ -65,9 +65,9 @@ same list for the same stored posts.
    keyed by `platform` and `subjectKind`, in order of preference. Each is a
    `cumulative` figure of `activity` scope that the
    [metric catalog](analytics-history-contract.md) lists for that platform and
-   kind: reach first (views or impressions), then engagement. A window figure
-   (`reach`) or a ratio (`engagementRate`) describes a span, not how far a post
-   travelled, so none is listed.
+   kind: reach first (views, impressions or downloads), then engagement. A
+   window figure (`reach`) or a ratio (`engagementRate`) describes a span, not
+   how far a post travelled, so none is listed.
 3. A post carries a figure when its latest value of that key is a number. The
    ranking figure is the candidate the most of the posts carry; on a tie, the
    earlier one in the entry. One list therefore never compares two units, and a
@@ -85,7 +85,8 @@ posts, so its entry is `impressions`, then `likes`.
 
 `validation/analytics_reports_contract_test.go` fails when an entry names a key
 the catalog does not list as a cumulative activity figure of its platform and
-kind, or when a platform and kind with such figures has no entry. A new platform
+kind, lists a reach figure after an engagement figure, or when a platform and
+kind with such figures has no entry. A new platform
 or post figure in the catalog adds or changes an entry here in the same change.
 
 ## Snapshots

@@ -457,7 +457,8 @@ func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
 // Every provider ranks a subject's top activities by the same figure
 // (docs/analytics-reports-contract.md, Top activities), so the ranking file
 // may list only cumulative post figures the catalog has for that platform and
-// subject kind, and every platform and kind with such figures needs an entry.
+// subject kind, reach before engagement, and every platform and kind with
+// such figures needs an entry.
 func TestTopActivityRankingFollowsTheCatalog(t *testing.T) {
 	root := repoRootDir(t)
 	rawCatalog, err := os.ReadFile(filepath.Join(root, analyticsHistoryRoot, "metric_definition", "catalog.json"))
@@ -500,6 +501,7 @@ func TestTopActivityRankingFollowsTheCatalog(t *testing.T) {
 	if err := dec.Decode(&ranking); err != nil {
 		t.Fatal(err)
 	}
+	reach := map[string]bool{"views": true, "impressions": true, "downloads": true}
 	seen := map[string]bool{}
 	for _, entry := range ranking {
 		id := entry.Platform + "/" + entry.SubjectKind
@@ -511,6 +513,11 @@ func TestTopActivityRankingFollowsTheCatalog(t *testing.T) {
 			t.Errorf("%s: an entry lists at least one figure", id)
 		}
 		for i, key := range entry.Keys {
+			// Order decides the ranking figure on a tie, and the contract puts
+			// reach (views, impressions or downloads) before engagement.
+			if i > 0 && reach[key] && !reach[entry.Keys[i-1]] {
+				t.Errorf("%s: reach figure %q comes after engagement figure %q; reach is tried first", id, key, entry.Keys[i-1])
+			}
 			if !cumulative[id][key] {
 				t.Errorf("%s: %q is not a cumulative activity figure the catalog lists for this platform and kind", id, key)
 			}
