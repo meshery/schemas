@@ -30,7 +30,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 const yaml = require("js-yaml");
 const logger = require("./lib/logger");
 const config = require("./lib/config");
@@ -1518,13 +1518,23 @@ async function generateGoModels(pkg, oapiCodegenPath = resolvePinnedOapiCodegen(
     const inputPath = stagedSources.inputPath;
     const generatedConfig = createGeneratorConfig(pkg, inputPath, tempDir);
 
-    execSync(
-      `"${oapiCodegenPath}" --config "${generatedConfig.tempConfigPath}" ` +
-        `--package "${pkg.name}" ` +
-        `-generate types ` +
-        `--include-tags all ` +
-        `-o "${outputPath}" ` +
-        `"${inputPath}"`,
+    // No shell: a path holding "$" or a backtick would otherwise be expanded
+    // and run a different binary than the one whose version was checked.
+    execFileSync(
+      oapiCodegenPath,
+      [
+        "--config",
+        generatedConfig.tempConfigPath,
+        "--package",
+        pkg.name,
+        "-generate",
+        "types",
+        "--include-tags",
+        "all",
+        "-o",
+        outputPath,
+        inputPath,
+      ],
       { stdio: "inherit" },
     );
 

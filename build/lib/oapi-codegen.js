@@ -52,6 +52,9 @@ function goInstallDir(env) {
  * @returns {string[]}
  */
 function searchDirs(env) {
+  // An empty PATH entry means the current directory to a shell. It is skipped
+  // on purpose: generation should never run an oapi-codegen that happens to sit
+  // in the folder it was started from.
   const dirs = (env.PATH || "").split(path.delimiter).filter(Boolean);
   const fallback = goInstallDir(env);
   if (!dirs.includes(fallback)) {

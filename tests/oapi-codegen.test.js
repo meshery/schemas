@@ -27,11 +27,19 @@ function withDirs(fn) {
     fs.mkdirSync(full, { recursive: true });
     return full;
   };
+  const cleanup = () => fs.rmSync(root, { recursive: true, force: true });
+  let result;
   try {
-    return fn(dir);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    result = fn(dir);
+  } catch (err) {
+    cleanup();
+    throw err;
   }
+  if (result && typeof result.then === "function") {
+    return result.finally(cleanup);
+  }
+  cleanup();
+  return result;
 }
 
 function installStandIn(dir, version) {
@@ -115,5 +123,31 @@ test("a missing oapi-codegen names the pinned install command, never @latest", {
         return true;
       },
     );
+  });
+});
+
+test("generation runs the checked binary itself, even when its path holds a shell expansion", { skip }, async () => {
+  const { generateGoModels } = require("../build/generate-golang");
+  const keyPackage = config
+    .getSchemaPackages()
+    .find((pkg) => pkg.version === "v1beta1" && pkg.dirName === "key");
+
+  await withDirs(async (dir) => {
+    // A shell would expand "$OAPI_CODEGEN_PROBE" and run a binary from another
+    // directory than the one whose version was checked.
+    const checkedDir = dir("$OAPI_CODEGEN_PROBE");
+    const marker = path.join(checkedDir, "ran");
+    const binary = path.join(checkedDir, "oapi-codegen");
+    fs.writeFileSync(binary, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`, { mode: 0o755 });
+
+    const probe = process.env.OAPI_CODEGEN_PROBE;
+    process.env.OAPI_CODEGEN_PROBE = dir("elsewhere");
+    try {
+      await assert.rejects(generateGoModels(keyPackage, binary), /Go model generation failed for key/);
+    } finally {
+      if (probe === undefined) delete process.env.OAPI_CODEGEN_PROBE;
+      else process.env.OAPI_CODEGEN_PROBE = probe;
+    }
+    assert.ok(fs.existsSync(marker), "the checked binary did not run");
   });
 });
