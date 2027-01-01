@@ -1920,13 +1920,6 @@ const UserSchema: Record<string, unknown> = {
           "users"
         ],
         "operationId": "getUser",
-        "x-mcp": {
-          "expose": true,
-          "title": "Get the current user profile",
-          "scope": "account:read",
-          "outputSchema": "#/components/schemas/UserIdentity",
-          "description": "Read-only. Returns who the signed-in user is and where they may act: their `id`, `firstName` and `lastName`, the organization they last selected (`preferences.selectedOrganizationId`), and every organization they are a live member of with the names of their roles in it (`organizations.organizationsWithRoles`, each with `id`, `name`, `description` and `roleNames`). Use an organization `id` as the `organizationId` argument of another tool, and the user `id` as `userId` of `getProfiles` to find the profile that represents the user. A null `organizationsWithRoles` means the memberships could not be read, not that there are none. No email address, social account, login time or other personal detail reaches this tool. It needs no organization. An `X-Current-Orgid` that is not a UUID answers 400."
-        },
         "summary": "Get current user profile",
         "description": "Returns the profile of the signed-in user. An `X-Current-Orgid` that is not a UUID answers 400.\n",
         "parameters": [
@@ -6534,7 +6527,7 @@ const UserSchema: Record<string, unknown> = {
       },
       "UserIdentity": {
         "type": "object",
-        "description": "The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).",
+        "description": "The v1beta2 copy of the signed-in user as the hosted getUser tool returns them. getUser is owned by v1beta3 user, whose UserIdentity is the tool's `outputSchema`; this copy stays, unchanged in shape, for existing v1beta2 importers. A projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).",
         "additionalProperties": false,
         "required": [
           "id",

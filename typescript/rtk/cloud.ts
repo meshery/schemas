@@ -9636,16 +9636,14 @@ export type GetUserProfileByIdApiArg = {
 export type GetUserApiResponse = /** status 200 Current user profile and role context */ {
   /** Unique identifier for the user */
   id: string;
-  /** Legacy IdP-derived identifier. Removed in v1beta3; resolve users by id or email. */
-  userId: string;
   /** Authentication provider (e.g., Google, Github) */
   provider: string;
   /** User's email address */
   email: string;
   /** User's first name */
   firstName: string;
-  /** User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
-  lastName?: string;
+  /** User's last name */
+  lastName: string;
   /** URL to user's avatar image */
   avatarUrl?: string;
   /** User account status */
@@ -9704,6 +9702,10 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
     };
     /** The anonymous usage stats of the preference. */
     anonymousUsageStats: boolean;
+    /** Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
+    shareActivityPublicly?: boolean;
+    /** Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+    unreadProfileEmail?: boolean;
     /** The anonymous perf results of the preference. */
     anonymousPerfResults: boolean;
     /** Timestamp of when the resource was last updated. */
@@ -9722,10 +9724,12 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
     usersExtensionPreferences: {
       [key: string]: any;
     };
-    /** The remote provider preferences of the preference. */
+    /** The remote provider preferences of the preference. Free-form, keyed by provider. A provider's `agentsActWithoutApproval` entry is deprecated in favor of the typed `agentsActWithoutApproval` field, and it is never read once the typed field has been written (see Preference.agentsActWithoutApproval). A token-authenticated request that would change the stored state of that entry (a different value, adding it where absent, or removing it where present) is answered 403, as for the typed field. Writing back the stored entry unchanged is accepted. See docs/agent-approval-preference.md (Migration from the free-form value). */
     remoteProviderPreferences: {
       [key: string]: any;
     };
+    /** Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan: to required when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to not_required otherwise. During the interim this field is stored and writable but is not consulted by approval resolution; it becomes the profile-level source once the hierarchy places that level (the interim does not wait on that hierarchy). Target model, once the hierarchy places the profile level: one profile-level source in the approval hierarchy (platform, workspace, profile). Each activity carries an approvalPolicy (required, not_required or inherit; no schema default, and absent behaves like inherit). An explicit required or not_required on the activity always wins and never consults this field. This field is consulted only for an activity whose approvalPolicy is inherit or absent, only when it was written by an AI app, and only if no level that the hierarchy places ahead of the profile has already decided. For such an activity: true means not_required, false means required, and absent sets nothing. If nothing sets a value, approval is required (fail closed). AI apps never set approved; approvalPolicy only says whether approval is needed. No schema default is declared, so absence stays distinguishable from false. Typed replacement for the free-form remoteProviderPreferences.<provider>.agentsActWithoutApproval. The server keeps a write-once marker per preference, which is not part of this schema: the first accepted write that names this field (true, false, or null) sets the marker, and nothing clears it. Only a write from the signed-in session can set the marker; a token-authenticated write that names this field never sets it. Once the marker is set, the free-form value is never read again, and null means inherit, not the free-form value. While the marker is unset, the free-form value is not shown as the preference and never changes approval resolution: during the interim inherit resolves by the organization's plan whatever it says, as the migration section of docs/agent-approval-preference.md describes. On read, absent means not set (inherit); the stored value is never null. An API token, of any kind, cannot change this field: a token-authenticated request that names it, with any value including null, is answered 403. Only a request authenticated by the signed-in session can set it. See PreferencePayload.agentsActWithoutApproval and docs/agent-approval-preference.md. */
+    agentsActWithoutApproval?: boolean;
   };
   /** Timestamp when user accepted terms and conditions */
   acceptedTermsAt?: string;
@@ -9739,9 +9743,11 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   updatedAt: string;
   /** Various online profiles associated with the user account */
   socials?: {
-    /** The site of the social. */
+    /** The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.
+     */
     site: string;
-    /** The link of the social. */
+    /** The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.
+     */
     link: string;
   }[];
   /** Timestamp when the user record was soft-deleted (null if not deleted) */

@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/identity/users/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get current user profile
+         * @description Returns the profile of the signed-in user, with every preference the v1beta3 Preference declares (including unreadProfileEmail and shareActivityPublicly). An `X-Current-Orgid` that is not a UUID answers 400.
+         */
+        get: operations["getUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/identity/users/preferences": {
         parameters: {
             query?: never;
@@ -347,6 +367,86 @@ export interface components {
                 /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
                 totalCount?: number | null;
             };
+        };
+        /** @description The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences). */
+        UserIdentity: {
+            /**
+             * Format: uuid
+             * @description Unique identifier for the user.
+             */
+            id: string;
+            /** @description User's first name. */
+            firstName: string;
+            /** @description User's last name. Absent for a member whose identity provider supplies none (for example an SSO member). */
+            lastName?: string;
+            /** @description The one preference UserIdentity carries: the organization the user last selected. */
+            preferences?: {
+                /**
+                 * Format: uuid
+                 * @description The organization the user last selected; the call acts in it when no organization is named and the user is still a live member of it.
+                 */
+                selectedOrganizationId?: string;
+            };
+            /** @description The organizations the user is a live member of, each with the names of the user's roles in it. */
+            organizations?: {
+                /** @description Organization memberships with the user's role names. null means the memberships were not measured: the read failed, so the list is unknown. An empty array is a measured absence of memberships. */
+                organizationsWithRoles?: {
+                    /**
+                     * Format: uuid
+                     * @description Unique identifier of the organization.
+                     */
+                    id: string;
+                    /** @description Name of the organization. */
+                    name: string;
+                    /** @description Human readable description of the organization. */
+                    description?: string;
+                    /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                    roleNames: string[];
+                }[] | null;
+                /** @description Number of organization memberships. null means the count was not measured. */
+                totalCount?: number | null;
+            };
+        };
+        /** @description The one preference UserIdentity carries: the organization the user last selected. */
+        UserIdentityPreferences: {
+            /**
+             * Format: uuid
+             * @description The organization the user last selected; the call acts in it when no organization is named and the user is still a live member of it.
+             */
+            selectedOrganizationId?: string;
+        };
+        /** @description The organizations the user is a live member of, each with the names of the user's roles in it. */
+        UserIdentityOrganizations: {
+            /** @description Organization memberships with the user's role names. null means the memberships were not measured: the read failed, so the list is unknown. An empty array is a measured absence of memberships. */
+            organizationsWithRoles?: {
+                /**
+                 * Format: uuid
+                 * @description Unique identifier of the organization.
+                 */
+                id: string;
+                /** @description Name of the organization. */
+                name: string;
+                /** @description Human readable description of the organization. */
+                description?: string;
+                /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                roleNames: string[];
+            }[] | null;
+            /** @description Number of organization memberships. null means the count was not measured. */
+            totalCount?: number | null;
+        };
+        /** @description One organization the user is a member of, with the names of the user's roles in it: a projection of OrganizationWithRoles that drops the location, owner and timestamps. */
+        OrganizationMembership: {
+            /**
+             * Format: uuid
+             * @description Unique identifier of the organization.
+             */
+            id: string;
+            /** @description Name of the organization. */
+            name: string;
+            /** @description Human readable description of the organization. */
+            description?: string;
+            /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+            roleNames: string[];
         };
         /** @description Publicly viewable projection of User served by the unauthenticated public users directory. Deliberately excludes email, real names, and every other personally identifying or account-internal field. */
         PublicUser: {
@@ -905,8 +1005,39 @@ export interface components {
                 };
             };
         };
+        /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+        OrganizationSelectionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /**
+                     * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                     * @enum {string}
+                     */
+                    code: "organization_selection_required";
+                    /** @description The sentence the caller is shown. */
+                    message: string;
+                    /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description Organization ID.
+                         */
+                        id: string;
+                        /** @description Name of the organization. */
+                        name: string;
+                        /** @description Description of the organization. */
+                        description: string;
+                    }[];
+                };
+            };
+        };
     };
     parameters: {
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        currentOrgId: string;
         /** @description Organization ID */
         orgId: string;
         /** @description Get responses by page */
@@ -1275,6 +1406,398 @@ export interface operations {
                             /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                             upgradeRoles: string[];
                         };
+                    };
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                "X-Current-Orgid"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user profile and role context */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Unique identifier for the user
+                         */
+                        id: string;
+                        /**
+                         * @description Authentication provider (e.g., Google, Github)
+                         * @example [
+                         *       "local",
+                         *       "github",
+                         *       "google",
+                         *       "twitter"
+                         *     ]
+                         */
+                        provider: string;
+                        /**
+                         * Format: email
+                         * @description User's email address
+                         */
+                        email: string;
+                        /** @description User's first name */
+                        firstName: string;
+                        /** @description User's last name */
+                        lastName: string;
+                        /**
+                         * Format: uri
+                         * @description URL to user's avatar image
+                         */
+                        avatarUrl?: string;
+                        /**
+                         * @description User account status
+                         * @enum {string}
+                         */
+                        status: "active" | "inactive" | "pending" | "anonymous";
+                        /**
+                         * @description User's biography or description
+                         * @default
+                         */
+                        bio: string;
+                        /** @description User's country information stored as JSONB */
+                        country?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description User's region information stored as JSONB */
+                        region?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description User preferences stored as JSONB */
+                        preferences?: {
+                            /** @description The mesh adapters of the preference. */
+                            meshAdapters?: Record<string, never>[];
+                            grafana?: {
+                                /** @description Grafana URL for the user configuration. */
+                                grafanaUrl?: string;
+                                /** @description Grafana API key for the user configuration. */
+                                grafanaApiKey?: string;
+                                /** @description Selected Grafana board configurations for the user. */
+                                selectedBoardsConfigs?: {
+                                    /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                    board?: Record<string, never>;
+                                    /** @description Panels selected for the Grafana board configuration. */
+                                    panels?: Record<string, never>[];
+                                    /** @description Template variables applied to the selected Grafana board configuration. */
+                                    templateVars?: string[];
+                                }[];
+                            };
+                            prometheus?: {
+                                /** @description The prometheus URL of the prometheus. */
+                                prometheusUrl?: string;
+                                /** @description The selected prometheus boards configs of the prometheus. */
+                                selectedPrometheusBoardsConfigs?: {
+                                    /** @description Placeholder for GrafanaBoard definition (define fields as needed) */
+                                    board?: Record<string, never>;
+                                    /** @description Panels selected for the Grafana board configuration. */
+                                    panels?: Record<string, never>[];
+                                    /** @description Template variables applied to the selected Grafana board configuration. */
+                                    templateVars?: string[];
+                                }[];
+                            };
+                            loadTestPrefs?: {
+                                /** @description Concurrent requests */
+                                c?: number;
+                                /** @description Queries per second */
+                                qps?: number;
+                                /** @description Duration */
+                                t?: string;
+                                /** @description Load generator */
+                                gen?: string;
+                            };
+                            /** @description The anonymous usage stats of the preference. */
+                            anonymousUsageStats: boolean;
+                            /** @description Account-wide switch for whether events the user marked public appear on GET /api/events/feed. If absent, the preference is on. Cloud reads it at feed time; turning it off hides all of the user's past public events from the next response, and events are never rewritten. */
+                            shareActivityPublicly?: boolean;
+                            /** @description Account-wide switch for the email that warns the account owner when a profile has gone unread and its figures are about to leave the platform's lookback (`lookbackDays` of the figure catalog). If absent, the preference is on, on every plan. Cloud reads it when the daily check runs; turning it off sends no further warning, and nothing already sent is recalled. See docs/analytics-reports-contract.md. */
+                            unreadProfileEmail?: boolean;
+                            /** @description The anonymous perf results of the preference. */
+                            anonymousPerfResults: boolean;
+                            /**
+                             * Format: date-time
+                             * @description Timestamp of when the resource was last updated.
+                             */
+                            updatedAt: string;
+                            /** @description The dashboard preferences of the preference. */
+                            dashboardPreferences: {
+                                [key: string]: unknown;
+                            };
+                            /**
+                             * Format: uuid
+                             * @description ID of the associated selectedOrganization.
+                             */
+                            selectedOrganizationId: string;
+                            /** @description The selected workspace for organizations of the preference. */
+                            selectedWorkspaceForOrganizations: {
+                                [key: string]: string;
+                            };
+                            /** @description The users extension preferences of the preference. */
+                            usersExtensionPreferences: {
+                                [key: string]: unknown;
+                            };
+                            /** @description The remote provider preferences of the preference. Free-form, keyed by provider. A provider's `agentsActWithoutApproval` entry is deprecated in favor of the typed `agentsActWithoutApproval` field, and it is never read once the typed field has been written (see Preference.agentsActWithoutApproval). A token-authenticated request that would change the stored state of that entry (a different value, adding it where absent, or removing it where present) is answered 403, as for the typed field. Writing back the stored entry unchanged is accepted. See docs/agent-approval-preference.md (Migration from the free-form value). */
+                            remoteProviderPreferences: {
+                                [key: string]: unknown;
+                            };
+                            /** @description Interim rule (temporary): until the upstream platform, workspace and profile policies exist, inherit (including absent) resolves by the organization's plan: to required when the plan has publish approval and the writer lacks Decide Content Item Approvals (narrowed by the token's scopes), and to not_required otherwise. During the interim this field is stored and writable but is not consulted by approval resolution; it becomes the profile-level source once the hierarchy places that level (the interim does not wait on that hierarchy). Target model, once the hierarchy places the profile level: one profile-level source in the approval hierarchy (platform, workspace, profile). Each activity carries an approvalPolicy (required, not_required or inherit; no schema default, and absent behaves like inherit). An explicit required or not_required on the activity always wins and never consults this field. This field is consulted only for an activity whose approvalPolicy is inherit or absent, only when it was written by an AI app, and only if no level that the hierarchy places ahead of the profile has already decided. For such an activity: true means not_required, false means required, and absent sets nothing. If nothing sets a value, approval is required (fail closed). AI apps never set approved; approvalPolicy only says whether approval is needed. No schema default is declared, so absence stays distinguishable from false. Typed replacement for the free-form remoteProviderPreferences.<provider>.agentsActWithoutApproval. The server keeps a write-once marker per preference, which is not part of this schema: the first accepted write that names this field (true, false, or null) sets the marker, and nothing clears it. Only a write from the signed-in session can set the marker; a token-authenticated write that names this field never sets it. Once the marker is set, the free-form value is never read again, and null means inherit, not the free-form value. While the marker is unset, the free-form value is not shown as the preference and never changes approval resolution: during the interim inherit resolves by the organization's plan whatever it says, as the migration section of docs/agent-approval-preference.md describes. On read, absent means not set (inherit); the stored value is never null. An API token, of any kind, cannot change this field: a token-authenticated request that names it, with any value including null, is answered 403. Only a request authenticated by the signed-in session can set it. See PreferencePayload.agentsActWithoutApproval and docs/agent-approval-preference.md. */
+                            agentsActWithoutApproval?: boolean;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when user accepted terms and conditions
+                         */
+                        acceptedTermsAt?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of user's first login
+                         */
+                        firstLoginTime?: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp of user's most recent login
+                         */
+                        lastLoginTime: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the user record was created
+                         */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the user record was last updated
+                         */
+                        updatedAt: string;
+                        /** @description Various online profiles associated with the user account */
+                        socials?: {
+                            /** @description The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member. */
+                            site: string;
+                            /** @description The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored. */
+                            link: string;
+                        }[];
+                        /**
+                         * Format: date-time
+                         * @description Timestamp when the user record was soft-deleted (null if not deleted)
+                         */
+                        deletedAt: string | null;
+                        /**
+                         * @description Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
+                         * @example [
+                         *       "organization admin",
+                         *       "user"
+                         *     ]
+                         */
+                        roleNames?: string[];
+                        /** @description Teams the user belongs to with role information */
+                        teams?: {
+                            /** @description Team memberships for the user with their assigned roles. null means the team memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                            teamsWithRoles?: {
+                                /**
+                                 * Format: uuid
+                                 * @description Unique identifier of the team.
+                                 */
+                                id: string;
+                                /** @description Name of the team. */
+                                name: string;
+                                /** @description Human readable description of the team. */
+                                description?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description Identifier of the team owner.
+                                 */
+                                owner?: string;
+                                /** @description Free-form metadata associated with the team. */
+                                metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the team was created.
+                                 */
+                                createdAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the team was last updated.
+                                 */
+                                updatedAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the team was soft-deleted (null if not deleted).
+                                 */
+                                deletedAt?: string | null;
+                                /** @description Names of the roles assigned to the user within this team. Free-form, user-generated role names; not a fixed enumeration. */
+                                roleNames: string[];
+                            }[] | null;
+                            /** @description Total number of team memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                            totalCount?: number | null;
+                        };
+                        /** @description Organizations the user belongs to with role information */
+                        organizations?: {
+                            /** @description Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships. */
+                            organizationsWithRoles?: {
+                                /**
+                                 * Format: uuid
+                                 * @description Unique identifier of the organization.
+                                 */
+                                id: string;
+                                /** @description Name of the organization. */
+                                name: string;
+                                /** @description Human readable description of the organization. */
+                                description?: string;
+                                /** @description Country associated with the organization. */
+                                country?: string;
+                                /** @description Region associated with the organization. */
+                                region?: string;
+                                /**
+                                 * Format: uuid
+                                 * @description Identifier of the organization owner.
+                                 */
+                                owner?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the organization was created.
+                                 */
+                                createdAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the organization was last updated.
+                                 */
+                                updatedAt?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description Timestamp when the organization was soft-deleted (null if not deleted).
+                                 */
+                                deletedAt?: string | null;
+                                /** @description Names of the roles assigned to the user within this organization. Free-form, user-generated role names; not a fixed enumeration. */
+                                roleNames: string[];
+                            }[] | null;
+                            /** @description Total number of organization memberships for the user. null means the count was not measured: the membership read failed, so the value is unknown and must be presented as unknown, never as 0. A number, including 0, is always a measured value. */
+                            totalCount?: number | null;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid request body or request param */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expired or missing session, or insufficient privilege */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown. */
+                        error: string;
+                        /** @description MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error. */
+                        code?: string;
+                        /**
+                         * @description MeshKit severity name. Omitted when MeshKit reports none.
+                         * @enum {string}
+                         */
+                        severity?: "emergency" | "alert" | "critical" | "fatal";
+                        /** @description MeshKit's probable causes of the error. */
+                        probableCause?: string[];
+                        /** @description MeshKit's suggested remediations for the error. */
+                        suggestedRemediation?: string[];
+                        /** @description The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`. */
+                        planRequirement?: {
+                            /**
+                             * Format: uuid
+                             * @description The organization whose plan was checked, the acting organization of the call.
+                             */
+                            organizationId: string;
+                            /** @description The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature. */
+                            feature?: string;
+                            /** @description The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is. */
+                            featureTitle?: string;
+                            /** @description The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription. */
+                            currentPlans: string[];
+                            /** @description The names of the plans that include what the call needs. Empty when no plan offered today includes it. */
+                            eligiblePlans: string[];
+                            /**
+                             * Format: uri
+                             * @description Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none.
+                             */
+                            upgradeUrl?: string;
+                            /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
+                            upgradeRoles: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Result not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Machine-readable reason. Always `organization_selection_required` for this body.
+                         * @enum {string}
+                         */
+                        code: "organization_selection_required";
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                        /** @description The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description Organization ID.
+                             */
+                            id: string;
+                            /** @description Name of the organization. */
+                            name: string;
+                            /** @description Description of the organization. */
+                            description: string;
+                        }[];
                     };
                 };
             };

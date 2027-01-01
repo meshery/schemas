@@ -478,7 +478,7 @@ type UserEmailAddress struct {
 // UserEmailAddressSource How this address became associated with the account
 type UserEmailAddressSource string
 
-// UserIdentity The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).
+// UserIdentity The v1beta2 copy of the signed-in user as the hosted getUser tool returns them. getUser is owned by v1beta3 user, whose UserIdentity is the tool's `outputSchema`; this copy stays, unchanged in shape, for existing v1beta2 importers. A projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).
 type UserIdentity struct {
 	// FirstName User's first name.
 	FirstName string `json:"firstName" yaml:"firstName"`
