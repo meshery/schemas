@@ -453,3 +453,75 @@ func TestReportWritesNeedTheirOwnKeys(t *testing.T) {
 		}
 	}
 }
+
+// Every provider ranks a subject's top activities by the same figure
+// (docs/analytics-reports-contract.md, Top activities), so the ranking file
+// may list only cumulative post figures the catalog has for that platform and
+// subject kind, and every platform and kind with such figures needs an entry.
+func TestTopActivityRankingFollowsTheCatalog(t *testing.T) {
+	root := repoRootDir(t)
+	rawCatalog, err := os.ReadFile(filepath.Join(root, analyticsHistoryRoot, "metric_definition", "catalog.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog []struct {
+		Platform    string `json:"platform"`
+		SubjectKind string `json:"subjectKind"`
+		Scope       string `json:"scope"`
+		Key         string `json:"key"`
+		Kind        string `json:"kind"`
+	}
+	if err := json.Unmarshal(rawCatalog, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	cumulative := map[string]map[string]bool{}
+	for _, row := range catalog {
+		if row.Scope != "activity" || row.Kind != "cumulative" {
+			continue
+		}
+		id := row.Platform + "/" + row.SubjectKind
+		if cumulative[id] == nil {
+			cumulative[id] = map[string]bool{}
+		}
+		cumulative[id][row.Key] = true
+	}
+
+	rawRanking, err := os.ReadFile(filepath.Join(root, analyticsHistoryRoot, "analytics_report", "top_activity_ranking.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ranking []struct {
+		Platform    string   `json:"platform"`
+		SubjectKind string   `json:"subjectKind"`
+		Keys        []string `json:"keys"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(rawRanking))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&ranking); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, entry := range ranking {
+		id := entry.Platform + "/" + entry.SubjectKind
+		if seen[id] {
+			t.Errorf("%s: listed twice; one entry per platform and kind", id)
+		}
+		seen[id] = true
+		if len(entry.Keys) == 0 {
+			t.Errorf("%s: an entry lists at least one figure", id)
+		}
+		for i, key := range entry.Keys {
+			if !cumulative[id][key] {
+				t.Errorf("%s: %q is not a cumulative activity figure the catalog lists for this platform and kind", id, key)
+			}
+			if slices.Contains(entry.Keys[:i], key) {
+				t.Errorf("%s: %q is listed twice", id, key)
+			}
+		}
+	}
+	for id := range cumulative {
+		if !seen[id] {
+			t.Errorf("%s: the catalog lists cumulative post figures but the ranking has no entry", id)
+		}
+	}
+}

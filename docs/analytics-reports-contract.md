@@ -37,7 +37,8 @@ once, so the JSON, CSV and PDF of a request agree.
 - `totals[]` is one `MetricTotal` per period, summed by the rules of
   `listMetricTotals`; figures that cannot add are named in `unaddable`.
 - `topActivities` lists at most 10 posts per subject and nothing of a post beyond
-  its identifier, title, link, ranking key and value.
+  its identifier, title, link, ranking key and value. Which figure ranks them is
+  below, under [Top activities](#top-activities).
 - `historyWindow` says what the plan let the read show. A report never shows a
   period starting before `historyWindow.earliestShown`.
 
@@ -50,6 +51,42 @@ figure a period lacks is an empty cell. The `format` query chooses the format;
 Plan gates: the read needs `BlowhornAnalyticsReports` above 0 (403 with
 `planRequirement`); `workspace` scope also needs `BlowhornAnalyticsRollup` above
 0. Authorization is View Ledger Entries in the session organization.
+
+### Top activities
+
+Every provider ranks a subject's posts the same way, so two providers answer the
+same list for the same stored posts.
+
+1. The posts are the subject's posts held to a day of the report's range: the
+   UTC day of `publishedAt`, else the UTC day the post was stored. A day before
+   `historyWindow.earliestShown` is outside the range.
+2. The candidate figures are the subject's entry in
+   `schemas/constructs/v1beta3/analytics_report/top_activity_ranking.json`,
+   keyed by `platform` and `subjectKind`, in order of preference. Each is a
+   `cumulative` figure of `activity` scope that the
+   [metric catalog](analytics-history-contract.md) lists for that platform and
+   kind: reach first (views or impressions), then engagement. A window figure
+   (`reach`) or a ratio (`engagementRate`) describes a span, not how far a post
+   travelled, so none is listed.
+3. A post carries a figure when its latest value of that key is a number. The
+   ranking figure is the candidate the most of the posts carry; on a tie, the
+   earlier one in the entry. One list therefore never compares two units, and a
+   figure a few posts gained late does not shrink the list to those few.
+4. Posts that carry the ranking figure are ordered by its latest value, largest
+   first, then by `platformRef` in byte order; the first 10 are listed, each
+   with that figure as `key`. A post without it is not listed.
+5. A subject whose platform and kind have no entry, or none of whose posts
+   carries a candidate, answers `topActivities: []`.
+
+For example, a LinkedIn page whose 12 posts of the range all carry `likes` and 3
+carry `impressions` ranks by `likes`, since more posts carry it. A LinkedIn
+profile never ranks by `views`: the catalog lists no `views` for a profile's
+posts, so its entry is `impressions`, then `likes`.
+
+`validation/analytics_reports_contract_test.go` fails when an entry names a key
+the catalog does not list as a cumulative activity figure of its platform and
+kind, or when a platform and kind with such figures has no entry. A new platform
+or post figure in the catalog adds or changes an entry here in the same change.
 
 ## Snapshots
 
