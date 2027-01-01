@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gofrs/uuid"
 	"github.com/meshery/schemas/models/core"
 	userv1beta3 "github.com/meshery/schemas/models/v1beta3/user"
@@ -141,6 +142,14 @@ func TestGetUserResponseAcceptsServedPreferences(t *testing.T) {
 		t.Fatalf("served preferences = %v, want unreadProfileEmail false and shareActivityPublicly true", prefs)
 	}
 
+	if err := getUserSchema(t).VisitJSON(body); err != nil {
+		t.Errorf("served getUser body does not validate against the getUser 200 schema: %v", err)
+	}
+}
+
+// getUserSchema is the getUser 200 body schema as v1beta3 declares it.
+func getUserSchema(t *testing.T) *openapi3.Schema {
+	t.Helper()
 	item := loadSpec(t, userV1beta3Spec).Paths.Find(profileRoute)
 	if item == nil || item.Get == nil {
 		t.Fatalf("v1beta3 user declares no GET %s", profileRoute)
@@ -149,8 +158,85 @@ func TestGetUserResponseAcceptsServedPreferences(t *testing.T) {
 	if resp == nil || resp.Value == nil || resp.Value.Content.Get("application/json") == nil {
 		t.Fatal("getUser declares no 200 application/json body")
 	}
-	schema := resp.Value.Content.Get("application/json").Schema.Value
+	return resp.Value.Content.Get("application/json").Schema.Value
+}
+
+// Production Meshery Cloud rows (non-deleted users, read at the end of 2026):
+// of 18,550, bio was NULL for 6,929, socials for 7,000 and country and region
+// for 897 each, while avatar_url is NOT NULL and was the empty string for
+// 7,816. The generated User tags these fields without omitempty, so a NULL
+// column reaches the wire as null and an unset avatar as "". Meshery Cloud's
+// getUser also lists the social sign-ins linked to the session's account
+// (GetLinkedSocialAccountsForTheUser: github, google) as linkedAccounts.
+func TestGetUserResponseAcceptsServedNullsAndLinkedAccounts(t *testing.T) {
+	at := time.Date(2026, 12, 30, 15, 4, 5, 0, time.UTC)
+	noAvatar := ""
+	served := userv1beta3.User{
+		ID:        core.Uuid(uuid.Must(uuid.FromString("0f5e7d7a-3c1b-4f4e-9b2a-6a8d2c1e4b3f"))),
+		Provider:  "google",
+		Email:     "grace@example.com",
+		FirstName: "Grace",
+		LastName:  "Hopper",
+		AvatarUrl: &noAvatar,
+		Status:    userv1beta3.Active,
+		Preferences: &userv1beta3.Preference{
+			SelectedOrganizationId:            core.Uuid(uuid.Must(uuid.FromString("5b4c1c2e-8f0a-4a57-9a3e-2d6f1b7c9e10"))),
+			SelectedWorkspaceForOrganizations: map[string]string{},
+			DashboardPreferences:              map[string]interface{}{},
+			UsersExtensionPreferences:         map[string]interface{}{},
+			RemoteProviderPreferences:         map[string]interface{}{},
+			UpdatedAt:                         at,
+		},
+		LastLoginTime: at,
+		CreatedAt:     at,
+		UpdatedAt:     at,
+		DeletedAt:     &core.NullTime{},
+	}
+	encoded, err := json.Marshal(served)
+	if err != nil {
+		t.Fatalf("encode served user: %v", err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(encoded, &body); err != nil {
+		t.Fatalf("decode served user: %v", err)
+	}
+	for _, field := range []string{"bio", "socials", "country", "region"} {
+		if v, ok := body[field]; !ok || v != nil {
+			t.Fatalf("served %s = %v (present %v), want null: the generated model sends a NULL column as null", field, v, ok)
+		}
+	}
+	if body["avatarUrl"] != "" {
+		t.Fatalf("served avatarUrl = %v, want the empty string", body["avatarUrl"])
+	}
+	if _, ok := body["linkedAccounts"]; ok {
+		t.Fatal("a User with no linked accounts must omit linkedAccounts, as Meshery Cloud does")
+	}
+	body["teams"] = map[string]any{"teamsWithRoles": []any{}, "totalCount": 0}
+	body["organizations"] = map[string]any{"organizationsWithRoles": []any{}, "totalCount": 0}
+	// Meshery Cloud's UserWithRoles sets roleNames and linkedAccounts on
+	// fields that shadow the embedded User's.
+	body["roleNames"] = []any{"user"}
+	body["linkedAccounts"] = []any{"github", "google"}
+
+	schema := getUserSchema(t)
 	if err := schema.VisitJSON(body); err != nil {
 		t.Errorf("served getUser body does not validate against the getUser 200 schema: %v", err)
+	}
+
+	rejects := map[string]func(map[string]any){
+		"null avatarUrl, which the NOT NULL column never serves": func(b map[string]any) { b["avatarUrl"] = nil },
+		"bio that is not a string":                               func(b map[string]any) { b["bio"] = 42 },
+		"socials that is not an array":                           func(b map[string]any) { b["socials"] = "github" },
+		"linkedAccounts naming an unknown provider":              func(b map[string]any) { b["linkedAccounts"] = []any{"gitlab"} },
+	}
+	for name, mutate := range rejects {
+		bad := map[string]any{}
+		for k, v := range body {
+			bad[k] = v
+		}
+		mutate(bad)
+		if err := schema.VisitJSON(bad); err == nil {
+			t.Errorf("getUser 200 schema accepted a %s", name)
+		}
 	}
 }
