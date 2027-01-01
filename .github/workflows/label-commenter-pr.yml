@@ -1,0 +1,112 @@
+# Second half of the pull request label commenter. See
+# label-commenter-trigger.yml for the first half.
+#
+# This runs on workflow_run after "Label Commenter Trigger" completes.
+# workflow_run always runs the default branch's copy of this file, so it gets
+# a write token without running pull request code: it checks out only the
+# default branch's .github/label-commenter-config.yml and the pinned action.
+#
+# peaceiris/actions-label-commenter only acts on issues, pull_request and
+# pull_request_target events, so this workflow rebuilds the pull_request
+# "labeled" event from the live pull request and runs the action's bundled
+# entry point with that event. Issue and pull request comments therefore
+# follow the same config through the same code.
+name: Label Commenter (pull requests)
+
+on:
+  workflow_run:
+    workflows: ["Label Commenter Trigger"]
+    types: [completed]
+
+permissions:
+  actions: read           # download the trigger run's artifact
+  contents: read          # read .github/label-commenter-config.yml
+  issues: write           # comment
+  pull-requests: write    # comment, and reopen or close per the config's action
+
+jobs:
+  comment:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download the label event
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: label-commenter-event
+          path: ${{ runner.temp }}/label-commenter-event
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # The artifact comes from pull request code, and branch names are
+      # untrusted too: both reach the shell only via env, and the pull request
+      # number is accepted only when its head is the branch that triggered the
+      # run, so a fork cannot aim the comment at another pull request.
+      - name: Rebuild the pull_request labeled event
+        id: event
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HANDOFF: ${{ runner.temp }}/label-commenter-event/event.json
+          EVENT_PATH: ${{ runner.temp }}/label-commenter-pull-request-event.json
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SENDER: ${{ github.event.workflow_run.actor.login }}
+        run: |
+          set -euo pipefail
+          if ! number=$(jq -er '.number | select(type == "number" and . > 0 and . == floor)' "$HANDOFF"); then
+            echo "::error::The label event has no valid pull request number."
+            exit 1
+          fi
+          # GitHub caps label names at 50 characters.
+          if ! label=$(jq -er '.label | select(type == "string" and length > 0 and length <= 50)' "$HANDOFF"); then
+            echo "::error::The label event has no valid label name."
+            exit 1
+          fi
+          pr=$(gh api "repos/$REPO/pulls/$number")
+          pr_head=$(jq -r '[.head.repo.full_name // "", .head.ref] | join(":")' <<<"$pr")
+          if [[ "$pr_head" != "$HEAD_REPO:$HEAD_BRANCH" ]]; then
+            echo "::error::PR #$number has head '$pr_head', not '$HEAD_REPO:$HEAD_BRANCH' that triggered this run."
+            exit 1
+          fi
+          label_json=$(jq -c --arg name "$label" 'first(.labels[] | select(.name == $name)) // empty' <<<"$pr")
+          if [[ -z "$label_json" ]]; then
+            echo "::notice::PR #$number no longer has the label '$label'; nothing to comment."
+            exit 0
+          fi
+          jq -n --argjson pr "$pr" --argjson label "$label_json" --arg sender "$SENDER" \
+            '{action: "labeled", number: $pr.number, label: $label, pull_request: $pr, sender: {login: $sender}}' \
+            > "$EVENT_PATH"
+          echo "Commenting for label '$label' on PR #$number."
+          echo "path=$EVENT_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the label commenter config
+        if: steps.event.outputs.path != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/label-commenter-config.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the label commenter action
+        if: steps.event.outputs.path != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: peaceiris/actions-label-commenter
+          ref: f0dbbef043eb1b150b566db36b0bdc8b7f505579 # v1.10.0, as label-commenter.yml uses
+          path: .label-commenter-action
+          persist-credentials: false
+
+      # The action reads its event from GITHUB_EVENT_NAME and GITHUB_EVENT_PATH,
+      # and its inputs from INPUT_* variables, which `uses:` would set from
+      # action.yml. They are set on the command so only this process sees them.
+      - name: Label Commenter
+        if: steps.event.outputs.path != ''
+        env:
+          EVENT_PATH: ${{ steps.event.outputs.path }}
+          INPUT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$EVENT_PATH" \
+            INPUT_CONFIG_FILE=.github/label-commenter-config.yml \
+            node .label-commenter-action/lib/index.js

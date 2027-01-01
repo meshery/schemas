@@ -1,11 +1,14 @@
+# Comments on labeled issues, per .github/label-commenter-config.yml.
+#
+# Labeled pull requests are handled by label-commenter-trigger.yml and
+# label-commenter-pr.yml instead: since 2026-12-02 GitHub blocks
+# pull_request_target in public repositories unless an Actions event policy
+# allows it, and every pull request run of this workflow ended in
+# startup_failure.
 name: Label Commenter
 
 on:
   issues:
-    types:
-      - labeled
-
-  pull_request_target:
     types:
       - labeled
 
