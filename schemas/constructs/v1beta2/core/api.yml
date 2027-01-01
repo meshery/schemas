@@ -1445,8 +1445,9 @@ components:
         session organization from it instead of the caller's selected
         organization, and runs its membership and permission checks there. A
         caller who is not a live member of the named organization receives
-        the same 404 as an unknown resource; on the workspace and environment
-        reads that 404 is `OrganizationNotFound`. Omitted, a path or query `orgId`
+        a 404, as for an unknown resource; on `getWorkspaces` and
+        `getWorkspaceById` that 404 carries the `OrganizationNotFoundError`
+        JSON body. Omitted, a path or query `orgId`
         the operation takes names the organization when sent; otherwise the
         caller's selected organization applies when it is not nil; otherwise
         the server defaults among the caller's live organizations, using the
