@@ -34,7 +34,7 @@ properties:
 		assert.Empty(t, vs)
 	})
 
-	t.Run("accepts gorm.DeletedAt", func(t *testing.T) {
+	t.Run("accepts gorm.DeletedAt with json dash", func(t *testing.T) {
 		entity := parseTestEntitySchema(t, `
 type: object
 properties:
@@ -43,9 +43,31 @@ properties:
     format: date-time
     nullable: true
     x-go-type: gorm.DeletedAt
+    x-oapi-codegen-extra-tags:
+      gorm: "index"
+      json: "-"
 `)
 		vs := checkRule54ForEntity("schemas/constructs/v1beta3/example/example.yaml", entity, AuditOptions{})
 		assert.Empty(t, vs)
+	})
+
+	t.Run("rejects gorm.DeletedAt without json dash", func(t *testing.T) {
+		entity := parseTestEntitySchema(t, `
+type: object
+properties:
+  deletedAt:
+    type: string
+    format: date-time
+    nullable: true
+    x-go-type: gorm.DeletedAt
+    x-oapi-codegen-extra-tags:
+      gorm: "index"
+`)
+		vs := checkRule54ForEntity("schemas/constructs/v1beta3/example/example.yaml", entity, AuditOptions{})
+		require.Len(t, vs, 1)
+		assert.Equal(t, SeverityBlocking, vs[0].Severity)
+		assert.Equal(t, 54, vs[0].RuleNumber)
+		assert.Contains(t, vs[0].Message, `json: "-"`)
 	})
 
 	t.Run("accepts core deleted_at $ref", func(t *testing.T) {
@@ -57,6 +79,25 @@ properties:
 `)
 		vs := checkRule54ForEntity("schemas/constructs/v1beta3/example/example.yaml", entity, AuditOptions{})
 		assert.Empty(t, vs)
+	})
+
+	t.Run("rejects unannotated nested row.deletedAt", func(t *testing.T) {
+		entity := parseTestEntitySchema(t, `
+type: object
+properties:
+  row:
+    type: object
+    properties:
+      deletedAt:
+        type: string
+        format: date-time
+        nullable: true
+`)
+		vs := checkRule54ForEntity("schemas/constructs/v1beta3/example/example.yaml", entity, AuditOptions{})
+		require.Len(t, vs, 1)
+		assert.Equal(t, SeverityBlocking, vs[0].Severity)
+		assert.Equal(t, 54, vs[0].RuleNumber)
+		assert.Contains(t, vs[0].Message, "missing x-go-type: core.NullTime")
 	})
 
 	t.Run("rejects unannotated deletedAt on new construct", func(t *testing.T) {
@@ -156,6 +197,33 @@ func TestCheckRule54ForAPI(t *testing.T) {
 		assert.Empty(t, vs)
 	})
 
+	t.Run("accepts gorm.DeletedAt with json dash in API schema", func(t *testing.T) {
+		doc := makeDoc(&openapi3.SchemaRef{
+			Value: &openapi3.Schema{
+				Type: &openapi3.Types{"string"},
+				Extensions: map[string]any{
+					"x-go-type":                 "gorm.DeletedAt",
+					"x-oapi-codegen-extra-tags": map[string]any{"json": "-"},
+				},
+			},
+		})
+		vs := checkRule54ForAPI("schemas/constructs/v1beta3/example/api.yml", doc, AuditOptions{})
+		assert.Empty(t, vs)
+	})
+
+	t.Run("rejects gorm.DeletedAt without json dash in API schema", func(t *testing.T) {
+		doc := makeDoc(&openapi3.SchemaRef{
+			Value: &openapi3.Schema{
+				Type:       &openapi3.Types{"string"},
+				Extensions: map[string]any{"x-go-type": "gorm.DeletedAt"},
+			},
+		})
+		vs := checkRule54ForAPI("schemas/constructs/v1beta3/example/api.yml", doc, AuditOptions{})
+		require.Len(t, vs, 1)
+		assert.Equal(t, SeverityBlocking, vs[0].Severity)
+		assert.Equal(t, 54, vs[0].RuleNumber)
+	})
+
 	t.Run("rejects unannotated deletedAt in API schema", func(t *testing.T) {
 		doc := makeDoc(&openapi3.SchemaRef{
 			Value: &openapi3.Schema{
@@ -163,6 +231,52 @@ func TestCheckRule54ForAPI(t *testing.T) {
 				Format: "date-time",
 			},
 		})
+		vs := checkRule54ForAPI("schemas/constructs/v1beta3/example/api.yml", doc, AuditOptions{})
+		require.Len(t, vs, 1)
+		assert.Equal(t, SeverityBlocking, vs[0].Severity)
+		assert.Equal(t, 54, vs[0].RuleNumber)
+	})
+
+	t.Run("rejects unannotated local NullTime ref in API schema", func(t *testing.T) {
+		doc := makeDoc(&openapi3.SchemaRef{
+			Ref: "#/components/schemas/NullTime",
+			Value: &openapi3.Schema{
+				Type:   &openapi3.Types{"string"},
+				Format: "date-time",
+			},
+		})
+		vs := checkRule54ForAPI("schemas/constructs/v1beta3/example/api.yml", doc, AuditOptions{})
+		require.Len(t, vs, 1)
+		assert.Equal(t, SeverityBlocking, vs[0].Severity)
+		assert.Equal(t, 54, vs[0].RuleNumber)
+	})
+
+	t.Run("rejects unannotated deletedAt inside allOf composition", func(t *testing.T) {
+		doc := &openapi3.T{
+			Components: &openapi3.Components{
+				Schemas: openapi3.Schemas{
+					"ComposedExample": &openapi3.SchemaRef{
+						Value: &openapi3.Schema{
+							AllOf: openapi3.SchemaRefs{
+								{
+									Value: &openapi3.Schema{
+										Type: &openapi3.Types{"object"},
+										Properties: openapi3.Schemas{
+											"deletedAt": {
+												Value: &openapi3.Schema{
+													Type:   &openapi3.Types{"string"},
+													Format: "date-time",
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		}
 		vs := checkRule54ForAPI("schemas/constructs/v1beta3/example/api.yml", doc, AuditOptions{})
 		require.Len(t, vs, 1)
 		assert.Equal(t, SeverityBlocking, vs[0].Severity)

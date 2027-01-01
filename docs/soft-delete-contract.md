@@ -8,19 +8,15 @@ When a database-backed construct supports soft delete, its OpenAPI schema must:
 
 1. Declare `deletedAt` (camelCase on the wire for newly authored API versions) with `type: string`, `format: date-time`, `nullable: true`.
 2. Map the Go field to `core.NullTime` (or `core.DeletedAt`, which is a type alias for `core.NullTime`), never leaving it unannotated (which generates `*time.Time` or `*string`) and never introducing `sql.NullTime` (`core.SqlNullTime`) on new constructs.
-3. Map the database column via `x-oapi-codegen-extra-tags.db: deleted_at` (and `json: "deletedAt,omitempty"` when omitted when null, or `json: "deletedAt"` when always serialized as `null`).
+3. Map the database column via `x-oapi-codegen-extra-tags.db: deleted_at` and set the JSON tag explicitly:
+   - On **value-type `core.NullTime`** (when `x-go-type-skip-optional-pointer: true` is set), Go's `encoding/json` does **not** omit an invalid (`Valid: false`) struct even with `,omitempty`; `NullTime.MarshalJSON` runs and serializes `"deletedAt": null`.
+   - If the wire contract requires **omitting the `"deletedAt"` key** when null/active, omit `x-go-type-skip-optional-pointer: true` so codegen emits `*core.NullTime` (a `nil` pointer is omitted by `json:"deletedAt,omitempty"`).
 
 Preferred ways to declare `deletedAt` in OpenAPI YAML:
 
 ```yaml
-# Option 1: Reference the shared core schema (emits value core.NullTime)
-deletedAt:
-  $ref: "../../v1alpha1/core/api.yml#/components/schemas/deleted_at"
-  x-oapi-codegen-extra-tags:
-    db: deleted_at
-    json: "deletedAt,omitempty"
-
-# Option 2: Inline declaration with explicit core.NullTime Go type
+# Option 1 (recommended when nullable: true is required in OpenAPI validation):
+# Inline declaration with explicit core.NullTime Go type
 deletedAt:
   type: string
   format: date-time
@@ -33,14 +29,23 @@ deletedAt:
   x-go-type-skip-optional-pointer: true
   x-oapi-codegen-extra-tags:
     db: deleted_at
-    json: "deletedAt,omitempty"
-```
+    json: "deletedAt"
 
-Omitting `x-go-type-skip-optional-pointer: true` emits `*core.NullTime` instead of `core.NullTime`; both are valid `core.NullTime`-backed representations.
+# Option 2: Reference the shared core schema (emits value core.NullTime;
+# note that v1alpha1/core/api.yml deleted_at does not currently set nullable: true
+# and OpenAPI 3.0 ignores sibling keywords next to $ref, so OpenAPI validators
+# will reject `null` on wire payloads using this ref unless nullable: true is
+# added to the shared core schema)
+deletedAt:
+  $ref: "../../v1alpha1/core/api.yml#/components/schemas/deleted_at"
+  x-oapi-codegen-extra-tags:
+    db: deleted_at
+    json: "deletedAt"
+```
 
 ### Database-Only GORM Exception
 
-Constructs whose soft-delete state is persisted in SQL via GORM hooks/queries and intentionally omitted from the HTTP/NATS wire contract (for example `v1beta3/kubernetes_resource`, see [`docs/kubernetes-resource-contract.md`](kubernetes-resource-contract.md)) use `gorm.DeletedAt` with `json:"-"`:
+Constructs whose soft-delete state is persisted in SQL via GORM hooks/queries and intentionally omitted from the HTTP/NATS wire contract (for example `v1beta3/kubernetes_resource`, see [`docs/kubernetes-resource-contract.md`](kubernetes-resource-contract.md)) must use `gorm.DeletedAt` **with** `json: "-"`:
 
 ```yaml
 deletedAt:
@@ -72,7 +77,10 @@ A construct requires soft-delete support when all of the following hold:
 - **`driver.Valuer` (`Value() (driver.Value, error)`):** Returns `nil, nil` when `!nt.Valid` (storing SQL `NULL`), and `nt.Time, nil` when `nt.Valid`.
 - **JSON & YAML:** `MarshalJSON` emits an RFC3339 timestamp string when `Valid` is `true` and JSON `null` when `Valid` is `false`. `UnmarshalJSON` accepts RFC3339 strings, `null`, and legacy `sql.NullTime` object payloads (`{"Time":"...","Valid":true}`).
 
-Because `core.NullTime` implements `sql.Scanner` and `driver.Valuer` with the same `Time` (`time.Time`) and `Valid` (`bool`) fields as `sql.NullTime`, Gobuffalo Pop query builders, `Where("deleted_at IS NULL")`, `Create`, `Update`, and `Find` work without query-layer changes.
+**ORM-specific behavior:**
+
+- **Gobuffalo Pop:** Because `core.NullTime` implements `sql.Scanner` and `driver.Valuer` with the same `Time` (`time.Time`) and `Valid` (`bool`) fields as `sql.NullTime`, Pop query builders, `Where("deleted_at IS NULL")`, `Create`, `Update`, and `Find` work as a drop-in replacement without query-layer changes.
+- **GORM:** `core.NullTime` works for column reads and writes via `Scan` / `Value`, but it does **not** register GORM's automatic soft-delete `Query` / `Delete` clauses (`gorm.DeletedAt` does). GORM consumers using `core.NullTime` must explicitly add `Where("deleted_at IS NULL")` on queries and perform `UPDATE ... SET deleted_at = ?` writes instead of calling `db.Delete(&row)` (which would hard-delete the row). For DB-only models where GORM's automatic soft-delete clauses are required and `deletedAt` is not on the wire, use `gorm.DeletedAt` with `json:"-"`.
 
 ## Migration Guide: `sql.NullTime` to `core.NullTime`
 
@@ -86,13 +94,15 @@ When migrating a downstream entity (for example in `meshery-cloud` or `meshery`)
 | DB `Scan` / `Value` | Standard library | Identical SQL behavior + SQLite text timestamp parsing |
 | JSON wire output | `{"Time":"2026-01-01T00:00:00Z","Valid":true}` | `"2026-01-01T00:00:00Z"` or `null` |
 
-1. Replace the local struct's `DeletedAt sql.NullTime` field with the generated `meshery/schemas` struct (or `core.NullTime`).
-2. Update any JSON assertions or UI/API consumers that previously expected `{"Time": "...", "Valid": bool}` to read the RFC3339 timestamp string or `null`.
-3. Keep `UnmarshalJSON` tolerant: `core.NullTime.UnmarshalJSON` already accepts both RFC3339 strings and `{"Time":..., "Valid":...}` objects during rolling upgrades.
+Follow a **reader-first** rollout order so mixed-version deployments never fail JSON decoding:
+
+1. **Deploy `core.NullTime` readers everywhere first:** `core.NullTime.UnmarshalJSON` accepts both legacy `{"Time":..., "Valid":...}` objects and RFC3339 timestamp strings, whereas an older `sql.NullTime` reader **rejects** RFC3339 strings. Keep writers emitting the legacy object format (or gate the RFC3339 format behind an API-version bump) until all readers are upgraded.
+2. **Switch writers to `core.NullTime`:** Replace the local struct's `DeletedAt sql.NullTime` field with the generated `meshery/schemas` struct (or `core.NullTime`).
+3. **Update API/UI consumers:** Update any JSON assertions or UI/API consumers that previously expected `{"Time": "...", "Valid": bool}` to read the RFC3339 timestamp string or `null`.
 
 ## Enforcement and Deferred Legacy Entities
 
-`validate-schemas` (Rule 54) enforces `core.NullTime` (or `gorm.DeletedAt` when DB-only) on `deletedAt` / `deleted_at` properties for **newly authored constructs**.
+`validate-schemas` (Rule 54) enforces `core.NullTime` (or `gorm.DeletedAt` with `json:"-"` when DB-only) on `deletedAt` / `deleted_at` properties for **newly authored constructs**, including nested object properties, array items, and `allOf`/`oneOf`/`anyOf` compositions.
 
 Per [`docs/schema-review-checklist.md`](schema-review-checklist.md#intentional-design-decisions-do-not-flag), existing entities that predate this rule are intentionally left untouched until their next API-version bump to avoid breaking downstream Pop/GORM and wire contracts mid-version:
 
