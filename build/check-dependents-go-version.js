@@ -113,10 +113,20 @@ function findTooNew(schemasGo, dependents) {
   return problems;
 }
 
+// A stalled connection fails the step within this bound instead of holding
+// the job until its own timeout.
+const FETCH_TIMEOUT_MS = 15000;
+
 async function fetchGoMod(repository, goModPath) {
   // HEAD resolves to the default branch, the one the bump job checks out.
   const url = `https://raw.githubusercontent.com/${repository}/HEAD/${goModPath}`;
-  const res = await fetch(url);
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  } catch (err) {
+    const why = err.name === "TimeoutError" ? `no answer within ${FETCH_TIMEOUT_MS / 1000}s` : err.message;
+    throw new Error(`GET ${url} failed: ${why}`);
+  }
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`GET ${url} answered ${res.status} ${res.statusText}`);
   return res.text();
