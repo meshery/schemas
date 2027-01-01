@@ -10,17 +10,17 @@ import (
 )
 
 // Meshery Cloud answers two kinds of 403 on the environment reads and on
-// getWorkspaces, and these are the bodies it serves, rendered through its own
-// middleware chain:
+// getWorkspaces. These are the bodies it serves, captured from its middleware
+// chain as router.go registers it (the echo body names the caller's email):
 //
 //   - orgId=all from a caller without View All Organizations: the org-context
 //     middleware returns echo.NewHTTPError(403, "user <email> lacks ..."), which
 //     echo's default error handler writes as {"message": ...}.
-//   - A keychain-scoped token its route does not admit: TokenScopeRouteGate (or
-//     RequireTokenScopeKey on getWorkspaces) answers a MeshKit error body.
+//   - A keychain-scoped token its route does not admit: TokenScopeRouteGate
+//     answers a MeshKit error body.
 const (
 	servedAllOrganizationsScopeRefusal = `{"message":"user someone@example.com lacks the permission to operate across all organizations"}`
-	servedTokenScopeRefusal            = `{"code":"meshery-cloud-1763","error":"This token is restricted to keychains and cannot be used for this request","probableCause":["The token was issued restricted to keychains, and the route is not yet gated by a permission key"],"severity":"alert","suggestedRemediation":["Use an unrestricted token for this request, or wait until the route is gated by a permission key a keychain can grant"]}`
+	servedTokenScopeRefusal            = `{"code":"meshery_cloud-3639","error":"This token is restricted to keychains and cannot be used for this request","probableCause":["The token was issued restricted to keychains, and the route is not yet gated by a permission key"],"severity":"alert","suggestedRemediation":["Use an unrestricted token for this request, or wait until the route is gated by a permission key a keychain can grant"]}`
 )
 
 func TestAllOrganizationsScopeRefusalIsDeclared(t *testing.T) {
