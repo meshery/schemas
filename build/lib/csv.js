@@ -33,11 +33,12 @@ function parseCSV(content, options = {}) {
 /**
  * Extract Google Sheet ID from various URL formats
  * @param {string} url - Google Sheets URL
- * @returns {string|null} Sheet ID or null if not a valid Google Sheets URL
+ * @returns {string|null} Sheet ID, or null if the URL carries none (including
+ *   published links, /spreadsheets/d/e/<pubId>/pub, which are not sheet IDs)
  */
 function extractGoogleSheetId(url) {
   const match = url.match(
-    /docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/,
+    /docs\.google\.com\/spreadsheets\/d\/(?!e\/)([a-zA-Z0-9_-]+)/,
   );
   return match ? match[1] : null;
 }
@@ -48,7 +49,7 @@ function extractGoogleSheetId(url) {
  * @returns {string|null} GID or null if not present
  */
 function extractGoogleSheetGid(url) {
-  const match = url.match(/[?&]gid=(\d+)/);
+  const match = url.match(/[?&#]gid=(\d+)/);
   return match ? match[1] : null;
 }
 
@@ -189,7 +190,8 @@ async function downloadGoogleSheet(urlOrId, options = {}) {
  * @returns {Promise<string>} CSV content
  */
 async function loadCSV(source, options = {}) {
-  if (isGoogleSheetsUrl(source)) {
+  // Published links (/spreadsheets/d/e/...) are already CSV URLs: download as-is.
+  if (isGoogleSheetsUrl(source) && extractGoogleSheetId(source)) {
     return downloadGoogleSheet(source, options);
   }
 
