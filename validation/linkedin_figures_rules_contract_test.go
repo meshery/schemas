@@ -65,7 +65,7 @@ func TestUpsertActivitiesConflictIsDeclaredAndAliasesAccumulate(t *testing.T) {
 		"`latestValues` and `latestReadingDate` are recomputed",
 		"A write answers `409` when it names a `platformRef` among its own `platformRefAliases`",
 		"more than 8 aliases answers 400 and writes nothing",
-		"two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`, or one row's `platformRef` that is an address in another's `platformRefAliases`",
+		"two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`, or one row's `platformRef` that is an address in another's `platformRefAliases`; a row naming `platformRef` A and another naming an alias B, where A and B are addresses of one stored row, also name that row twice;",
 	} {
 		if !strings.Contains(flat, p) {
 			t.Errorf("upsertActivities description lacks %q", p)

@@ -168,7 +168,7 @@ ID and `<channel>` the channel ID. A repository's `displayName` is its
 ## Writes
 
 Every write takes a batch, writes all of it or none, answers 400 for a row named
-twice, and needs a live member of the session organization, as ledger writes do.
+twice (for activities, two rows that name one stored row, through a `platformRef` or an alias, count as named twice), and needs a live member of the session organization, as ledger writes do.
 The organization always comes from the session.
 
 - **Subjects** upsert by (`platform`, `kind`, `externalRef`). Deleting a subject

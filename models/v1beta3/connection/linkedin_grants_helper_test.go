@@ -71,11 +71,14 @@ func TestLinkedInGrantsShareNoPermission(t *testing.T) {
 	}
 }
 
-// Intent (review comment on the helper): a caller that edits the base
-// permissions it was given must not change what every later sign-in requests.
-func TestLinkedInBasePermissionsAreACopy(t *testing.T) {
-	base := LinkedInBasePermissions()
-	base[0] = "w_member_social"
+// Intent (review comment on the helper): a caller that edits the permissions
+// it was given must not change what every later sign-in requests.
+func TestLinkedInPermissionsForReturnsACopy(t *testing.T) {
+	first, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantPosting})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first[0] = "w_member_social"
 	got, err := LinkedInPermissionsFor([]LinkedInGrant{LinkedInGrantPosting})
 	if err != nil {
 		t.Fatal(err)

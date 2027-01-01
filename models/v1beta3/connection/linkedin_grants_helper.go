@@ -11,12 +11,6 @@ import (
 // (posting alone) and belong to no grant. They stay unexported so no importer can change what every sign-in asks.
 var linkedInBasePermissions = []string{"openid", "profile", "email"}
 
-// LinkedInBasePermissions returns a copy of the permissions requested with a
-// posting-alone sign-in, which belong to no grant.
-func LinkedInBasePermissions() []string {
-	return append([]string(nil), linkedInBasePermissions...)
-}
-
 // linkedInGrantPermissions is the one place the permissions of each grant are
 // stated in code. No permission belongs to two grants, so a union never has to
 // choose.
@@ -59,7 +53,7 @@ func LinkedInPermissionsFor(grants []LinkedInGrant) ([]string, error) {
 	}
 	sort.Strings(union)
 	if len(grants) == 1 && grants[0] == LinkedInGrantPosting {
-		return append(LinkedInBasePermissions(), union...), nil
+		return append(append([]string(nil), linkedInBasePermissions...), union...), nil
 	}
 	return append(union, "r_basicprofile"), nil
 }
