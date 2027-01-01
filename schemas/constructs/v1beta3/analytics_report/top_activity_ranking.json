@@ -1,0 +1,16 @@
+[
+  {"platform": "bluesky", "subjectKind": "page", "keys": ["views", "likes"]},
+  {"platform": "bluesky", "subjectKind": "profile", "keys": ["views", "likes"]},
+  {"platform": "github", "subjectKind": "page", "keys": ["downloads", "reactions"]},
+  {"platform": "github", "subjectKind": "profile", "keys": ["reactions"]},
+  {"platform": "hn", "subjectKind": "profile", "keys": ["points", "comments"]},
+  {"platform": "instagram", "subjectKind": "page", "keys": ["views", "totalInteractions"]},
+  {"platform": "instagram", "subjectKind": "profile", "keys": ["views", "totalInteractions"]},
+  {"platform": "linkedin", "subjectKind": "page", "keys": ["impressions", "views", "likes"]},
+  {"platform": "linkedin", "subjectKind": "profile", "keys": ["impressions", "likes"]},
+  {"platform": "slack", "subjectKind": "page", "keys": ["replies", "likes"]},
+  {"platform": "x", "subjectKind": "page", "keys": ["views", "likes"]},
+  {"platform": "x", "subjectKind": "profile", "keys": ["views", "likes"]},
+  {"platform": "youtube", "subjectKind": "page", "keys": ["views", "likes"]},
+  {"platform": "youtube", "subjectKind": "profile", "keys": ["views", "likes"]}
+]
