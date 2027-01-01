@@ -1,10 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const https = require("node:https");
+const { Readable } = require("node:stream");
 
 const {
   extractGoogleSheetId,
   extractGoogleSheetGid,
   buildGoogleSheetsCsvUrl,
+  loadCSV,
 } = require("../build/lib/csv");
 
 const PUBLISHED_URL =
@@ -19,6 +23,20 @@ test("extractGoogleSheetId reads the ID from an edit URL", () => {
 
 test("extractGoogleSheetId does not take the 'e' of a published link as the sheet ID", () => {
   assert.equal(extractGoogleSheetId(PUBLISHED_URL), null);
+});
+
+test("loadCSV downloads a published Sheets URL unchanged and returns its CSV", async (t) => {
+  const csv = "name,role\nAda,admin\n";
+  const get = t.mock.method(https, "get", (url, options, callback) => {
+    const response = Readable.from([Buffer.from(csv)]);
+    response.statusCode = 200;
+    callback(response);
+    return new EventEmitter();
+  });
+
+  assert.equal(await loadCSV(PUBLISHED_URL), csv);
+  assert.equal(get.mock.callCount(), 1);
+  assert.equal(get.mock.calls[0].arguments[0], PUBLISHED_URL);
 });
 
 test("extractGoogleSheetGid reads gid from the query string", () => {

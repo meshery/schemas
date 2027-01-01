@@ -194,7 +194,7 @@ test-oauth-verified-clients:
 	node --test tests/oauth-verified-clients.test.js
 
 ## Run the permission rename script tests (build/apply-permissions-updates.js)
-test-apply-permissions:
+test-apply-permissions: test-csv
 	node --test tests/apply-permissions-updates.test.js
 
 ## Run the CSV source helper tests (build/lib/csv.js)
