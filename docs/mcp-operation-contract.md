@@ -161,7 +161,7 @@ An operation with `x-mcp` fails `make validate-schemas` unless:
 
 The rule scans every non-deprecated construct `api.yml` of every version, not
 only the newest version of each construct, because an operation can be served
-from an older version (`getUser` is in `v1beta2/user`). A spec that fails to
+from an older version (`getUsersForOrg` is in `v1beta2/user`). A spec that fails to
 load is reported as a blocking Rule 12 violation by the main audit and is
 excluded from this scan to avoid a duplicate Rule 48 finding, so a broken spec
 cannot silently hide unchecked operations; only a spec that loads and carries
@@ -179,7 +179,7 @@ cannot silently hide unchecked operations; only a spec that loads and carries
 | `getEvents` | v1beta3/event | `GET /api/events/list` | `events:read` |
 | `listSchedules` | v1beta3/schedule | `GET /api/schedules` | `schedule:read` |
 | `getScheduleById` | v1beta3/schedule | `GET /api/schedules/{scheduleId}` | `schedule:read` |
-| `getUser` | v1beta2/user | `GET /api/identity/users/profile` | `account:read` |
+| `getUser` | v1beta3/user | `GET /api/identity/users/profile` | `account:read` |
 | `getFeaturesByOrganization` | v1beta1/feature | `GET /api/entitlement/subscriptions/organizations/{orgId}/features` | `account:read` |
 | `getPlatformSessions` | v1beta3/connection | `GET /api/integrations/platform-sessions` | `connections:read` |
 | `getChromeProfileMappings` | v1beta3/connection | `GET /api/integrations/chrome-profile-mappings` | `connections:read` |

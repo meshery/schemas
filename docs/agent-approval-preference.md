@@ -144,6 +144,14 @@ is generated from, declares the route once, as `v1beta3` owns it. The bundler
 [Route ownership across versions](http-api-design.md#route-ownership-across-versions),
 which is the single source for them.
 
+`getUser` (`GET /api/identity/users/profile`) moved the same way: `v1beta3`
+`user` owns it with `x-supersedes: v1beta2`, so its response is the `v1beta3`
+`User` and its `preferences` the `v1beta3` `Preference`, which carries
+`agentsActWithoutApproval`, `unreadProfileEmail` and `shareActivityPublicly`.
+Its hosted MCP annotation (`x-mcp`, with the `UserIdentity` projection) sits
+on the `v1beta3` declaration only; the `v1beta2` declaration keeps everything
+else for its own version's types.
+
 The bundler owns and checks the ownership rule. The consumer audit's endpoint
 index (`validation/endpoint_index.go`) walks each construct's latest non-deprecated
 version. While `v1beta3` is that latest version, it indexes the owner's `v1beta3`
