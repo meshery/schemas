@@ -333,6 +333,40 @@ function markOptionalRequestBodies(content, operationIds) {
 }
 
 /**
+ * Route the codegen's path-parameter encoder through `encodePathParam`, which
+ * also rejects standalone `.` and `..` values that `encodeURIComponent` leaves
+ * untouched.
+ * @param {string} content - Generated TS source with `encodePathParams` enabled
+ * @returns {string} source importing and calling the dot-safe encoder
+ */
+function useDotSafePathEncoder(content) {
+  const importPattern = /^(import \{[^\n]+ as api \} from "\.\/api";)/m;
+  if (!importPattern.test(content)) {
+    throw new Error("Post-process failed: generated client has no base API import.");
+  }
+
+  let replacements = 0;
+  let patched = content
+    .replace(importPattern, '$1\nimport { encodePathParam } from "./pathParam";')
+    .replace(
+      /encodeURIComponent\(String\((queryArg(?:\.[A-Za-z_$][A-Za-z0-9_$]*|\["[^"]+"\]))\)\)/g,
+      (_hit, argument) => {
+        replacements += 1;
+        return `encodePathParam(${argument})`;
+      }
+    );
+
+  if (replacements === 0) {
+    throw new Error("Post-process failed: no encoded path parameters were found.");
+  }
+  if (patched.includes("encodeURIComponent(String(")) {
+    throw new Error("Post-process failed: an encoded path parameter was not rewritten.");
+  }
+
+  return patched;
+}
+
+/**
  * Post-process a generated RTK file to add extra named exports.
  * The codegen only emits `export { injectedRtkApi as <exportName> }`.
  * For consumers that import `injectedRtkApi` by its original internal name
@@ -378,7 +412,7 @@ async function generateRtkClient(rtk) {
         const source = fs.readFileSync(outputPath, "utf8");
         const spec = yaml.load(fs.readFileSync(paths.fromRoot(rtk.requiredSpec), "utf8"));
         const { content, rewrites } = markOptionalRequestBodies(
-          source,
+          useDotSafePathEncoder(source),
           findOptionalRequestBodyOperations(spec)
         );
         fs.writeFileSync(outputPath, content, "utf8");
@@ -533,6 +567,7 @@ module.exports = {
   guardOptionalQueryParams,
   main,
   markOptionalRequestBodies,
+  useDotSafePathEncoder,
 };
 
 if (require.main === module) {

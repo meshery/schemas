@@ -12,6 +12,7 @@ const {
   groupInjectedEndpoints,
   guardOptionalQueryParams,
   markOptionalRequestBodies,
+  useDotSafePathEncoder,
 } = require("../build/generate-rtk");
 
 function withFixtureCopy(fixtureName, run) {
@@ -87,20 +88,40 @@ test("RTK configs encode every path parameter, including reserved characters", a
       const { default: config } = await import(configUrl);
       assert.equal(config.encodePathParams, true, `${configName} must encode path parameters`);
 
-      const generated = await generateEndpoints({
-        ...config,
-        schemaFile: specPath,
-        outputFile: false,
-      });
+      const generated = useDotSafePathEncoder(
+        await generateEndpoints({
+          ...config,
+          schemaFile: specPath,
+          outputFile: false,
+        }),
+      );
+      assert.match(generated, /import \{ encodePathParam \} from "\.\/pathParam";/);
+      const { encodePathParam } = await import(
+        pathToFileURL(path.join(__dirname, "..", "typescript", "rtk", "pathParam.ts")).href
+      );
       const template = generated.match(/url: `([^`]+)`/)[1];
-      const url = new Function("queryArg", `return \`${template}\``)({
-        model: "istio-base",
-        name: "x/../../../users/profile",
-      });
+      const buildUrl = (queryArg) =>
+        new Function("queryArg", "encodePathParam", `return \`${template}\``)(
+          queryArg,
+          encodePathParam,
+        );
+
+      const encoded = buildUrl({ model: "istio-base", name: "x/../../../users/profile" });
       assert.equal(
-        url,
+        new URL(encoded, "https://example.invalid").pathname,
         "/api/registry/models/istio-base/components/x%2F..%2F..%2F..%2Fusers%2Fprofile",
         configName,
+      );
+
+      assert.throws(
+        () => buildUrl({ model: "..", name: "ok" }),
+        /standalone dot segments/,
+        `${configName} must reject a standalone .. segment`,
+      );
+      assert.throws(
+        () => buildUrl({ model: "ok", name: "." }),
+        /standalone dot segments/,
+        `${configName} must reject a standalone . segment`,
       );
     }
   } finally {
