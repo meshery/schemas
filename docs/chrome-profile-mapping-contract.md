@@ -23,8 +23,9 @@ No new store: the report is kept in the `desktop` connection's metadata, in the
 two server-written fields `chromeProfileMappings` and
 `chromeProfileMappingsReportedAt`, as `platformSessions` is. A `desktop`
 registration and `updateConnection` both ignore a value for either (the server
-carries them forward from the stored row), so a reconnect or an edit never wipes
-a report; only the report writes them.
+carries them forward from the stored row), and `patchConnectionMetadata` (not
+yet served; meshery/meshery#27712) refuses either with `409`, so a reconnect or
+an edit never wipes a report; only the report writes them.
 
 ## The scope rule: registered and enabled only
 

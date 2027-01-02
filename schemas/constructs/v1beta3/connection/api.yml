@@ -508,6 +508,208 @@ paths:
         "502":
           $ref: "#/components/responses/MeshkitError502"
 
+  /api/integrations/connections/{connectionId}/status:
+    patch:
+      x-internal: ["cloud", "meshery"]
+      tags:
+        - Connections
+      operationId: updateConnectionStatus
+      summary: Conditionally update a connection's status
+      description: >
+        Conditionally transitions a connection's `status` to the requested value
+        in a single atomic write scoped by `deleted_at IS NULL` and
+        `status IN (fromStatuses)`. Soft-deleted connections are never mutated
+        or resurrected. Target `status` uses `ConnectionTargetStatusValue`
+        (omitting `deleted`), so target `status: "deleted"` is rejected with
+        `400` (`MeshkitError400`); callers must use `deleteConnection` instead
+        so token revocation and sign-in teardown run.
+
+
+        Write authorization is owner-only (matching
+        `reportDesktopPlatformSessions`, `deregisterDesktopConnection`,
+        `disconnectLinkedIn`, and `revokeYouTubeSignIn`): only the connection's
+        owner may mutate it. Missing, soft-deleted, and foreign, cross-user, or
+        cross-organization `connectionId`s all answer the same `404` JSON
+        `MeshkitError` body (`Content-Type: application/json`) so the route is
+        not an existence oracle. `403` (`MeshkitError403`) is declared for
+        Cloud middleware refusal, guest-session refusal, or scoped-token
+        default-deny (see `docs/mcp-operation-contract.md` and
+        `docs/schema-review-checklist.md` item 32). Phase 2
+        (meshery/meshery#27712) should confirm whether shared-organization
+        `kubernetes` connections require broader write scope.
+
+
+        Authentication (`401`) and middleware, guest-session, or scoped-token
+        refusals (`403`) run at the route gate, request validation (`400`) runs
+        before lookup, and owner and liveness scoping (`404`) run before
+        conflict or precondition checks so neither leaks row existence. On a
+        matched live connection, evaluated atomically against that row, kind
+        `runner`, `linkedin` connections of sub-type `oauth` (whose `status` is
+        changed only by `handleLinkedInCallback` and `disconnectLinkedIn`), and
+        `youtube` connections of sub-type `oauth` (whose `status` is changed
+        only by `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent
+        check, and a token request that finds the consent gone) are refused
+        with `409` (`MeshkitError409`), leaving the row unchanged.
+
+
+        If the connection is already in the requested `status` and that status
+        is included in `fromStatuses`, the predicate matches and the operation
+        answers `200` with the connection. If a live connection exists whose
+        `status` is not in `fromStatuses`, nothing is written and the operation
+        answers `412` with a JSON `MeshkitError` body.
+
+
+        Meshery Cloud and Meshery Server do not serve this operation yet;
+        rollout is tracked in meshery/meshery#27712.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionStatusUpdatePayload"
+      responses:
+        "200":
+          description: Connection status matched `fromStatuses` and the update applied (or was already set).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "412":
+          $ref: "#/components/responses/412"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
+  /api/integrations/connections/{connectionId}/metadata:
+    patch:
+      x-internal: ["cloud", "meshery"]
+      tags:
+        - Connections
+      operationId: patchConnectionMetadata
+      summary: Partially update a connection's metadata
+      description: >
+        Performs a shallow top-level merge of the supplied `metadata` keys into
+        a connection's persisted `metadata` without replacing unrelated
+        top-level keys or modifying `status`. A JSON `null` value for a key
+        stores `null` for that key and does not delete it. Servers must reject
+        missing, `null`, empty (`{}`), or non-object `metadata` payloads with
+        `400` (`MeshkitError400`) before merging (in Go,
+        `core.Map.UnmarshalJSON` decodes JSON `null` to `nil` and
+        `core.Map.Value` marshals `nil` as `"null"`, which would turn Postgres
+        `jsonb || 'null'::jsonb` into a JSON array). Explicit JSON `null`
+        values for `expectedKind` and `expectedStatuses` must also be rejected
+        with `400` (`MeshkitError400`), never treated as omitted (in Go
+        `encoding/json`, `null` decodes into a `nil` pointer indistinguishable
+        from an omitted field). Because connection `kind` is open-ended across
+        built-in and custom definitions, `expectedKind` is compared literally
+        against the stored `kind` string; an unknown or misspelled
+        `expectedKind` answers `412`, not `400`.
+
+
+        Write authorization is owner-only (matching
+        `reportDesktopPlatformSessions`, `deregisterDesktopConnection`,
+        `disconnectLinkedIn`, and `revokeYouTubeSignIn`): only the connection's
+        owner may mutate it. Missing, soft-deleted, and foreign, cross-user, or
+        cross-organization `connectionId`s all answer the same `404` JSON
+        `MeshkitError` body (`Content-Type: application/json`) so the route is
+        not an existence oracle. `403` (`MeshkitError403`) is declared for
+        Cloud middleware refusal, guest-session refusal, or scoped-token
+        default-deny (see `docs/mcp-operation-contract.md` and
+        `docs/schema-review-checklist.md` item 32). Phase 2
+        (meshery/meshery#27712) should confirm whether shared-organization
+        `kubernetes` connections require broader write scope.
+
+
+        Authentication (`401`) and middleware, guest-session, or scoped-token
+        refusals (`403`) run at the route gate, request validation (`400`,
+        including `null`, empty (`{}`), or non-object `metadata`, `null` or
+        empty `expectedKind`, and `null`, empty, or duplicate-entry
+        `expectedStatuses`) runs before lookup, and owner and liveness scoping
+        (`404`) run before conflict or
+        precondition checks so neither leaks row existence. On a matched live
+        connection, evaluated atomically against that row, kind `runner` is
+        refused with `409` (`MeshkitError409`). Any request supplying a
+        protected or server-written metadata key (including with a `null`
+        value) for that connection is also refused with `409`
+        (`MeshkitError409`), leaving the row unchanged: on the GitHub App
+        connection (name `GitHub App`, sub-type `git`), `installations`,
+        `installationId`, and `installationsVerifiedAt`; on a `desktop`
+        connection, `installationId`, `clientName`, `appVersion` (preserving
+        the `(organization, owner, metadata.installationId)` deduplication and
+        lookup key and the `recordConnectionHeartbeat` `426` minimum-version
+        gate), `tokenId`, `lastSeenAt`, `platformSessions`,
+        `platformSessionsReportedAt`, `chromeProfileMappings`, and
+        `chromeProfileMappingsReportedAt`; on a `linkedin` connection of
+        sub-type `oauth`, `userId`, `memberName`, `postingMemberName`,
+        `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`,
+        `lastGrants`, `needsReconnect`, and `reconnectReason`; and on a
+        `youtube` connection of sub-type
+        `oauth`, `accountId`, `accountName`, `scopes`, `consentCheckedAt`, and
+        `disconnectedReason`. On a `desktop` connection, the resulting merged
+        metadata must validate against `DesktopConnectionMetadata`; invalid
+        shape, unknown keys, or invalid field patterns are rejected with `400`
+        (`MeshkitError400`), leaving the row unchanged.
+
+
+        The write is atomic, always scoped by `deleted_at IS NULL`, and does
+        not bump `updatedAt` so background metadata backfill does not trigger
+        spurious optimistic-lock conflicts against `expectedUpdatedAt`. When
+        `expectedKind` or `expectedStatuses` are supplied, they are enforced
+        in the same atomic predicate.
+
+
+        On Postgres, guard non-object stored metadata before merging (for
+        example,
+        `CASE WHEN jsonb_typeof(metadata) = 'object' THEN metadata ELSE '{}'::jsonb END || $patch::jsonb`)
+        after validating that `$patch` is a non-null, non-empty JSON object. If a live
+        connection exists but fails `expectedKind` or `expectedStatuses`,
+        nothing is written and the operation answers `412` with a JSON
+        `MeshkitError` body.
+
+
+        Meshery Cloud and Meshery Server do not serve this operation yet;
+        rollout is tracked in meshery/meshery#27712.
+      parameters:
+        - $ref: "#/components/parameters/connectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionMetadataPatchPayload"
+      responses:
+        "200":
+          description: Metadata patch applied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/MeshkitError400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/MeshkitError403"
+        "404":
+          $ref: "#/components/responses/MeshkitError404"
+        "409":
+          $ref: "#/components/responses/MeshkitError409"
+        "412":
+          $ref: "#/components/responses/412"
+        "500":
+          $ref: "#/components/responses/MeshkitError500"
+
   /api/integrations/connections/{connectionId}/actions:
     post:
       x-internal: ["meshery"]
@@ -2091,8 +2293,18 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/401"
     404:
       $ref: "../../v1beta2/core/api.yml#/components/responses/404"
+    412:
+      description: Precondition Failed - the connection's current status or kind did not match the requested precondition, so nothing was changed
+      content:
+        application/json:
+          schema:
+            $ref: "../../v1beta2/core/api.yml#/components/schemas/MeshkitError"
+    MeshkitError400:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError400"
     MeshkitError401:
       $ref: ../../v1beta2/core/api.yml#/components/responses/MeshkitError401
+    MeshkitError404:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError404"
     MeshkitError429:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError429"
     500:
@@ -2101,6 +2313,8 @@ components:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError403"
     MeshkitError409:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError409"
+    MeshkitError500:
+      $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError500"
     MeshkitError502:
       $ref: "../../v1beta2/core/api.yml#/components/responses/MeshkitError502"
 
@@ -2892,7 +3106,9 @@ components:
             Server-written id of the API token that authenticated the latest
             registration. Deregistering or deleting the connection revokes
             this token, unless another live connection of the same owner
-            still links it. A value sent by the client is ignored.
+            still links it. A value sent in a registration or an update is
+            ignored (`patchConnectionMetadata`, not yet served, refuses it with
+            `409`; meshery/meshery#27712).
         lastSeenAt:
           type: string
           format: date-time
@@ -3481,6 +3697,27 @@ components:
         - deleted
         - not found
 
+    ConnectionTargetStatusValue:
+      type: string
+      description: Permissible target status values for conditional connection status updates. Excludes `deleted`; use `deleteConnection` to delete a connection.
+      x-go-name: ConnectionTargetStatusValue
+      enum:
+        - discovered
+        - registered
+        - connected
+        - ignored
+        - maintenance
+        - disconnected
+        - not found
+      x-enum-varnames:
+        - ConnectionTargetStatusValueDiscovered
+        - ConnectionTargetStatusValueRegistered
+        - ConnectionTargetStatusValueConnected
+        - ConnectionTargetStatusValueIgnored
+        - ConnectionTargetStatusValueMaintenance
+        - ConnectionTargetStatusValueDisconnected
+        - ConnectionTargetStatusValueNotFound
+
     ConnectionStateTransition:
       type: object
       additionalProperties: false
@@ -3531,6 +3768,80 @@ components:
             - embedded
           x-oapi-codegen-extra-tags:
             json: "mode,omitempty"
+
+    ConnectionStatusUpdatePayload:
+      type: object
+      additionalProperties: false
+      description: >
+        Conditionally updates a connection's status when its current persisted
+        status is one of `fromStatuses` and the connection is not soft-deleted.
+      required:
+        - status
+        - fromStatuses
+      properties:
+        status:
+          $ref: "#/components/schemas/ConnectionTargetStatusValue"
+          description: Target connection status. Excludes `deleted`; use `deleteConnection` instead.
+          x-go-name: Status
+          x-order: 1
+        fromStatuses:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ConnectionStatusValue"
+          description: Allowed current statuses required for the transition to apply. Duplicate entries are rejected with `400`.
+          x-go-name: FromStatuses
+          x-go-type-skip-optional-pointer: true
+          x-order: 2
+
+    ConnectionMetadataPatchPayload:
+      type: object
+      additionalProperties: false
+      description: >
+        Performs a shallow top-level merge of the supplied keys into the
+        connection's `metadata` without replacing unrelated top-level metadata
+        keys or modifying `status`. A JSON `null` value for a key stores `null`
+        for that key and does not delete it. Reserved kind `runner` and
+        protected or server-written metadata keys for GitHub App, `desktop`
+        (including `installationId`, `clientName`, and `appVersion`),
+        `linkedin`/`oauth`, and `youtube`/`oauth` connections are refused with
+        `409`, and the merged metadata of a `desktop` connection must still
+        validate against `DesktopConnectionMetadata` (else `400`; see
+        `patchConnectionMetadata`).
+      required:
+        - metadata
+      properties:
+        metadata:
+          type: object
+          minProperties: 1
+          additionalProperties: true
+          x-go-type: core.Map
+          x-go-type-import:
+            path: github.com/meshery/schemas/models/core
+          x-go-type-skip-optional-pointer: true
+          description: Top-level key-value pairs to merge into the existing connection metadata. Must be a non-null, non-empty JSON object; `null`, empty (`{}`), or non-object values are rejected with `400`.
+          x-order: 1
+        expectedKind:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Optional required `kind` (for example, `kubernetes`) for the patch to apply. Compared literally against the stored `kind` (open-ended across built-in and custom definitions), so an unknown or misspelled value returns `412`, not `400`. Explicit JSON `null` and empty strings must be rejected with `400` (`MeshkitError400`), never treated as omitted.
+          x-go-name: ExpectedKind
+          x-oapi-codegen-extra-tags:
+            json: "expectedKind,omitempty"
+          x-order: 2
+        expectedStatuses:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ConnectionStatusValue"
+          description: Optional allowed current statuses (for example, `["connected"]`) required for the patch to apply. Duplicate entries and explicit JSON `null` or empty arrays must be rejected with `400` (`MeshkitError400`), never treated as omitted.
+          x-go-name: ExpectedStatuses
+          x-oapi-codegen-extra-tags:
+            json: "expectedStatuses,omitempty"
+          x-order: 3
 
     ConnectionPayload:
       type: object
