@@ -12,7 +12,8 @@ reuses its client-key authentication.
 - `schemas/constructs/v1beta1/usage/api.yml` - `LinkClickBatchPayload`,
   `LinkClickCount`, `POST /api/usage/link-clicks` (`submitLinkClickCounts`),
   and the totals read `GET /api/usage/link-clicks/totals`
-  (`getLinkClickTotals`) with `LinkClickTotals` and `LinkClickLinkTotal`.
+  (`getLinkClickTotals`) with `LinkClickTotals`, `LinkClickLinkTotal` and
+  `FailureContextMisfitTotal`.
 - `schemas/constructs/v1beta3/provider_capability/provider_capability.yaml` -
   `usageEndpoint` on the capabilities document.
 
@@ -73,9 +74,10 @@ body cap (a worst-case valid batch is about 13 KB).
 
 ## Product management report
 
-Cloud's product management report, which reads these counts to show which
-links and features people use, also carries a Cloud-side daily count of
-failure reports whose `failure.context` does not fit their surface (see
+Cloud's product management report, `getLinkClickTotals`, which reads these
+counts to show which links and features people use, also carries
+`failureContextMisfits`: how many failure reports first stored in the range
+have a `failure.context` field that does not fit their surface (see
 [Surfaces, context and repeats](diagnostics-support-contract.md#surfaces-context-and-repeats)).
 It is read beside the link counts as a measure of user frustration and
 feature value. It adds no field to `LinkClickBatchPayload`, and the
@@ -138,9 +140,20 @@ and are declared beside `usageEndpoint`, because the document is closed.
 - Optional query `from` and `to` are UTC days (`YYYY-MM-DD`, inclusive). An
   absent `from` starts at the earliest stored day, an absent `to` ends at
   today (UTC). A malformed day, or `from` later than `to`, is a 400.
-- The 200 body is `LinkClickTotals`: `{from, to, clicks, computers, links}`.
+- The 200 body is `LinkClickTotals`:
+  `{from, to, clicks, computers, links, failureContextMisfits}`.
   `from` and `to` echo the range the server resolved. `links` holds one
   `{linkId, clicks, computers}` per link with a click in the range.
+- `failureContextMisfits` is required and holds one
+  `FailureContextMisfitTotal` `{surface, field, reports}` per surface and
+  context field with at least one failure report first stored in the range
+  (by the UTC day it was first stored; a repeat never counts again) whose
+  context carries that field although it does not fit that surface. `surface`
+  takes the `FailureDiagnostic` `failure.surface` values; `field` is
+  `driver`, `browserMajor`, `extensionVersion` or `exitCode`, the only fields
+  that can fail to fit. Entries are ordered by `surface`, then `field`, each
+  in ascending character order; the array is empty when there are none. A
+  report with two fields that do not fit is in two entries.
 - Overall `computers` is `COUNT(DISTINCT install_id)` over the whole range and
   every link. It is not the sum of the per-link `computers`: an install that
   opened two links is one computer overall and one in each link. A consumer

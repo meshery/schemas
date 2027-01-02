@@ -4905,6 +4905,15 @@ export type GetLinkClickTotalsApiResponse = /** status 200 Link click totals for
     /** Distinct installs that clicked this link in the range. */
     computers: number;
   }[];
+  /** One entry per surface and context field with at least one failure report first stored in the range (by the UTC day it was first stored, never again on a repeat) whose `failure.context` carries that field although it does not fit that `failure.surface`, ordered by `surface` and then by `field`, each in ascending character order. Empty when there are none. A report with two fields that do not fit is in two entries. Which field fits which surface is owned by docs/diagnostics-support-contract.md (Surfaces, context and repeats). Never joined to a link count, and it carries no report content. */
+  failureContextMisfits: {
+    /** The report's `failure.surface`, as in FailureDiagnostic. */
+    surface: "tray" | "popover" | "console" | "service" | "extension" | "cli";
+    /** The `failure.context` field that does not fit the surface. Only these four can fail to fit: `command`, `platform` and `route` fit every surface. */
+    field: "driver" | "browserMajor" | "extensionVersion" | "exitCode";
+    /** Failure reports first stored in the range with this surface and this field, each counted once however often it repeated. */
+    reports: number;
+  }[];
 };
 export type GetLinkClickTotalsApiArg = {
   /** First UTC day of the range, `YYYY-MM-DD`, inclusive. When absent the range starts at the earliest stored day. A `from` later than `to` is a 400. */

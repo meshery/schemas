@@ -2,6 +2,7 @@ package validation
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
@@ -239,7 +240,14 @@ func TestLinkClickTotalsValidation(t *testing.T) {
 				map[string]any{"linkId": "docs:getting-started", "clicks": 6, "computers": 2},
 				map[string]any{"linkId": "host:github.com", "clicks": 3, "computers": 2},
 			},
+			"failureContextMisfits": []any{
+				map[string]any{"surface": "cli", "field": "extensionVersion", "reports": 2},
+				map[string]any{"surface": "tray", "field": "driver", "reports": 1},
+			},
 		}
+	}
+	misfit := func(entry map[string]any) func(m map[string]any) {
+		return func(m map[string]any) { m["failureContextMisfits"] = []any{entry} }
 	}
 	with := func(mutate func(m map[string]any)) map[string]any {
 		m := valid()
@@ -264,5 +272,56 @@ func TestLinkClickTotalsValidation(t *testing.T) {
 		{"link missing computers", with(func(m map[string]any) {
 			m["links"] = []any{map[string]any{"linkId": "docs:x", "clicks": 1}}
 		}), true},
+		{"no context misfits in the range", with(func(m map[string]any) { m["failureContextMisfits"] = []any{} }), false},
+		{"missing failureContextMisfits", with(func(m map[string]any) { delete(m, "failureContextMisfits") }), true},
+		{"misfit with every field", with(func(m map[string]any) {
+			var all []any
+			for _, field := range []string{"driver", "browserMajor", "extensionVersion", "exitCode"} {
+				all = append(all, map[string]any{"surface": "console", "field": field, "reports": 0})
+			}
+			m["failureContextMisfits"] = all
+		}), false},
+		{"misfit on a surface diagnostics does not know", with(misfit(map[string]any{"surface": "mobile", "field": "driver", "reports": 1})), true},
+		{"misfit on a link click surface", with(misfit(map[string]any{"surface": "popover-link", "field": "driver", "reports": 1})), true},
+		{"misfit naming a field that fits every surface", with(misfit(map[string]any{"surface": "cli", "field": "command", "reports": 1})), true},
+		{"misfit naming a context value, not a field", with(misfit(map[string]any{"surface": "cli", "field": "1.4.2", "reports": 1})), true},
+		{"misfit with negative reports", with(misfit(map[string]any{"surface": "cli", "field": "driver", "reports": -1})), true},
+		{"misfit with fractional reports", with(misfit(map[string]any{"surface": "cli", "field": "driver", "reports": 1.5})), true},
+		{"misfit missing reports", with(misfit(map[string]any{"surface": "cli", "field": "driver"})), true},
+		{"misfit missing surface", with(misfit(map[string]any{"field": "driver", "reports": 1})), true},
+		{"misfit carrying report content", with(misfit(map[string]any{"surface": "cli", "field": "extensionVersion", "reports": 1, "value": "1.4.2"})), true},
 	})
+}
+
+// failureContextMisfits is closed and keyed by the same surfaces the
+// failure report accepts, so Cloud can count a misfit for every surface
+// submitFailureDiagnostic stores, and none it cannot.
+func TestFailureContextMisfitTotalMatchesTheFailureReport(t *testing.T) {
+	doc := loadYAMLMap(t, usageSpecPath)
+	schemas := specMap(t, specMap(t, doc, "components"), "schemas")
+	assertAdditionalPropertiesFalse(t, "FailureContextMisfitTotal", specMap(t, schemas, "FailureContextMisfitTotal"))
+	props, required := schemaProps(t, doc, "FailureContextMisfitTotal")
+	assertKeysEqual(t, "FailureContextMisfitTotal", props, "surface", "field", "reports")
+	assertStringSliceEqual(t, "FailureContextMisfitTotal.required", required, "surface", "field", "reports")
+	fields := stringList(t, "field enum", prop(t, props, "field")["enum"])
+	assertStringSliceEqual(t, "FailureContextMisfitTotal.field enum", fields,
+		"driver", "browserMajor", "extensionVersion", "exitCode")
+
+	diagnostics := loadYAMLMap(t, diagnosticsSpecPath)
+	diagnosticProps, _ := schemaProps(t, diagnostics, "FailureDiagnostic")
+	failureProps := nestedProps(t, diagnosticProps, "failure")
+	want := stringList(t, "FailureDiagnostic.failure.surface enum", prop(t, failureProps, "surface")["enum"])
+	got := stringList(t, "FailureContextMisfitTotal.surface enum", prop(t, props, "surface")["enum"])
+	// Same values in the same order, so the generated constants line up.
+	if !slices.Equal(got, want) {
+		t.Errorf("FailureContextMisfitTotal.surface enum = %v, want FailureDiagnostic's %v", got, want)
+	}
+
+	// Every field the total can name is a real failure.context field.
+	contextProps := nestedProps(t, failureProps, "context")
+	for _, field := range fields {
+		if _, ok := contextProps[field]; !ok {
+			t.Errorf("FailureContextMisfitTotal.field %q is not a FailureDiagnostic failure.context field", field)
+		}
+	}
 }

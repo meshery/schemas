@@ -98,7 +98,11 @@ paths:
         (COUNT(DISTINCT install_id)); it is not the sum of the per-link
         figures, because one computer that opened two links is in both.
         The read never returns an install id, an organization or an
-        account. See docs/usage-link-clicks-contract.md.
+        account. It also carries `failureContextMisfits`, the count of
+        failure reports first stored in the range whose context names a
+        field that does not fit their surface (see
+        docs/diagnostics-support-contract.md). See
+        docs/usage-link-clicks-contract.md.
       operationId: getLinkClickTotals
       security:
         - jwt: []
@@ -328,9 +332,11 @@ components:
     LinkClickTotals:
       type: object
       description: >-
-        Link click counts summed over a range of UTC days. A response, not
-        a request body: nothing in it is client-settable, and it carries no
-        install id, organization or account.
+        Link click counts summed over a range of UTC days, and the count
+        of failure reports whose context does not fit their surface over
+        the same days. A response, not a request body: nothing in it is
+        client-settable, and it carries no install id, organization or
+        account.
       additionalProperties: false
       required:
         - from
@@ -338,6 +344,7 @@ components:
         - clicks
         - computers
         - links
+        - failureContextMisfits
       properties:
         from:
           type: string
@@ -369,6 +376,69 @@ components:
           description: One entry per link with at least one click in the range.
           items:
             $ref: "#/components/schemas/LinkClickLinkTotal"
+        failureContextMisfits:
+          type: array
+          title: Failure Context Misfits
+          description: >-
+            One entry per surface and context field with at least one
+            failure report first stored in the range (by the UTC day it was
+            first stored, never again on a repeat) whose `failure.context`
+            carries that field although it does not fit that
+            `failure.surface`, ordered by `surface` and then by `field`, each
+            in ascending character order. Empty when there are none. A report
+            with two fields that do not fit is in two entries. Which field fits which surface is owned by
+            docs/diagnostics-support-contract.md (Surfaces, context and
+            repeats). Never joined to a link count, and it carries no report
+            content.
+          items:
+            $ref: "#/components/schemas/FailureContextMisfitTotal"
+
+    FailureContextMisfitTotal:
+      type: object
+      description: >-
+        How many failure reports first stored in the range came from one
+        surface with one context field that does not fit it.
+      additionalProperties: false
+      required:
+        - surface
+        - field
+        - reports
+      properties:
+        surface:
+          type: string
+          title: Surface
+          # The same values, in the same order, as FailureDiagnostic
+          # failure.surface in v1beta1/diagnostics; a validation test keeps
+          # them equal.
+          enum: ["tray", "popover", "console", "service", "extension", "cli"]
+          x-enum-varnames:
+            - FailureContextMisfitTotalSurfaceTray
+            - FailureContextMisfitTotalSurfacePopover
+            - FailureContextMisfitTotalSurfaceConsole
+            - FailureContextMisfitTotalSurfaceService
+            - FailureContextMisfitTotalSurfaceExtension
+            - FailureContextMisfitTotalSurfaceCli
+          description: The report's `failure.surface`, as in FailureDiagnostic.
+        field:
+          type: string
+          title: Field
+          enum: ["driver", "browserMajor", "extensionVersion", "exitCode"]
+          x-enum-varnames:
+            - FailureContextMisfitTotalFieldDriver
+            - FailureContextMisfitTotalFieldBrowserMajor
+            - FailureContextMisfitTotalFieldExtensionVersion
+            - FailureContextMisfitTotalFieldExitCode
+          description: >-
+            The `failure.context` field that does not fit the surface. Only
+            these four can fail to fit: `command`, `platform` and `route`
+            fit every surface.
+        reports:
+          type: integer
+          title: Reports
+          minimum: 0
+          description: >-
+            Failure reports first stored in the range with this surface and
+            this field, each counted once however often it repeated.
 
     LinkClickLinkTotal:
       type: object
