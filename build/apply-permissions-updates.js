@@ -12,6 +12,7 @@
  * - Searches every file under the directory, hidden ones included, for the old
  *   names as literal text. `.git`, `node_modules`, symlinks and binary files
  *   found inside it are skipped. A file counts as binary if it holds a NUL byte.
+ * - Any other argument is an error, and nothing is changed.
  * - The `--path` you name is always followed, even if it is a symlink or one of
  *   those folders. If it names a binary file that contains an old name, as
  *   literal bytes (even inside a longer name) or as UTF-16LE, the file is left
@@ -32,6 +33,9 @@ const paths = require("./lib/paths");
 
 const SKIPPED_DIRS = new Set([".git", "node_modules"]);
 
+const USAGE = "Usage: node build/apply-permissions-updates.js <diff.json> [--path <dir>] [--dry]";
+
+/** Refuse anything unrecognised: a mistyped --dry must never rewrite files. */
 function parseArgs() {
   const args = process.argv.slice(2);
   const opts = {
@@ -39,17 +43,25 @@ function parseArgs() {
     dir: paths.getProjectRoot(),
     dry: false,
   };
+  const reject = (reason) => {
+    console.error(`${reason}\n${USAGE}`);
+    process.exit(1);
+  };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (!opts.diffPath) { opts.diffPath = a; continue; }
-    if (a === "--path") { opts.dir = args[++i]; continue; }
-
-    if (a === "--dry") { opts.dry = true; continue; }
+    if (a === "--dry") {
+      opts.dry = true;
+    } else if (a === "--path") {
+      const value = args[++i];
+      if (!value || value.startsWith("-")) reject("--path needs a value");
+      opts.dir = value;
+    } else if (a.startsWith("-") || opts.diffPath) {
+      reject(`Unknown argument: ${a}`);
+    } else {
+      opts.diffPath = a;
+    }
   }
-  if (!opts.diffPath) {
-    console.error("Usage: node build/apply-permissions-updates.js <diff.json> [--path <dir>] [--ext <csv>] [--dry]");
-    process.exit(1);
-  }
+  if (!opts.diffPath) reject("No diff file given");
   if (!path.isAbsolute(opts.dir)) { opts.dir = path.join(paths.getProjectRoot(), opts.dir); }
   return opts;
 }
