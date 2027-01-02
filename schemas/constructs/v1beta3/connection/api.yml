@@ -165,7 +165,12 @@ paths:
         or with a credential, is refused with a `409` MeshKit error. See
         "Connecting YouTube from a client with no browser session" in
         `docs/http-api-design.md`. Registering a `youtube` connection of any
-        other sub-type is unchanged.
+        other sub-type is unchanged, except over an own YouTube sign-in's id:
+        that registration, of another sub-type, is refused with a `409`
+        MeshKit error whether the sign-in is live or deleted, so a sign-in
+        leaves the pair only by being deleted. No registration can set, change
+        or drop `metadata.googleAccountKey` or `secret.googleAccountKey`; only
+        `handleYouTubeCallback` writes them.
 
 
         A registration of a Kubernetes or Meshery connection that names a
@@ -399,11 +404,17 @@ paths:
         from the `registered` placeholder `registerConnection` accepts.
         The same holds for a `youtube` connection of sub-type `oauth`: its
         server-written metadata keys `accountId`, `accountName`, `scopes`,
-        `consentCheckedAt` and `disconnectedReason`
+        `consentCheckedAt`, `disconnectedReason` and `googleAccountKey`
         (`HeldSignInConnectionMetadata`) and its `status`
         are carried forward, and an edit that would give a connection that
         kind and sub-type, or change the kind, sub-type or `credentialId` of
-        one that has them, is refused with a `409` MeshKit error. Only
+        one that has them, is refused with a `409` MeshKit error. The stored
+        `status`, `credentialId` and server-written metadata are read under the
+        row lock when the edit is written, so an edit built from an older read
+        cannot undo a revoke or a reconnect to another Google account. An edit of
+        a row that is no longer a sign-in when it is written is refused with a
+        `409` MeshKit error and changes nothing; an edit of a connection deleted
+        since it was read answers `404` and does not bring the row back. Only
         `handleYouTubeCallback` gives it a credential, apart from the
         `registered` placeholder `registerConnection` accepts, and only
         `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a
@@ -482,12 +493,16 @@ paths:
         Deleting a `youtube` connection of sub-type `oauth` whose status is
         `connected` does what `revokeYouTubeSignIn` does before the row goes:
         the server asks Google to revoke the grant when no other live
-        `youtube` connection of sub-type `oauth`, of any person, holds that
-        channel, and deletes the stored `youtube-oauth` credential, with its
-        refresh token, without waiting on Google, then deletes the connection
-        and answers `204`. Revoking at Google would end the other
-        connection's sign-in, so while another live connection holds the
-        channel the grant stays live. One that is
+        `youtube` connection of sub-type `oauth`, of any person, holds the
+        same Google account's grant, and deletes the stored `youtube-oauth`
+        credential, with its refresh token, without waiting on Google, then
+        deletes the connection and answers `204`. Google ends a Google
+        account's whole grant to the application, so while another live
+        connection holds it the grant stays live. Another connection holds the
+        same grant when its `secret.googleAccountKey` is the same, or when
+        it is on the same channel and either connection has no
+        `googleAccountKey` (one stored before the key existed). Two Google
+        accounts managing one channel each hold their own grant. One that is
         `disconnected`, or the `registered` placeholder `registerConnection`
         accepts, holds no credential and is deleted as any other connection.
         A hosted runner connection (kind `runner`) is reserved and refused
@@ -1765,9 +1780,12 @@ paths:
 
 
         The server always requests `youtube.readonly` and
-        `yt-analytics.readonly` (`YouTubeReadOnlyScope`), asks Google for
-        offline access so it holds a refresh token, and requests no other
-        scope. Reading figures is all this connection does: it cannot upload,
+        `yt-analytics.readonly` (`YouTubeReadOnlyScope`), plus `openid`, and
+        asks Google for offline access so it holds a refresh token. It
+        requests no other scope. `openid` only makes Google name the Google
+        account the grant belongs to, in the `id_token` of the code exchange,
+        so a disconnect can tell whether another connection holds the same
+        grant; it is not stored in `metadata.scopes`. Reading figures is all this connection does: it cannot upload,
         edit or delete anything on the channel. Uploads stay on a Google
         client the person registered themselves. A profile may still hold
         such a person-registered client, which keeps working beside this
@@ -1857,7 +1875,9 @@ paths:
         `organization-unresolved`, `scopes-not-granted`. Google's `error` (a
         declined consent included) or a missing `code` is reported as
         `authorization-failed` after a valid state is redeemed.
-        `account-identity` means the Google account has no YouTube channel.
+        `account-identity` means the Google account has no YouTube channel,
+        or the code exchange returned no `id_token` from Google for this
+        application, unexpired, naming the account; nothing is stored then.
         `scopes-not-granted` means Google did not grant both read-only
         scopes; nothing is stored then.
 
@@ -2041,7 +2061,9 @@ paths:
         Ends the caller's own `youtube` connection of sub-type `oauth`: the
         server asks Google to revoke the grant, only when no other live
         `youtube` connection of sub-type `oauth`, of any person, holds the
-        channel (revoking at Google would end that connection's sign-in too),
+        same Google account's grant (the same `secret.googleAccountKey`, or
+        the same channel when either connection has no `googleAccountKey`;
+        revoking at Google would end that connection's sign-in too),
         deletes the stored
         `youtube-oauth` credential, with its refresh token, and sets the
         connection's status to `disconnected` with `metadata.disconnectedReason`
@@ -4588,11 +4610,13 @@ components:
     YouTubeReadOnlyScope:
       type: string
       description: >-
-        The only Google scopes the Blowhorn-owned application requests:
+        The only Google data scopes the Blowhorn-owned application requests:
         `youtube.readonly` (channel and video figures) and
         `yt-analytics.readonly` (YouTube Analytics reports). Neither lets the
         application change anything on the channel, so uploads stay on a
-        Google client the person registered themselves.
+        Google client the person registered themselves. Beside them the
+        sign-in requests only `openid`, which names the Google account and
+        reads no data.
       enum:
         - https://www.googleapis.com/auth/youtube.readonly
         - https://www.googleapis.com/auth/yt-analytics.readonly
@@ -4673,6 +4697,16 @@ components:
           format: date-time
           description: When the server last checked with the provider that the consent still holds.
           x-order: 5
+        googleAccountKey:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            The lowercase hex SHA-256 of the Google account id (`sub`) the
+            grant belongs to, written with the refresh token in the same
+            statement. The revoke rule reads this copy, not the connection's
+            `metadata.googleAccountKey`. Absent on a sign-in stored before the
+            key existed, until it connects again.
+          x-order: 6
     HeldSignInConnectionMetadata:
       type: object
       additionalProperties: true
@@ -4680,11 +4714,12 @@ components:
         The known keys of `metadata` on a `youtube` connection of sub-type
         `oauth`, as Meshery Cloud writes them: the part of the sign-in a
         client may read without any token. `accountId`, `accountName`,
-        `scopes`, `consentCheckedAt` and `disconnectedReason` are
-        server-written: a connection edit can neither set nor erase them (see
+        `scopes`, `consentCheckedAt`, `disconnectedReason` and
+        `googleAccountKey` are server-written: a connection edit can neither set nor erase them (see
         `updateConnection`). `revokeYouTubeSignIn` and a lapsed consent
         delete the credential, remove `scopes` and `consentCheckedAt`, set
-        `disconnectedReason`, and keep `accountId` and `accountName`, so
+        `disconnectedReason`, and keep `accountId`, `accountName` and
+        `googleAccountKey`, so
         connecting again finds the same connection for that account.
         `handleYouTubeCallback` removes `disconnectedReason` and writes the
         other keys. Never carries the refresh token, an access token, the
@@ -4716,6 +4751,18 @@ components:
         disconnectedReason:
           $ref: "#/components/schemas/HeldSignInDisconnectedReason"
           description: Why the sign-in is `disconnected`. Absent while `connected`.
+        googleAccountKey:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            The lowercase hex SHA-256 of the Google account id (`sub`) the
+            grant belongs to, read from the `id_token` of the code exchange;
+            the raw account id is never stored. Connections with the same key
+            share one Google grant, which Google revokes as a whole, so a
+            disconnect revokes at Google only when no other live connection
+            holds the same key. This copy is not read by the revoke rule, which
+            reads the credential's `secret.googleAccountKey`. Absent on a
+            connection stored before the key existed, until it connects again.
     HeldSignInDisconnectedReason:
       type: string
       description: >-

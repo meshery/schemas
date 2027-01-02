@@ -175,8 +175,9 @@ func TestYouTubeCredentialShape(t *testing.T) {
 
 	credential := mustLookup(t, schemas, "HeldSignInCredential")
 	wantProps := []string{"account", "consentCheckedAt", "grantedAt", "refreshToken", "scopes"}
-	if got := sortedMappingKeys(mustLookup(t, credential, "properties")); !reflect.DeepEqual(got, wantProps) {
-		t.Errorf("HeldSignInCredential properties = %v, want %v", got, wantProps)
+	wantAllProps := []string{"account", "consentCheckedAt", "googleAccountKey", "grantedAt", "refreshToken", "scopes"}
+	if got := sortedMappingKeys(mustLookup(t, credential, "properties")); !reflect.DeepEqual(got, wantAllProps) {
+		t.Errorf("HeldSignInCredential properties = %v, want %v", got, wantAllProps)
 	}
 	if got := sortedStrings(sequenceStrings(mustValue(credential, "required"))); !reflect.DeepEqual(got, wantProps) {
 		t.Errorf("HeldSignInCredential required = %v, want %v", got, wantProps)
@@ -192,10 +193,17 @@ func TestYouTubeCredentialShape(t *testing.T) {
 		t.Errorf("ManagedCredentialType = %v, want it to list youtube-oauth", managed)
 	}
 
-	// The projection a client may read mirrors the credential minus the token.
-	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "disconnectedReason", "scopes"}
+	// The projection a client may read includes the grant identity, not the token.
+	wantMeta := []string{"accountId", "accountName", "consentCheckedAt", "disconnectedReason", "googleAccountKey", "scopes"}
 	if got := sortedMappingKeys(mustLookup(t, schemas, "HeldSignInConnectionMetadata", "properties")); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("HeldSignInConnectionMetadata properties = %v, want %v", got, wantMeta)
+	}
+	key := mustLookup(t, schemas, "HeldSignInConnectionMetadata", "properties", "googleAccountKey")
+	if got := mustValue(key, "type"); got != "string" {
+		t.Errorf("googleAccountKey type = %v, want string", got)
+	}
+	if got := mustValue(key, "pattern"); got != "^[0-9a-f]{64}$" {
+		t.Errorf("googleAccountKey pattern = %v, want lowercase SHA-256 hex", got)
 	}
 }
 
@@ -277,10 +285,15 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"the `201` connection carries `metadata.connectUrl`",
 			"never stores or returns it from a read",
 			"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
+			"except over an own YouTube sign-in's id: that registration, of another sub-type, is refused with a `409` MeshKit error whether the sign-in is live or deleted",
+			"No registration can set, change or drop `metadata.googleAccountKey` or `secret.googleAccountKey`",
 		}},
 		{"updateConnection", []string{"paths", "/api/integrations/connections/{connectionId}", "put", "description"}, []string{
-			"`accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason`",
+			"`accountId`, `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason` and `googleAccountKey`",
 			"only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status",
+			"The stored `status`, `credentialId` and server-written metadata are read under the row lock when the edit is written",
+			"An edit of a row that is no longer a sign-in when it is written is refused with a `409` MeshKit error and changes nothing",
+			"an edit of a connection deleted since it was read answers `404` and does not bring the row back",
 		}},
 		{"recordConnectionHeartbeat", []string{"paths", "/api/integrations/connections/{connectionId}/heartbeat", "post", "description"}, []string{
 			"A connection of kind `youtube` and sub-type `oauth` is the same exception",
@@ -309,7 +322,8 @@ func TestYouTubeProseContracts(t *testing.T) {
 		}},
 		{"revokeYouTubeSignIn", []string{"paths", "/api/integrations/youtube/{connectionId}/revoke", "post", "description"}, []string{
 			"A `registered` placeholder from a connect address holds no sign-in to revoke and answers `404`",
-			"only when no other live `youtube` connection of sub-type `oauth`, of any person, holds the channel",
+			"only when no other live `youtube` connection of sub-type `oauth`, of any person, holds the same Google account's grant",
+			"the same `secret.googleAccountKey`, or the same channel when either connection has no `googleAccountKey`",
 			"the credential is deleted anyway and the call still answers `200`",
 		}},
 	} {
