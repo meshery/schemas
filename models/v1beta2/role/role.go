@@ -4,7 +4,10 @@
 package role
 
 import (
+	"encoding/json"
+
 	core "github.com/meshery/schemas/models/core"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -131,6 +134,9 @@ type Order = string
 // OrgId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 type OrgId = core.Uuid
 
+// OrgIdOrAll An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.
+type OrgIdOrAll = core.OrganizationIdOrAll
+
 // Page defines model for page.
 type Page = int
 
@@ -151,3 +157,70 @@ type TeamIdQuery = core.Uuid
 
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError
+
+// CorePermissionOrAllOrganizationsScopeRefused defines model for PermissionOrAllOrganizationsScopeRefused.
+type CorePermissionOrAllOrganizationsScopeRefused struct {
+	union json.RawMessage
+}
+
+// AsExternalRef0MeshkitError returns the union data inside the CorePermissionOrAllOrganizationsScopeRefused as a core.MeshkitError
+func (t CorePermissionOrAllOrganizationsScopeRefused) AsExternalRef0MeshkitError() (core.MeshkitError, error) {
+	var body core.MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0MeshkitError overwrites any union data inside the CorePermissionOrAllOrganizationsScopeRefused as the provided core.MeshkitError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) FromExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0MeshkitError performs a merge with any union data inside the CorePermissionOrAllOrganizationsScopeRefused, using the provided core.MeshkitError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) MergeExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0AllOrganizationsScopeRefusedError returns the union data inside the CorePermissionOrAllOrganizationsScopeRefused as a core.AllOrganizationsScopeRefusedError
+func (t CorePermissionOrAllOrganizationsScopeRefused) AsExternalRef0AllOrganizationsScopeRefusedError() (core.AllOrganizationsScopeRefusedError, error) {
+	var body core.AllOrganizationsScopeRefusedError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0AllOrganizationsScopeRefusedError overwrites any union data inside the CorePermissionOrAllOrganizationsScopeRefused as the provided core.AllOrganizationsScopeRefusedError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) FromExternalRef0AllOrganizationsScopeRefusedError(v core.AllOrganizationsScopeRefusedError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0AllOrganizationsScopeRefusedError performs a merge with any union data inside the CorePermissionOrAllOrganizationsScopeRefused, using the provided core.AllOrganizationsScopeRefusedError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) MergeExternalRef0AllOrganizationsScopeRefusedError(v core.AllOrganizationsScopeRefusedError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CorePermissionOrAllOrganizationsScopeRefused) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CorePermissionOrAllOrganizationsScopeRefused) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}

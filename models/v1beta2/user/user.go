@@ -4,11 +4,13 @@
 package user
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/lib/pq"
 	"github.com/meshery/schemas/models/core"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -565,6 +567,9 @@ type Order = string
 // OrgId defines model for orgId.
 type OrgId = uuid.UUID
 
+// OrgIdOrAll An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.
+type OrgIdOrAll = core.OrganizationIdOrAll
+
 // Page defines model for page.
 type Page = int
 
@@ -585,3 +590,70 @@ type CoreMeshkitError401 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
+
+// CorePermissionOrAllOrganizationsScopeRefused defines model for PermissionOrAllOrganizationsScopeRefused.
+type CorePermissionOrAllOrganizationsScopeRefused struct {
+	union json.RawMessage
+}
+
+// AsExternalRef0MeshkitError returns the union data inside the CorePermissionOrAllOrganizationsScopeRefused as a core.MeshkitError
+func (t CorePermissionOrAllOrganizationsScopeRefused) AsExternalRef0MeshkitError() (core.MeshkitError, error) {
+	var body core.MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0MeshkitError overwrites any union data inside the CorePermissionOrAllOrganizationsScopeRefused as the provided core.MeshkitError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) FromExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0MeshkitError performs a merge with any union data inside the CorePermissionOrAllOrganizationsScopeRefused, using the provided core.MeshkitError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) MergeExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0AllOrganizationsScopeRefusedError returns the union data inside the CorePermissionOrAllOrganizationsScopeRefused as a core.AllOrganizationsScopeRefusedError
+func (t CorePermissionOrAllOrganizationsScopeRefused) AsExternalRef0AllOrganizationsScopeRefusedError() (core.AllOrganizationsScopeRefusedError, error) {
+	var body core.AllOrganizationsScopeRefusedError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0AllOrganizationsScopeRefusedError overwrites any union data inside the CorePermissionOrAllOrganizationsScopeRefused as the provided core.AllOrganizationsScopeRefusedError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) FromExternalRef0AllOrganizationsScopeRefusedError(v core.AllOrganizationsScopeRefusedError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0AllOrganizationsScopeRefusedError performs a merge with any union data inside the CorePermissionOrAllOrganizationsScopeRefused, using the provided core.AllOrganizationsScopeRefusedError
+func (t *CorePermissionOrAllOrganizationsScopeRefused) MergeExternalRef0AllOrganizationsScopeRefusedError(v core.AllOrganizationsScopeRefusedError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CorePermissionOrAllOrganizationsScopeRefused) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CorePermissionOrAllOrganizationsScopeRefused) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}

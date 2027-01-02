@@ -419,21 +419,18 @@ const RoleSchema: Record<string, unknown> = {
         ],
         "summary": "Get organization roles",
         "operationId": "getAllRoles",
-        "description": "Returns all roles defined for the specified organization — the seeded system roles plus any custom roles the organization has created. This is the canonical, drift-free source for surfacing roles to tooling (role pickers, dropdown defaults, docs): role names are free-form, user-defined strings (User.roleNames and Role.roleName are open arrays, not an enumeration), so clients should list them here rather than hard-code a fixed set.",
+        "description": "Returns all roles defined for the specified organization — the seeded system roles plus any custom roles the organization has created. This is the canonical, drift-free source for surfacing roles to tooling (role pickers, dropdown defaults, docs): role names are free-form, user-defined strings (User.roleNames and Role.roleName are open arrays, not an enumeration), so clients should list them here rather than hard-code a fixed set. An `orgId` of `all` reads every organization and needs View All Organizations; from anyone else it answers 403 with the `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError` body is a permission refusal, such as a keychain-scoped token that may not make the call.",
         "parameters": [
           {
             "name": "orgId",
             "in": "path",
-            "description": "Organization ID",
+            "description": "Organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid",
-              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-              "x-go-type": "uuid.UUID",
-              "x-go-type-import": {
-                "path": "github.com/gofrs/uuid"
-              }
+              "description": "An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
+              "pattern": "^(all|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "maxLength": 36
             }
           },
           {
@@ -732,6 +729,139 @@ const RoleSchema: Record<string, unknown> = {
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                        },
+                        "severity": {
+                          "type": "string",
+                          "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                          "enum": [
+                            "emergency",
+                            "alert",
+                            "critical",
+                            "fatal"
+                          ]
+                        },
+                        "probableCause": {
+                          "type": "array",
+                          "description": "MeshKit's probable causes of the error.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "suggestedRemediation": {
+                          "type": "array",
+                          "description": "MeshKit's suggested remediations for the error.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "planRequirement": {
+                          "type": "object",
+                          "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                          "required": [
+                            "organizationId",
+                            "currentPlans",
+                            "eligiblePlans",
+                            "upgradeRoles"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "organizationId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              },
+                              "x-go-name": "OrganizationID",
+                              "description": "The organization whose plan was checked, the acting organization of the call."
+                            },
+                            "feature": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                            },
+                            "featureTitle": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                            },
+                            "currentPlans": {
+                              "type": "array",
+                              "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "eligiblePlans": {
+                              "type": "array",
+                              "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "upgradeUrl": {
+                              "type": "string",
+                              "format": "uri",
+                              "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                            },
+                            "upgradeRoles": {
+                              "type": "array",
+                              "minItems": 1,
+                              "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Forbidden. The request named the \"all\" organization scope, which only a holder of View All Organizations may use. Nothing was read.",
+                      "required": [
+                        "message"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "message": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -1358,21 +1488,18 @@ const RoleSchema: Record<string, unknown> = {
         ],
         "summary": "Get keychains for role",
         "operationId": "getRoleKeychains",
-        "description": "Returns all keychains assigned to the specified role.",
+        "description": "Returns all keychains assigned to the specified role. An `orgId` of `all` reads every organization and needs View All Organizations; from anyone else it answers 403 with the `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError` body is a permission refusal, such as a keychain-scoped token that may not make the call.",
         "parameters": [
           {
             "name": "orgId",
             "in": "path",
-            "description": "Organization ID",
+            "description": "Organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid",
-              "description": "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.",
-              "x-go-type": "uuid.UUID",
-              "x-go-type-import": {
-                "path": "github.com/gofrs/uuid"
-              }
+              "description": "An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
+              "pattern": "^(all|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "maxLength": 36
             }
           },
           {
@@ -1680,6 +1807,139 @@ const RoleSchema: Record<string, unknown> = {
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                        },
+                        "severity": {
+                          "type": "string",
+                          "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                          "enum": [
+                            "emergency",
+                            "alert",
+                            "critical",
+                            "fatal"
+                          ]
+                        },
+                        "probableCause": {
+                          "type": "array",
+                          "description": "MeshKit's probable causes of the error.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "suggestedRemediation": {
+                          "type": "array",
+                          "description": "MeshKit's suggested remediations for the error.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "planRequirement": {
+                          "type": "object",
+                          "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                          "required": [
+                            "organizationId",
+                            "currentPlans",
+                            "eligiblePlans",
+                            "upgradeRoles"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "organizationId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              },
+                              "x-go-name": "OrganizationID",
+                              "description": "The organization whose plan was checked, the acting organization of the call."
+                            },
+                            "feature": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                            },
+                            "featureTitle": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                            },
+                            "currentPlans": {
+                              "type": "array",
+                              "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "eligiblePlans": {
+                              "type": "array",
+                              "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "upgradeUrl": {
+                              "type": "string",
+                              "format": "uri",
+                              "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                            },
+                            "upgradeRoles": {
+                              "type": "array",
+                              "minItems": 1,
+                              "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Forbidden. The request named the \"all\" organization scope, which only a holder of View All Organizations may use. Nothing was read.",
+                      "required": [
+                        "message"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "message": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -2163,6 +2423,139 @@ const RoleSchema: Record<string, unknown> = {
           }
         }
       },
+      "PermissionOrAllOrganizationsScopeRefused": {
+        "description": "Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "Forbidden. The request named the \"all\" organization scope, which only a holder of View All Organizations may use. Nothing was read.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "MeshkitError401": {
         "description": "Expired or missing session, or insufficient privilege",
         "content": {
@@ -2292,6 +2685,18 @@ const RoleSchema: Record<string, unknown> = {
           "x-go-type-import": {
             "path": "github.com/gofrs/uuid"
           }
+        }
+      },
+      "orgIdOrAll": {
+        "name": "orgId",
+        "in": "path",
+        "description": "Organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "description": "An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
+          "pattern": "^(all|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+          "maxLength": 36
         }
       },
       "roleId": {

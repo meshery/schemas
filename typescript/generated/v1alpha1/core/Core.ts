@@ -637,6 +637,8 @@ export interface components {
             /** @description The sentence the caller is shown. */
             message: string;
         };
+        /** @description An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body. */
+        OrganizationIdOrAll: string;
         /** @description The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument). */
         OrganizationSelectionRequiredError: {
             /**

@@ -1682,6 +1682,12 @@ const CoreSchema: Record<string, unknown> = {
           }
         }
       },
+      "OrganizationIdOrAll": {
+        "type": "string",
+        "description": "An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.",
+        "pattern": "^(all|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+        "maxLength": 36
+      },
       "OrganizationSelectionRequiredError": {
         "type": "object",
         "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",

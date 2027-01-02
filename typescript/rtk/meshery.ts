@@ -1279,6 +1279,9 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
           headers: {
             "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
+          params: {
+            orgId: queryArg?.orgId,
+          },
         }),
         providesTags: ["Workspace_workspaces"],
       }),
@@ -14004,9 +14007,9 @@ export type GetUserKeysApiResponse = /** status 200 Returns user keys based on r
   totalCount: number;
   /** Keys returned on the current page. */
   keys: {
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Unique identifier for the key. */
     id: string;
-    /** A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas. */
+    /** Owner of the key. */
     owner: string;
     /** Operation permitted by the key. */
     function: string;
@@ -14025,7 +14028,7 @@ export type GetUserKeysApiResponse = /** status 200 Returns user keys based on r
   }[];
 };
 export type GetUserKeysApiArg = {
-  /** Organization ID */
+  /** Organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body. */
   orgId: string;
   /** Get responses by page */
   page?: number;
@@ -16947,7 +16950,7 @@ export type GetUsersForOrgApiResponse = /** status 200 Paginated list of organiz
   nextCursor?: string | null;
 };
 export type GetUsersForOrgApiArg = {
-  /** Organization ID */
+  /** Organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body. */
   orgId: string;
   /** Get responses by page */
   page?: number;
@@ -24518,7 +24521,7 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
 export type GetWorkspacesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
-  /** Organization ID used to scope the workspace listing, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
+  /** Organization ID the read is scoped to, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId?: string;
   /** Get responses that match search param value */
   search?: string;
@@ -24589,6 +24592,8 @@ export type GetWorkspaceByIdApiArg = {
   workspaceId: string;
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
+  /** Organization ID the read is scoped to, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
+  orgId?: string;
 };
 export type UpdateWorkspaceApiResponse = /** status 200 Workspace */ {
   id: string;

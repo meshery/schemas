@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get a workspace by ID
-         * @description Gets a workspace by its ID. When an organization is supplied via `X-Current-Orgid`, the request is answered with 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may name any organization. For a live member, a workspace outside the organization named by `X-Current-Orgid` answers the same plain-text 404 as an unknown one. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.
+         * @description Gets a workspace by its ID, looked up in the organization `X-Current-Orgid` or the optional `orgId` query names, else the caller's selected organization. When both are sent, they must name the same organization; a mismatch is refused with a 400 (the organization selector in docs/mcp-operation-contract.md). When an organization is supplied via `X-Current-Orgid` or `orgId`, the request is answered with 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may name any organization, or every organization at once with `orgId=all`. For a live member, a workspace outside the named organization answers the same plain-text 404 as an unknown one. An `orgId` that is neither a UUID nor `all` is answered 400. A 403 with a `MeshkitError` body is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace; a 403 with an `AllOrganizationsScopeRefusedError` body answers `orgId=all` from a caller who does not hold View All Organizations.
          */
         get: operations["getWorkspaceById"];
         /**
@@ -2675,7 +2675,7 @@ export interface components {
         profileId: string;
         /** @description View ID */
         viewId: string;
-        /** @description Organization ID used to scope the workspace listing, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
+        /** @description Organization ID the read is scoped to, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
         orgIdQuery: string;
         /** @description Get responses that match search param value */
         search: string;
@@ -2739,7 +2739,7 @@ export interface operations {
     getWorkspaces: {
         parameters: {
             query?: {
-                /** @description Organization ID used to scope the workspace listing, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
+                /** @description Organization ID the read is scoped to, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
                 orgId?: string;
                 /** @description Get responses that match search param value */
                 search?: string;
@@ -3125,7 +3125,10 @@ export interface operations {
     };
     getWorkspaceById: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Organization ID the read is scoped to, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
+                orgId?: string;
+            };
             header?: {
                 /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
@@ -3236,7 +3239,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3279,6 +3282,9 @@ export interface operations {
                             /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                             upgradeRoles: string[];
                         };
+                    } | {
+                        /** @description The sentence the caller is shown. */
+                        message: string;
                     };
                 };
             };

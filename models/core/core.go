@@ -270,6 +270,9 @@ type NonResolvedAlias struct {
 	RelationshipId Uuid `json:"relationship_id" yaml:"relationship_id"`
 }
 
+// OrganizationIdOrAll An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.
+type OrganizationIdOrAll = string
+
 // OrganizationNotFoundError Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
 type OrganizationNotFoundError struct {
 	// Message The sentence the caller is shown, "Organization not found".
