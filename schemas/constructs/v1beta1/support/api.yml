@@ -793,8 +793,8 @@ components:
         snapshot metadata, so engineers and automated remediation can
         reproduce and fix platform UI drift offline. No operation carries it:
         a posting client writes it into the package it uploads with
-        uploadSupportCasePackage, and Cloud checks the member against this
-        schema. The object is closed.
+        uploadSupportCasePackage, and Cloud is to check the member against
+        this schema once it adopts it. The object is closed.
       additionalProperties: false
       required:
         - schema

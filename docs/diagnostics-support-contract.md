@@ -318,6 +318,15 @@ matching TypeScript type.
   524288 (512 KiB). Every object is closed, so a document that names
   `actionStage`, `outcome`, `client.version` or `page.httpStatus`, the
   names an earlier hand-written Cloud check read, is refused.
+- `capturedAt` is bounded only by length and the counts `rawBytes`,
+  `replacedCount`, `matchedRung`, `totalRungs`, `position`, `matched` and
+  `checked` have a minimum but no maximum, as in the engine's schema. So a
+  document can pass the schema with a `capturedAt` that is not an RFC 3339
+  timestamp, or a count too large for the generated Go `int`. A consumer
+  parses `capturedAt` itself and refuses one it cannot read, and treats a
+  document that fails to decode into `support.PlatformDriftCapture` as
+  refused. Tightening either means changing this schema and the engine's
+  copy together.
 - Neither consumer reads this schema yet. Cloud still runs its own
   hand-written check of `drift.json` until it moves to this schema, and the
   engine still generates its type from its own copy until it switches to

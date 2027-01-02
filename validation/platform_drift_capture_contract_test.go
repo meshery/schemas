@@ -14,11 +14,11 @@ import (
 )
 
 // PlatformDriftCapture is the drift.json member of a platform-drift support
-// package. The Blowhorn engine writes it and Cloud checks it, so this schema
-// must match the engine's own schema (Blowhorn's
+// package. The Blowhorn engine writes it and Cloud is to check it against this
+// schema, so this schema must match the engine's own schema (Blowhorn's
 // schemas/components/schemas/files/PlatformDriftCapture.yaml) field for field.
-// Cloud's hand-written check once read actionStage, outcome, client.version
-// and page.httpStatus instead, and refused every package the engine sent.
+// Cloud's hand-written check reads actionStage, outcome, client.version and
+// page.httpStatus instead, and refuses every package the engine sends.
 // The expected lists below are typed from the engine's schema.
 
 // engineCapture is drift.json as the engine's capture_page writes it for a
@@ -240,8 +240,8 @@ func TestPlatformDriftCaptureRefusesOtherShapes(t *testing.T) {
 	}
 }
 
-// Cloud decodes drift.json into the generated Go type; a field the type drops
-// or renames would be lost from the engineer's copy of the capture.
+// A Go consumer such as Cloud decodes drift.json into the generated type; a
+// field the type drops or renames would be lost from the engineer's copy.
 func TestPlatformDriftCaptureGoTypeRoundTrips(t *testing.T) {
 	var capture support.PlatformDriftCapture
 	dec := json.NewDecoder(strings.NewReader(engineCapture))

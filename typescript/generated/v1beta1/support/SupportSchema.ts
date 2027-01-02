@@ -4922,7 +4922,7 @@ const SupportSchema: Record<string, unknown> = {
       },
       "PlatformDriftCapture": {
         "type": "object",
-        "description": "One sanitized platform-drift capture, the `drift.json` member of a platform-drift support package, beside the scrubbed `dom-snapshot.html` it describes. It records the platform, the action stage, the failure cause, the compile-time selector-file SHA-256, the engine, extension and browser versions, the redacted page URLs, title, status and redirect chain, the selector ladder trace and the DOM snapshot metadata, so engineers and automated remediation can reproduce and fix platform UI drift offline. No operation carries it: a posting client writes it into the package it uploads with uploadSupportCasePackage, and Cloud checks the member against this schema. The object is closed.",
+        "description": "One sanitized platform-drift capture, the `drift.json` member of a platform-drift support package, beside the scrubbed `dom-snapshot.html` it describes. It records the platform, the action stage, the failure cause, the compile-time selector-file SHA-256, the engine, extension and browser versions, the redacted page URLs, title, status and redirect chain, the selector ladder trace and the DOM snapshot metadata, so engineers and automated remediation can reproduce and fix platform UI drift offline. No operation carries it: a posting client writes it into the package it uploads with uploadSupportCasePackage, and Cloud is to check the member against this schema once it adopts it. The object is closed.",
         "additionalProperties": false,
         "required": [
           "schema",
