@@ -31,8 +31,9 @@ The server requests `youtube.readonly` and `yt-analytics.readonly`
 read-only scopes; `openid` is not stored there. The connection reads
 channel and video figures and YouTube Analytics reports. It cannot upload,
 edit or delete. `openid` reads no data: it makes Google return an `id_token`
-naming the Google account the grant belongs to, whose `sub` the server stores
-only as `secret.googleAccountKey`, a SHA-256 hash. Google revokes a Google
+naming the Google account the grant belongs to. The server keeps its `sub` only
+as a SHA-256 hash: in `secret.googleAccountKey`, with a copy in
+`metadata.googleAccountKey`. Google revokes a Google
 account's whole grant to the application, so that key, not the channel,
 decides whether another connection still holds a grant.
 
