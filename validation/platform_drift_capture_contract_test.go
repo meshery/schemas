@@ -2,8 +2,9 @@ package validation
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -99,44 +100,12 @@ func engineCaptureMap(t *testing.T) map[string]any {
 	return v
 }
 
-func schemaPropNames(m openapi3.Schemas) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func sortedCopy(s []string) []string {
-	out := append([]string(nil), s...)
-	sort.Strings(out)
-	return out
-}
-
-func schemaEnumStrings(s *openapi3.Schema) []string {
-	out := make([]string, 0, len(s.Enum))
-	for _, v := range s.Enum {
-		out = append(out, v.(string))
-	}
-	return out
-}
-
-func driftProp(t *testing.T, s *openapi3.Schema, name string) *openapi3.Schema {
-	t.Helper()
-	ref := s.Properties[name]
-	if ref == nil || ref.Value == nil {
-		t.Fatalf("property %q is not declared", name)
-	}
-	return ref.Value
-}
-
 func TestPlatformDriftCaptureMatchesEngineSchema(t *testing.T) {
 	root := driftSchema(t)
-	page := driftProp(t, root, "page")
-	trace := driftProp(t, root, "ladderTrace").Items.Value
-	miss := driftProp(t, trace, "misses").Items.Value
-	snap := driftProp(t, root, "domSnapshot")
+	page := property(t, root, "page")
+	trace := property(t, root, "ladderTrace").Items.Value
+	miss := property(t, trace, "misses").Items.Value
+	snap := property(t, root, "domSnapshot")
 
 	objects := []struct {
 		name     string
@@ -164,10 +133,10 @@ func TestPlatformDriftCaptureMatchesEngineSchema(t *testing.T) {
 			[]string{"file", "bytes", "truncated", "scrubRules"}},
 	}
 	for _, o := range objects {
-		if got, want := schemaPropNames(o.schema.Properties), sortedCopy(o.props); strings.Join(got, ",") != strings.Join(want, ",") {
+		if got, want := slices.Sorted(maps.Keys(o.schema.Properties)), sortedStrings(o.props); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("%s properties = %v, want %v", o.name, got, want)
 		}
-		if got, want := sortedCopy(o.schema.Required), sortedCopy(o.required); strings.Join(got, ",") != strings.Join(want, ",") {
+		if got, want := sortedStrings(o.schema.Required), sortedStrings(o.required); strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("%s required = %v, want %v", o.name, got, want)
 		}
 		if o.schema.AdditionalProperties.Has == nil || *o.schema.AdditionalProperties.Has {
@@ -180,15 +149,15 @@ func TestPlatformDriftCaptureMatchesEngineSchema(t *testing.T) {
 		schema *openapi3.Schema
 		want   []string
 	}{
-		{"schema", driftProp(t, root, "schema"), []string{"blowhorn.platform-drift/v1"}},
-		{"action", driftProp(t, root, "action"), []string{"login_check", "navigate", "compose", "submit", "post_submit", "read_back", "read", "other"}},
-		{"cause", driftProp(t, root, "cause"), []string{"clicked_unread", "locator_miss", "ambiguous_locator", "unexpected_url", "read_back_miss", "login_wall", "other"}},
-		{"driver", driftProp(t, root, "driver"), []string{"extension", "cdp", "unknown"}},
-		{"missKind", driftProp(t, miss, "missKind"), []string{"absent", "guarded", "unreadable"}},
-		{"domSnapshot.file", driftProp(t, snap, "file"), []string{"dom-snapshot.html"}},
+		{"schema", property(t, root, "schema"), []string{"blowhorn.platform-drift/v1"}},
+		{"action", property(t, root, "action"), []string{"login_check", "navigate", "compose", "submit", "post_submit", "read_back", "read", "other"}},
+		{"cause", property(t, root, "cause"), []string{"clicked_unread", "locator_miss", "ambiguous_locator", "unexpected_url", "read_back_miss", "login_wall", "other"}},
+		{"driver", property(t, root, "driver"), []string{"extension", "cdp", "unknown"}},
+		{"missKind", property(t, miss, "missKind"), []string{"absent", "guarded", "unreadable"}},
+		{"domSnapshot.file", property(t, snap, "file"), []string{"dom-snapshot.html"}},
 	}
 	for _, e := range enums {
-		if got := schemaEnumStrings(e.schema); strings.Join(got, ",") != strings.Join(e.want, ",") {
+		if got := runnerEnumStrings(e.schema); strings.Join(got, ",") != strings.Join(e.want, ",") {
 			t.Errorf("%s enum = %v, want %v", e.name, got, e.want)
 		}
 	}

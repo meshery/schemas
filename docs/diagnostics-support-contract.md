@@ -289,15 +289,16 @@ and response validation.
 A case with `kind` `platform-drift` uploads a package holding `drift.json`
 and the scrubbed `dom-snapshot.html` it describes. `PlatformDriftCapture`
 in the support construct is the schema of `drift.json`. No operation
-carries it; Cloud checks the archive member against it when the package
-arrives, and the Blowhorn engine writes it. Generated clients get the Go
-type `support.PlatformDriftCapture` and the matching TypeScript type.
+carries it: the Blowhorn engine writes it into the package, and Cloud is
+to check the archive member against it when the package arrives.
+Generated clients get the Go type `support.PlatformDriftCapture` and the
+matching TypeScript type.
 
-- It was defined first in the Blowhorn engine's own schemas
-  (`schemas/components/schemas/files/PlatformDriftCapture.yaml`); it moved
-  here so the engine and Cloud read one contract. It matches that schema
-  field for field: the same properties, required fields, enum values,
-  patterns and bounds. The engine's `const` values (`schema`,
+- It is defined first in the Blowhorn engine's own schemas
+  (`schemas/components/schemas/files/PlatformDriftCapture.yaml`) and is
+  published here so the engine and Cloud can read one contract. It matches
+  that schema field for field: the same properties, required fields, enum
+  values, patterns and bounds. The engine's `const` values (`schema`,
   `domSnapshot.file`) are one-value enums here, because OpenAPI 3.0 has no
   `const`; they accept and refuse the same documents.
 - Required: `schema` (`blowhorn.platform-drift/v1`), `fingerprint`,
@@ -317,8 +318,13 @@ type `support.PlatformDriftCapture` and the matching TypeScript type.
   524288 (512 KiB). Every object is closed, so a document that names
   `actionStage`, `outcome`, `client.version` or `page.httpStatus`, the
   names an earlier hand-written Cloud check read, is refused.
-- A new enum value (a new cause, say) is added here first; Cloud and the
-  engine pick it up from the next release instead of refusing it.
+- Neither consumer reads this schema yet. Cloud still runs its own
+  hand-written check of `drift.json` until it moves to this schema, and the
+  engine still generates its type from its own copy until it switches to
+  the published one. Until the engine switches, a change (a new cause,
+  say) lands here and in the engine's copy together. Once both read this
+  schema, a new value is added here first and both pick it up from the
+  next release.
 
 Pinned by `validation/platform_drift_capture_contract_test.go`, which
 checks the field lists and enums, validates a capture as the engine writes
