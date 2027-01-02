@@ -3106,7 +3106,9 @@ components:
             Server-written id of the API token that authenticated the latest
             registration. Deregistering or deleting the connection revokes
             this token, unless another live connection of the same owner
-            still links it. A value sent by the client is ignored.
+            still links it. A value sent in a registration or an update is
+            ignored (`patchConnectionMetadata`, not yet served, refuses it with
+            `409`; meshery/meshery#27712).
         lastSeenAt:
           type: string
           format: date-time
