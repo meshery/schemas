@@ -142,6 +142,17 @@ import ComponentSchema from "@meshery/schemas/dist/constructs/v1beta1/component/
 import PatternSchema from "@meshery/schemas/dist/constructs/v1beta1/pattern/PatternSchema";
 ```
 
+With the two exceptions below, every schema exported from the package root names its construct version, as in `BadgeDefinitionV1Beta2OpenApiSchema`. Field names can differ between versions, so use the version your server uses. Looking up a field by another version's name returns `undefined` without an error.
+
+These two older exports are deprecated. They do not name their version and still resolve to `v1beta1`, which uses snake_case field names:
+
+| Deprecated export | Replacement |
+| --- | --- |
+| `BadgeSchema` | `BadgeDefinitionV1Beta2OpenApiSchema` |
+| `InvitationSchema` | `InvitationDefinitionV1Beta3OpenApiSchema` |
+
+The replacements use camelCase field names, so update field lookups when you switch. To keep the `v1beta1` document for now, use `BadgeDefinitionV1Beta1OpenApiSchema` or `InvitationDefinitionV1Beta1OpenApiSchema`.
+
 ### Using with RTK Query
 
 The library also exports RTK Query clients for API integration:
