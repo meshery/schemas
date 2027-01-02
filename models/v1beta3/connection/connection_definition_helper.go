@@ -4,6 +4,7 @@
 package connection
 
 import (
+	"crypto/md5"
 	"fmt"
 
 	"github.com/gofrs/uuid"
@@ -42,8 +43,37 @@ func (c ConnectionDefinition) Type() entity.EntityType {
 	return entity.ConnectionDefinition
 }
 
+// GenerateID returns the identity of the connection definition: an MD5-derived
+// UUID of its kind and the model (name and version) that ships it. The same
+// definition always gets the same ID, so registering it again does not mint a
+// new row. Changing the format changes every stored key: do not.
 func (c *ConnectionDefinition) GenerateID() (uuid.UUID, error) {
-	return uuid.NewV4()
+	modelName, modelVersion := "", ""
+	if c.ModelReference != nil {
+		modelName = c.ModelReference.Name
+		modelVersion = string(c.ModelReference.Model.Version)
+	}
+	return md5UUID("connection-definition", c.Kind, modelName, modelVersion), nil
+}
+
+// connectionDefinitionRowID is the primary key a definition is stored under:
+// its identity plus the registrant host that registered it, so two hosts never
+// collide on the primary key.
+func connectionDefinitionRowID(identity, hostID uuid.UUID) uuid.UUID {
+	return md5UUID("connection-definition-row", identity.String(), hostID.String())
+}
+
+func md5UUID(parts ...string) uuid.UUID {
+	h := md5.New()
+	for i, part := range parts {
+		if i > 0 {
+			h.Write([]byte{0})
+		}
+		h.Write([]byte(part))
+	}
+	var id uuid.UUID
+	copy(id[:], h.Sum(nil))
+	return id
 }
 
 func (c ConnectionDefinition) GetID() uuid.UUID {
@@ -58,14 +88,25 @@ func (c *ConnectionDefinition) GetEntityDetail() string {
 	return fmt.Sprintf("type: %s, kind: %s, name: %s, model: %s, version: %s", c.Type(), c.Kind, c.Name, c.ModelReference.Name, c.ModelReference.Version)
 }
 
+// Create stores the definition and returns its ID. It is idempotent: the ID is
+// derived from the definition's identity and the registrant host, and an
+// existing row is kept rather than duplicated, so re-registering the same
+// models (for example on every Meshery Server boot) does not grow
+// connection_definition_dbs. A re-registration whose content changed under the
+// same identity keeps the stored row: changing content requires a model
+// version bump. An empty kind is rejected so unrelated definitions cannot
+// collide on one identity.
 func (c *ConnectionDefinition) Create(db *database.Handler, hostID uuid.UUID) (uuid.UUID, error) {
-	generatedID, err := c.GenerateID()
+	if c.Kind == "" {
+		return uuid.Nil, fmt.Errorf("empty or invalid connection definition kind passed")
+	}
+	identity, err := c.GenerateID()
 	if err != nil {
 		return uuid.Nil, err
 	}
-	c.ID = generatedID
+	c.ID = connectionDefinitionRowID(identity, hostID)
 
-	err = db.Omit(clause.Associations).Create(&c).Error
+	err = db.Omit(clause.Associations).Clauses(clause.OnConflict{DoNothing: true}).Create(c).Error
 	return c.ID, err
 }
 
