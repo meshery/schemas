@@ -333,20 +333,37 @@ function markOptionalRequestBodies(content, operationIds) {
 }
 
 /**
- * Percent-encode path parameter interpolations in generated ledger URL templates.
- * Ledger entry keys are arbitrary client strings, so a key such as `a/b` would
- * otherwise address a different path. Wrapping each `${queryArg.X}` in
- * `encodeURIComponent` keeps the value a single path segment.
- * @param {string} content - Generated TS source
- * @returns {string} source with ledger path parameter interpolations encoded
+ * Route the codegen's path-parameter encoder through `encodePathParam`, which
+ * also rejects standalone `.` and `..` values that `encodeURIComponent` leaves
+ * untouched.
+ * @param {string} content - Generated TS source with `encodePathParams` enabled
+ * @returns {string} source importing and calling the dot-safe encoder
  */
-function encodePathParams(content) {
-  return content.replace(/`\/api\/ledgers\/[^`]*`/g, (template) =>
-    template.replace(
-      /\$\{queryArg\.([A-Za-z_$][A-Za-z0-9_$]*)\}/g,
-      (_hit, prop) => `\${encodeURIComponent(queryArg.${prop})}`
-    )
-  );
+function useDotSafePathEncoder(content) {
+  const importPattern = /^(import \{[^\n]+ as api \} from "\.\/api";)/m;
+  if (!importPattern.test(content)) {
+    throw new Error("Post-process failed: generated client has no base API import.");
+  }
+
+  let replacements = 0;
+  let patched = content
+    .replace(importPattern, '$1\nimport { encodePathParam } from "./pathParam";')
+    .replace(
+      /encodeURIComponent\(String\((queryArg(?:\.[A-Za-z_$][A-Za-z0-9_$]*|\["[^"]+"\]))\)\)/g,
+      (_hit, argument) => {
+        replacements += 1;
+        return `encodePathParam(${argument})`;
+      }
+    );
+
+  if (replacements === 0) {
+    throw new Error("Post-process failed: no encoded path parameters were found.");
+  }
+  if (patched.includes("encodeURIComponent(String(")) {
+    throw new Error("Post-process failed: an encoded path parameter was not rewritten.");
+  }
+
+  return patched;
 }
 
 /**
@@ -395,7 +412,7 @@ async function generateRtkClient(rtk) {
         const source = fs.readFileSync(outputPath, "utf8");
         const spec = yaml.load(fs.readFileSync(paths.fromRoot(rtk.requiredSpec), "utf8"));
         const { content, rewrites } = markOptionalRequestBodies(
-          encodePathParams(source),
+          useDotSafePathEncoder(source),
           findOptionalRequestBodyOperations(spec)
         );
         fs.writeFileSync(outputPath, content, "utf8");
@@ -543,7 +560,6 @@ async function main() {
 module.exports = {
   addInjectedRtkApiExport,
   checkPrerequisites,
-  encodePathParams,
   findOptionalRequestBodyOperations,
   findUnguardedQueryParamAccesses,
   generateRtkClient,
@@ -551,6 +567,7 @@ module.exports = {
   guardOptionalQueryParams,
   main,
   markOptionalRequestBodies,
+  useDotSafePathEncoder,
 };
 
 if (require.main === module) {

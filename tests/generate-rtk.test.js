@@ -7,12 +7,12 @@ const path = require("node:path");
 const ts = require("typescript");
 
 const {
-  encodePathParams,
   findOptionalRequestBodyOperations,
   findUnguardedQueryParamAccesses,
   groupInjectedEndpoints,
   guardOptionalQueryParams,
   markOptionalRequestBodies,
+  useDotSafePathEncoder,
 } = require("../build/generate-rtk");
 
 function withFixtureCopy(fixtureName, run) {
@@ -53,22 +53,80 @@ test("guardOptionalQueryParams fails loudly when a params block still contains a
   });
 });
 
-test("encodePathParams URL-encodes path parameter interpolations so reserved characters address their own entry", () => {
-  const generated =
-    "query: (queryArg) => ({ url: `/api/ledgers/${queryArg.ledger}/entries/${queryArg.entryKey}` }),";
-  const rewritten = encodePathParams(generated);
-  const build = new Function(
-    `const queryArg = { ledger: "processed-profiles", entryKey: "a/b c" };
-     const q = ${rewritten.replace(/^query: /, "").replace(/,$/, "")};
-     return q(queryArg).url;`,
+test("RTK configs encode every path parameter, including reserved characters", async () => {
+  const { generateEndpoints } = require("@rtk-query/codegen-openapi");
+  const { pathToFileURL } = require("node:url");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rtk-encode-path-"));
+  const specPath = path.join(dir, "spec.json");
+  fs.writeFileSync(
+    specPath,
+    JSON.stringify({
+      openapi: "3.0.0",
+      info: { title: "path-encoding", version: "1" },
+      paths: {
+        "/api/registry/models/{model}/components/{name}": {
+          get: {
+            operationId: "getRegistryComponentsByModelAndName",
+            parameters: [
+              { name: "model", in: "path", required: true, schema: { type: "string" } },
+              { name: "name", in: "path", required: true, schema: { type: "string" } },
+            ],
+            responses: {
+              200: { description: "ok", content: { "application/json": { schema: { type: "object" } } } },
+            },
+          },
+        },
+      },
+    }),
   );
-  assert.equal(build(), "/api/ledgers/processed-profiles/entries/a%2Fb%20c");
-});
 
-test("encodePathParams leaves non-ledger path interpolations unchanged", () => {
-  const generated =
-    "query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}/entries/${queryArg.entryKey}` }),";
-  assert.equal(encodePathParams(generated), generated);
+  try {
+    for (const configName of ["meshery-rtk-config.ts", "cloud-rtk-config.ts"]) {
+      const configUrl = pathToFileURL(
+        path.join(__dirname, "..", "typescript", "rtk", configName),
+      ).href;
+      const { default: config } = await import(configUrl);
+      assert.equal(config.encodePathParams, true, `${configName} must encode path parameters`);
+
+      const generated = useDotSafePathEncoder(
+        await generateEndpoints({
+          ...config,
+          schemaFile: specPath,
+          outputFile: false,
+        }),
+      );
+      assert.match(generated, /import \{ encodePathParam \} from "\.\/pathParam";/);
+      const { encodePathParam } = await import(
+        pathToFileURL(path.join(__dirname, "..", "typescript", "rtk", "pathParam.ts")).href
+      );
+      const template = generated.match(/url: `([^`]+)`/)[1];
+      const buildUrl = (queryArg) =>
+        new Function("queryArg", "encodePathParam", `return \`${template}\``)(
+          queryArg,
+          encodePathParam,
+        );
+
+      const encoded = buildUrl({ model: "istio-base", name: "x/../../../users/profile" });
+      assert.equal(
+        new URL(encoded, "https://example.invalid").pathname,
+        "/api/registry/models/istio-base/components/x%2F..%2F..%2F..%2Fusers%2Fprofile",
+        configName,
+      );
+
+      assert.throws(
+        () => buildUrl({ model: "..", name: "ok" }),
+        /standalone dot segments/,
+        `${configName} must reject a standalone .. segment`,
+      );
+      assert.throws(
+        () => buildUrl({ model: "ok", name: "." }),
+        /standalone dot segments/,
+        `${configName} must reject a standalone . segment`,
+      );
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // Type-check `source` in memory under --strict and return its diagnostics.

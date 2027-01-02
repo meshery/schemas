@@ -97,6 +97,20 @@ rejected invalid IDs, names, statuses, and unknown properties. Running
 `node --test tests/environment-connections-response.test.js` directly needs the
 bundled specs built first.
 
+## RTK path parameters
+
+Both generated RTK clients (`mesheryApi` and `cloudApi`) encode every path
+parameter with `encodePathParam` from `typescript/rtk/pathParam.ts`. Reserved
+characters such as `/`, `?`, `#`, `%` and spaces stay inside their own path
+segment instead of changing the route that is requested. A standalone `.` or
+`..` value is rejected before a request is built, because URL parsers resolve
+those segments away.
+
+Pass raw path values to generated endpoints. Passing a value that is already
+encoded encodes its percent signs a second time (`a%2Fb` becomes `a%252Fb`).
+Remove any caller-side `encodeURIComponent` around a path argument when moving
+to these clients.
+
 ## TypeScript unit tests
 
 `make test-ts` (`npm test`) runs every `typescript/**/*.test.ts` under Node's native test runner. It needs Node 22.18 or later, where type stripping is on by default: 22.6 to 22.17 have it only behind `--experimental-strip-types`, which `npm test` does not pass. The `blocking-validation` job in `.github/workflows/schema-audit.yml` runs it on every pull request that touches `typescript/`, `schemas/`, `package.json` or `package-lock.json`, right after `npm ci`, and `generate-artifacts-from-schemas.yml` runs it again on `master` after `make build`.
