@@ -216,6 +216,11 @@ downloads the sheet's published CSV over the file once a day, runs
 file, `models/permissions/permissions.go`, `typescript/permissions.ts` and the
 `permissions_history/` index straight to `master`.
 
+Both permission generators reject unknown or extra arguments and options without
+values before writing files. Supply at most one CSV source, either positionally
+or with `--source` (`-s`). Option values cannot start with `-`; prefix such a
+path with `./` (for example, `./-dir/out`).
+
 `make test-permissions-source` builds the Go packages and runs the tests under
 `validation/` and `models/` against the refreshed file. When one fails, the run
 stops before the commit: `master` keeps the file it had, and the workflow stays

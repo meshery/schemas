@@ -8,9 +8,9 @@ const defaults = { source: "default.csv", output: "default.out" };
 
 test("reads every option and a positional source", () => {
   assert.deepEqual(parseArgs([], defaults), { ...defaults, gid: null, help: false });
-  assert.deepEqual(parseArgs(["-s", "a.csv", "--output", "-dir/out", "--gid", "5", "-h"], defaults), {
+  assert.deepEqual(parseArgs(["-s", "a.csv", "--output", "./-dir/out", "--gid", "5", "-h"], defaults), {
     source: "a.csv",
-    output: "-dir/out",
+    output: "./-dir/out",
     gid: "5",
     help: true,
   });
@@ -28,6 +28,10 @@ test("rejects unknown, extra and incomplete arguments", () => {
     ["--output", "--dry-run"],
     ["--gid", "-h"],
     ["--gid", "-x"],
+    ["--source", "-x"],
+    ["-s", "-x"],
+    ["--output", "-x"],
+    ["-o", "-x"],
   ]) {
     assert.throws(() => parseArgs(args, defaults), Error, args.join(" "));
   }

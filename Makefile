@@ -161,7 +161,7 @@ golang-generate: generate-golang
 #-----------------------------------------------------------------------------
 # Permissions
 #-----------------------------------------------------------------------------
-.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-permission-args test-permission-args test-no-mistakes-worktree test-golang
+.PHONY: generate-permissions generate-permissions-go generate-permissions-ts test-permissions-source test-workflows test-oauth-scopes test-oauth-verified-clients test-permission-args test-no-mistakes-worktree test-golang
 
 ## Generate Go permission key constants from permissions.csv
 generate-permissions-go:
