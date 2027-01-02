@@ -127,14 +127,15 @@ paths:
         scope: profiles:read
         outputSchema: "#/components/schemas/WorkspaceSummary"
         description: >-
-          Read-only. Returns the workspace with the given ID as a summary: `id`, `name`, `description`, `organizationId` and its timestamps; its owner and metadata never reach this tool. `getProfilesOfWorkspace` lists the publishing profiles assigned to it. The call acts in the organization the `orgId` query names, else the one `X-Current-Orgid` (the `organizationId` argument) names, else the caller's selected organization; when the organization named by `orgId` or `X-Current-Orgid` does not exist or the caller is not a live member of it, the call answers 404 (organization not found), and for a live member a workspace outside that organization answers the same 404 as an unknown one. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A holder of View All Organizations may send `orgId` `all` to find the workspace in any organization; from anyone else it answers 403. A `workspaceId` or `X-Current-Orgid` that is not a UUID, or an `orgId` that is neither a UUID nor `all`, answers 400.
+          Read-only. Returns the workspace with the given ID as a summary: `id`, `name`, `description`, `organizationId` and its timestamps; its owner and metadata never reach this tool. `getProfilesOfWorkspace` lists the publishing profiles assigned to it. The call acts in the organization `X-Current-Orgid` (the `organizationId` argument) or the `orgId` query names, else the caller's selected organization; when both are sent they must name the same organization, and a mismatch answers 400 (the organization selector in docs/mcp-operation-contract.md). When the organization named by `X-Current-Orgid` or `orgId` does not exist or the caller is not a live member of it, the call answers 404 (organization not found), and for a live member a workspace outside that organization answers the same 404 as an unknown one. When the caller named no organization and several qualify, the call answers 409 with `choices`: repeat it with one `choices[].id` as the `organizationId` argument. A holder of View All Organizations may send `orgId` `all` to find the workspace in any organization; from anyone else it answers 403. A `workspaceId` or `X-Current-Orgid` that is not a UUID, or an `orgId` that is neither a UUID nor `all`, answers 400.
       summary: Get a workspace by ID
       description: >-
-        Gets a workspace by its ID, looked up in the organization the optional
-        `orgId` query names, else the one `X-Current-Orgid` names, else the
-        caller's selected organization. This read does not compare the two:
-        when both are sent, `orgId` decides. When an organization is supplied
-        via `orgId` or `X-Current-Orgid`, the request is answered with 404
+        Gets a workspace by its ID, looked up in the organization
+        `X-Current-Orgid` or the optional `orgId` query names, else the
+        caller's selected organization. When both are sent, they must name the
+        same organization; a mismatch is refused with a 400 (the organization
+        selector in docs/mcp-operation-contract.md). When an organization is
+        supplied via `X-Current-Orgid` or `orgId`, the request is answered with 404
         (`OrganizationNotFoundError` body) if that organization does not exist
         or the caller is not a live member of it. Membership may be direct,
         through a live team, or through the Provider Organization; a holder of

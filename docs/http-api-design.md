@@ -121,8 +121,8 @@ such as a keychain-scoped token, or the `AllOrganizationsScopeRefusedError` body
 "user <email> lacks the permission to operate across all organizations"}`, which Meshery Cloud writes
 through echo's default error handler for `orgId=all` from anyone else. The `v1beta3` `orgId` query and
 the `v1beta2` `orgIdOrAll` path parameter of these reads are a UUID or the literal `all` (a `pattern`,
-not `format: uuid`). `getWorkspaceById` does not compare its `orgId` with `X-Current-Orgid`: when both
-are sent, `orgId` decides. Deprecated `v1beta1/workspace` declares no `orgId` or
+not `format: uuid`). `getWorkspaceById`, like `getWorkspaces`, follows the organization selector: when its `orgId` and
+`X-Current-Orgid` are both sent they must name the same organization, and a mismatch answers `400`. Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
 `getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
 parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
