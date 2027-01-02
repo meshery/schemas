@@ -4,9 +4,13 @@
 package activity
 
 import (
+	"encoding/json"
+
+	"github.com/lib/pq"
 	core "github.com/meshery/schemas/models/core"
 	metric_definitionv1beta3 "github.com/meshery/schemas/models/v1beta3/metric_definition"
 	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -65,6 +69,9 @@ type Activity struct {
 
 	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
+
+	// PlatformRefAliases Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing.
+	PlatformRefAliases pq.StringArray `db:"platform_ref_aliases" json:"platformRefAliases,omitempty" yaml:"platformRefAliases,omitempty"`
 
 	// Kind What the activity is. A message is a `post`; a published release of a repository is a `release`.
 	Kind ActivityKind `db:"kind" json:"kind" yaml:"kind"`
@@ -126,7 +133,7 @@ type ActivityPage struct {
 	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
 
-// ActivityPayload One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.
+// ActivityPayload One activity to write, upserted by (`subjectId`, `platformRef`), or by any `platformRefAliases` address the subject's stored activity holds, so the write that names a post by its other address updates the same row. Its latest figures come from its readings and are not client-settable.
 type ActivityPayload struct {
 	// Audience The audience the activity was shown to, as named by the platform or export; omitted or null keeps the stored value.
 	Audience *string `db:"audience" json:"audience,omitempty" yaml:"audience,omitempty"`
@@ -151,6 +158,9 @@ type ActivityPayload struct {
 
 	// PlatformRef The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.
 	PlatformRef string `db:"platform_ref" json:"platformRef" yaml:"platformRef"`
+
+	// PlatformRefAliases Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.
+	PlatformRefAliases *[]string `db:"platform_ref_aliases" json:"platformRefAliases,omitempty" yaml:"platformRefAliases,omitempty"`
 
 	// PostType The post's type as the platform or export gives it (for example `Organic`); omitted or null keeps the stored value.
 	PostType *string `db:"post_type" json:"postType,omitempty" yaml:"postType,omitempty"`
@@ -217,6 +227,11 @@ type SubjectId = []core.Uuid
 // Until defines model for until.
 type Until = openapi_types.Date
 
+// ActivityWriteConflict defines model for ActivityWriteConflict.
+type ActivityWriteConflict struct {
+	union json.RawMessage
+}
+
 // CoreMeshkitError401 A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.
 type CoreMeshkitError401 = core.MeshkitError
 
@@ -225,3 +240,65 @@ type CoreMeshkitError429 = core.MeshkitError
 
 // CoreOrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type CoreOrganizationSelectionRequired = core.OrganizationSelectionRequiredError
+
+// AsExternalRef0OrganizationSelectionRequiredError returns the union data inside the ActivityWriteConflict as a core.OrganizationSelectionRequiredError
+func (t ActivityWriteConflict) AsExternalRef0OrganizationSelectionRequiredError() (core.OrganizationSelectionRequiredError, error) {
+	var body core.OrganizationSelectionRequiredError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0OrganizationSelectionRequiredError overwrites any union data inside the ActivityWriteConflict as the provided core.OrganizationSelectionRequiredError
+func (t *ActivityWriteConflict) FromExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0OrganizationSelectionRequiredError performs a merge with any union data inside the ActivityWriteConflict, using the provided core.OrganizationSelectionRequiredError
+func (t *ActivityWriteConflict) MergeExternalRef0OrganizationSelectionRequiredError(v core.OrganizationSelectionRequiredError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExternalRef0MeshkitError returns the union data inside the ActivityWriteConflict as a core.MeshkitError
+func (t ActivityWriteConflict) AsExternalRef0MeshkitError() (core.MeshkitError, error) {
+	var body core.MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExternalRef0MeshkitError overwrites any union data inside the ActivityWriteConflict as the provided core.MeshkitError
+func (t *ActivityWriteConflict) FromExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExternalRef0MeshkitError performs a merge with any union data inside the ActivityWriteConflict, using the provided core.MeshkitError
+func (t *ActivityWriteConflict) MergeExternalRef0MeshkitError(v core.MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ActivityWriteConflict) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ActivityWriteConflict) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}

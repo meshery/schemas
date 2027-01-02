@@ -13852,7 +13852,7 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     orgOwner?: string;
     /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
     type: string;
-    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
     secret?: object;
     /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
     fingerprint?: string;
@@ -13871,7 +13871,7 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
   pageSize: number;
 };
 export type GetUserCredentialsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Get responses by page */
   page?: number;
@@ -13895,7 +13895,7 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -13935,7 +13935,7 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -13980,7 +13980,7 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -14281,7 +14281,7 @@ export type GetOrgsApiResponse = /** status 200 Organizations response */ {
   }[];
 };
 export type GetOrgsApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Zero-based index of the result page to return. */
   page?: number;
@@ -17157,20 +17157,20 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   firstName: string;
   /** User's last name */
   lastName: string;
-  /** URL to user's avatar image */
+  /** URL to user's avatar image, or an empty string when the user has no avatar. */
   avatarUrl?: string;
   /** User account status */
   status: "active" | "inactive" | "pending" | "anonymous";
-  /** User's biography or description */
-  bio?: string;
-  /** User's country information stored as JSONB */
+  /** User's biography or description. null when the user has not set one. */
+  bio?: string | null;
+  /** User's country information stored as JSONB. null when none was recorded for the user. */
   country?: {
     [key: string]: any;
-  };
-  /** User's region information stored as JSONB */
+  } | null;
+  /** User's region information stored as JSONB. null when none was recorded for the user. */
   region?: {
     [key: string]: any;
-  };
+  } | null;
   /** User preferences stored as JSONB */
   preferences?: {
     /** The mesh adapters of the preference. */
@@ -17254,15 +17254,19 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   createdAt: string;
   /** Timestamp when the user record was last updated */
   updatedAt: string;
-  /** Various online profiles associated with the user account */
-  socials?: {
-    /** The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.
-     */
-    site: string;
-    /** The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.
-     */
-    link: string;
-  }[];
+  /** Various online profiles associated with the user account. null when none were ever recorded for the user. */
+  socials?:
+    | {
+        /** The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member.
+         */
+        site: string;
+        /** The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored.
+         */
+        link: string;
+      }[]
+    | null;
+  /** Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record. */
+  linkedAccounts?: ("github" | "google")[];
   /** Timestamp when the user record was soft-deleted (null if not deleted) */
   deletedAt: string | null;
   /** Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set. */
@@ -17329,7 +17333,7 @@ export type GetUserApiResponse = /** status 200 Current user profile and role co
   };
 };
 export type GetUserApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type GetUserEmailAddressesApiResponse = /** status 200 Email addresses associated with the requested user */ {
@@ -17662,7 +17666,7 @@ export type GetConnectionsApiArg = {
   order?: string;
   /** Organization ID to scope the request. */
   orgId?: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
   /** Filter connections (general filter string) */
   filter?: string;
@@ -23234,7 +23238,7 @@ export type GetEnvironmentsApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
-  /** User's organization ID */
+  /** Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId: string;
   /** Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see environments with a privileged purpose receives an empty page for purpose=administrative or purpose=model-provider. */
   purpose?: "user" | "administrative" | "model-provider";
@@ -23283,7 +23287,7 @@ export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
 export type GetEnvironmentByIdApiArg = {
   /** Environment ID */
   environmentId: string;
-  /** User's organization ID */
+  /** Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId: string;
 };
 export type UpdateEnvironmentApiResponse = /** status 200 Environment page */ {
@@ -24512,9 +24516,9 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
   }[];
 };
 export type GetWorkspacesApiArg = {
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
-  /** Organization ID used to scope the workspace listing. */
+  /** Organization ID used to scope the workspace listing, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId?: string;
   /** Get responses that match search param value */
   search?: string;
@@ -24583,7 +24587,7 @@ export type GetWorkspaceByIdApiResponse = /** status 200 Workspace */ {
 export type GetWorkspaceByIdApiArg = {
   /** Workspace ID */
   workspaceId: string;
-  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+  /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
 };
 export type UpdateWorkspaceApiResponse = /** status 200 Workspace */ {

@@ -933,7 +933,7 @@ const UserSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -1022,9 +1022,8 @@ const UserSchema: Record<string, unknown> = {
                     },
                     "avatarUrl": {
                       "type": "string",
-                      "format": "uri",
                       "maxLength": 500,
-                      "description": "URL to user's avatar image",
+                      "description": "URL to user's avatar image, or an empty string when the user has no avatar.",
                       "x-oapi-codegen-extra-tags": {
                         "db": "avatar_url",
                         "json": "avatarUrl"
@@ -1048,8 +1047,8 @@ const UserSchema: Record<string, unknown> = {
                     "bio": {
                       "type": "string",
                       "maxLength": 1000,
-                      "default": "",
-                      "description": "User's biography or description",
+                      "nullable": true,
+                      "description": "User's biography or description. null when the user has not set one.",
                       "x-oapi-codegen-extra-tags": {
                         "db": "bio",
                         "json": "bio"
@@ -1057,7 +1056,8 @@ const UserSchema: Record<string, unknown> = {
                     },
                     "country": {
                       "type": "object",
-                      "description": "User's country information stored as JSONB",
+                      "nullable": true,
+                      "description": "User's country information stored as JSONB. null when none was recorded for the user.",
                       "additionalProperties": true,
                       "x-go-type": "core.Map",
                       "x-go-type-skip-optional-pointer": true,
@@ -1068,7 +1068,8 @@ const UserSchema: Record<string, unknown> = {
                     },
                     "region": {
                       "type": "object",
-                      "description": "User's region information stored as JSONB",
+                      "nullable": true,
+                      "description": "User's region information stored as JSONB. null when none was recorded for the user.",
                       "additionalProperties": true,
                       "x-go-type": "core.Map",
                       "x-go-type-skip-optional-pointer": true,
@@ -1322,7 +1323,8 @@ const UserSchema: Record<string, unknown> = {
                     },
                     "socials": {
                       "type": "array",
-                      "description": "Various online profiles associated with the user account",
+                      "nullable": true,
+                      "description": "Various online profiles associated with the user account. null when none were ever recorded for the user.",
                       "x-go-type": "UserSocials",
                       "items": {
                         "x-go-type": "Social",
@@ -1347,6 +1349,29 @@ const UserSchema: Record<string, unknown> = {
                       "x-oapi-codegen-extra-tags": {
                         "db": "socials",
                         "json": "socials"
+                      }
+                    },
+                    "linkedAccounts": {
+                      "type": "array",
+                      "readOnly": true,
+                      "description": "Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record.",
+                      "x-go-type-skip-optional-pointer": true,
+                      "items": {
+                        "x-go-type": "LinkedAccountProvider",
+                        "type": "string",
+                        "description": "A social sign-in provider that can be linked to a user account, as listed in `User.linkedAccounts`: `github` or `google`.\n",
+                        "enum": [
+                          "github",
+                          "google"
+                        ],
+                        "x-enum-varnames": [
+                          "LinkedAccountProviderGithub",
+                          "LinkedAccountProviderGoogle"
+                        ]
+                      },
+                      "x-oapi-codegen-extra-tags": {
+                        "db": "-",
+                        "json": "linkedAccounts,omitempty"
                       }
                     },
                     "deletedAt": {
@@ -2513,7 +2538,7 @@ const UserSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -2651,9 +2676,8 @@ const UserSchema: Record<string, unknown> = {
           },
           "avatarUrl": {
             "type": "string",
-            "format": "uri",
             "maxLength": 500,
-            "description": "URL to user's avatar image",
+            "description": "URL to user's avatar image, or an empty string when the user has no avatar.",
             "x-oapi-codegen-extra-tags": {
               "db": "avatar_url",
               "json": "avatarUrl"
@@ -2677,8 +2701,8 @@ const UserSchema: Record<string, unknown> = {
           "bio": {
             "type": "string",
             "maxLength": 1000,
-            "default": "",
-            "description": "User's biography or description",
+            "nullable": true,
+            "description": "User's biography or description. null when the user has not set one.",
             "x-oapi-codegen-extra-tags": {
               "db": "bio",
               "json": "bio"
@@ -2686,7 +2710,8 @@ const UserSchema: Record<string, unknown> = {
           },
           "country": {
             "type": "object",
-            "description": "User's country information stored as JSONB",
+            "nullable": true,
+            "description": "User's country information stored as JSONB. null when none was recorded for the user.",
             "additionalProperties": true,
             "x-go-type": "core.Map",
             "x-go-type-skip-optional-pointer": true,
@@ -2697,7 +2722,8 @@ const UserSchema: Record<string, unknown> = {
           },
           "region": {
             "type": "object",
-            "description": "User's region information stored as JSONB",
+            "nullable": true,
+            "description": "User's region information stored as JSONB. null when none was recorded for the user.",
             "additionalProperties": true,
             "x-go-type": "core.Map",
             "x-go-type-skip-optional-pointer": true,
@@ -2951,7 +2977,8 @@ const UserSchema: Record<string, unknown> = {
           },
           "socials": {
             "type": "array",
-            "description": "Various online profiles associated with the user account",
+            "nullable": true,
+            "description": "Various online profiles associated with the user account. null when none were ever recorded for the user.",
             "x-go-type": "UserSocials",
             "items": {
               "x-go-type": "Social",
@@ -2976,6 +3003,29 @@ const UserSchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "socials",
               "json": "socials"
+            }
+          },
+          "linkedAccounts": {
+            "type": "array",
+            "readOnly": true,
+            "description": "Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record.",
+            "x-go-type-skip-optional-pointer": true,
+            "items": {
+              "x-go-type": "LinkedAccountProvider",
+              "type": "string",
+              "description": "A social sign-in provider that can be linked to a user account, as listed in `User.linkedAccounts`: `github` or `google`.\n",
+              "enum": [
+                "github",
+                "google"
+              ],
+              "x-enum-varnames": [
+                "LinkedAccountProviderGithub",
+                "LinkedAccountProviderGoogle"
+              ]
+            },
+            "x-oapi-codegen-extra-tags": {
+              "db": "-",
+              "json": "linkedAccounts,omitempty"
             }
           },
           "deletedAt": {
@@ -3320,7 +3370,7 @@ const UserSchema: Record<string, unknown> = {
       },
       "UserIdentity": {
         "type": "object",
-        "description": "The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).",
+        "description": "The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, linked sign-in providers, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).",
         "additionalProperties": false,
         "required": [
           "id",
@@ -4861,6 +4911,18 @@ const UserSchema: Record<string, unknown> = {
           "SocialSiteWhatsapp",
           "SocialSiteCompany",
           "SocialSitePersonal"
+        ]
+      },
+      "LinkedAccountProvider": {
+        "type": "string",
+        "description": "A social sign-in provider that can be linked to a user account, as listed in `User.linkedAccounts`: `github` or `google`.\n",
+        "enum": [
+          "github",
+          "google"
+        ],
+        "x-enum-varnames": [
+          "LinkedAccountProviderGithub",
+          "LinkedAccountProviderGoogle"
         ]
       }
     }

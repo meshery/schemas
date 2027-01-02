@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: |
           npm i
-          go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
+          go install "$(node -p "const { oapiCodegen } = require('./build/lib/config.js'); oapiCodegen.module + '@' + oapiCodegen.version")"
           echo "$HOME/go/bin" >> $GITHUB_PATH
 
       - name: Build OpenAPI specifications

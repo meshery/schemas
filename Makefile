@@ -110,7 +110,7 @@ test-gofmt:
 
 ## Run Go generator regression tests (parameter aliases, import mappings)
 test-generate-golang:
-	node --test tests/generate-golang-parameter-aliases.test.js tests/generate-golang-yaml-tags.test.js tests/validate-schemas-generate-golang.test.js
+	node --test tests/oapi-codegen.test.js tests/generate-golang-parameter-aliases.test.js tests/generate-golang-yaml-tags.test.js tests/validate-schemas-generate-golang.test.js
 
 ## Generate RTK Query clients (requires bundle-openapi)
 generate-rtk: bundle-openapi
@@ -358,6 +358,8 @@ build: validate-schemas bundle-openapi generate-golang  generate-rtk generate-ts
 #.SILENT: dep-check
 
 INSTALLED_GO_VERSION = $(shell go version)
+OAPI_CODEGEN_MODULE = $(shell node -p "require('./build/lib/config.js').oapiCodegen.module")
+OAPI_CODEGEN_VERSION = $(shell node -p "require('./build/lib/config.js').oapiCodegen.version")
 
 ## Check local system for required dependencies
 dep-check:
@@ -375,12 +377,19 @@ ifeq (,$(findstring $(GOVERSION), $(INSTALLED_GO_VERSION)))
 endif
 
 # oapi-codegen
-# Pinned to the same version installed by CI (see .github/workflows/generate-artifacts-from-schemas.yml
-# and publish-openapi-docs.yml). Using @latest here would let a newer codegen version regenerate
-# every committed model with an unrelated diff on any contributor's machine that lacks a local install.
-ifeq (,$(shell command -v oapi-codegen))
-	@echo "Dependency missing: oapi-codegen. Install oapi-codegen"
-	@echo "installing oapi-codegen"
-	# for the binary install
-	go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
-endif
+# The pin lives in build/lib/config.js (oapiCodegen), which CI reads too. A missing copy is
+# installed at the pin. A copy of another version is left in place, since it may serve other
+# projects: build/generate-golang.js refuses it, and this warns first with the install command.
+	@if ! command -v oapi-codegen >/dev/null 2>&1; then \
+		echo "Dependency missing: oapi-codegen. Installing $(OAPI_CODEGEN_VERSION)"; \
+		go install $(OAPI_CODEGEN_MODULE)@$(OAPI_CODEGEN_VERSION); \
+	elif [ "$$(oapi-codegen --version 2>/dev/null | tail -n 1)" != "$(OAPI_CODEGEN_VERSION)" ]; then \
+		echo "Warning: $$(command -v oapi-codegen) is not oapi-codegen $(OAPI_CODEGEN_VERSION); Go generation will refuse it."; \
+		echo "Install the pinned version with: go install $(OAPI_CODEGEN_MODULE)@$(OAPI_CODEGEN_VERSION)"; \
+		found_dir="$$(dirname "$$(command -v oapi-codegen)")"; \
+		install_dir="$$(go env GOBIN)"; \
+		[ -n "$$install_dir" ] || install_dir="$$(go env GOPATH | cut -d: -f1)/bin"; \
+		if [ "$$found_dir" != "$$install_dir" ]; then \
+			echo "It installs into $$install_dir, which must then come before $$found_dir on PATH."; \
+		fi; \
+	fi

@@ -133,7 +133,7 @@ export interface components {
                         [key: string]: number;
                     };
                 }[];
-                /** @description The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+                /** @description The subject's most active posts of the range, largest `value` first; empty when no post of the range carries a ranking figure. A post belongs to the range by the UTC day of its `publishedAt`, else the day it was stored, inside the plan's history window. Every post of one list is ranked by the same figure: of the figures `top_activity_ranking.json` in this construct lists for the subject's platform and kind, the one the most of those posts carry, the earlier listed one on a tie. A post without that figure is not ranked. Posts of equal `value` are ordered by `platformRef` in byte order. A snapshot share shows these and nothing of a post beyond them. */
                 topActivities?: {
                     /** @description The post's identifier on its platform (`activity.platformRef`). */
                     platformRef: string;
@@ -141,7 +141,7 @@ export interface components {
                     title?: string;
                     /** @description The post's public link, when it has one. */
                     link?: string;
-                    /** @description The catalog `activity` key the post is ranked by. */
+                    /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
                     key: string;
                     /**
                      * Format: double
@@ -273,7 +273,7 @@ export interface components {
                     [key: string]: number;
                 };
             }[];
-            /** @description The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+            /** @description The subject's most active posts of the range, largest `value` first; empty when no post of the range carries a ranking figure. A post belongs to the range by the UTC day of its `publishedAt`, else the day it was stored, inside the plan's history window. Every post of one list is ranked by the same figure: of the figures `top_activity_ranking.json` in this construct lists for the subject's platform and kind, the one the most of those posts carry, the earlier listed one on a tie. A post without that figure is not ranked. Posts of equal `value` are ordered by `platformRef` in byte order. A snapshot share shows these and nothing of a post beyond them. */
             topActivities?: {
                 /** @description The post's identifier on its platform (`activity.platformRef`). */
                 platformRef: string;
@@ -281,7 +281,7 @@ export interface components {
                 title?: string;
                 /** @description The post's public link, when it has one. */
                 link?: string;
-                /** @description The catalog `activity` key the post is ranked by. */
+                /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
                 key: string;
                 /**
                  * Format: double
@@ -318,7 +318,7 @@ export interface components {
             title?: string;
             /** @description The post's public link, when it has one. */
             link?: string;
-            /** @description The catalog `activity` key the post is ranked by. */
+            /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
             key: string;
             /**
              * Format: double
@@ -553,7 +553,7 @@ export interface components {
         until: string;
         /** @description How the report is answered. Absent means `json`. The `Accept` header does not choose the format. */
         format: "json" | "csv" | "pdf";
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
     };
     requestBodies: never;
@@ -579,7 +579,7 @@ export interface operations {
                 format?: "json" | "csv" | "pdf";
             };
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -669,7 +669,7 @@ export interface operations {
                                     [key: string]: number;
                                 };
                             }[];
-                            /** @description The subject's most active posts of the range, largest `value` first; empty when the platform reports none. A snapshot share shows these and nothing of a post beyond them. */
+                            /** @description The subject's most active posts of the range, largest `value` first; empty when no post of the range carries a ranking figure. A post belongs to the range by the UTC day of its `publishedAt`, else the day it was stored, inside the plan's history window. Every post of one list is ranked by the same figure: of the figures `top_activity_ranking.json` in this construct lists for the subject's platform and kind, the one the most of those posts carry, the earlier listed one on a tie. A post without that figure is not ranked. Posts of equal `value` are ordered by `platformRef` in byte order. A snapshot share shows these and nothing of a post beyond them. */
                             topActivities?: {
                                 /** @description The post's identifier on its platform (`activity.platformRef`). */
                                 platformRef: string;
@@ -677,7 +677,7 @@ export interface operations {
                                 title?: string;
                                 /** @description The post's public link, when it has one. */
                                 link?: string;
-                                /** @description The catalog `activity` key the post is ranked by. */
+                                /** @description The catalog `activity` key the post is ranked by, the same for every post of the subject's list. */
                                 key: string;
                                 /**
                                  * Format: double

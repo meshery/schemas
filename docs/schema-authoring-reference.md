@@ -325,6 +325,28 @@ Two consequences for authoring:
    without the field, state the default in the `description` instead; see the
    [`default: user` note](environment-purpose-contract.md#default-user).
 
+## A response field backed by a nullable column is nullable
+
+The generated Go structs tag many entity fields without `omitempty` (through
+`x-oapi-codegen-extra-tags.json`). When such a field is a pointer, or a
+`core.Map` whose `Scan` leaves a nil map for SQL `NULL`, a `NULL` column reaches
+the wire as `null`. Declare the property `nullable: true` and say in its
+`description` what `null` means, so the published schema and the generated
+TypeScript (`T | null`) describe what the server sends.
+
+Decide from the column and the rows, not from the Go type alone: a `NOT NULL`
+column is never served `null` even when its Go field is a pointer. The
+`v1beta3` `User` is the worked case. `bio`, `socials`, `country` and `region`
+are nullable columns that production rows leave `NULL`, so they are
+`nullable: true`. `avatar_url` is `NOT NULL`, so `avatarUrl` is not nullable,
+but a user without an avatar is served the empty string, so it carries no
+`format: uri`. `validation/user_get_contract_test.go` encodes such a user with
+the generated struct and validates it against the `getUser` response.
+
+A `default` on such a property is a false promise (see
+[Defaults and optional fields](#defaults-and-optional-fields-in-the-generated-typescript)):
+the server does not apply it to rows it reads back.
+
 ## Security Scheme Validation
 
 Rule 24 requires an OpenAPI spec with path operations to declare at least one

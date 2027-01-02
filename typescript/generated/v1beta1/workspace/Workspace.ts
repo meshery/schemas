@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all workspaces
-         * @description Gets all workspaces accessible to the current user. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.
+         * @description Gets all workspaces accessible to the current user. Returns 404 (`OrganizationNotFound`) if the active organization context does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.
          */
         get: operations["getWorkspaces"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get a workspace by ID
-         * @description Gets a workspace by its ID. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist or a workspace the caller cannot see. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.
+         * @description Gets a workspace by its ID. Returns 404 (`OrganizationNotFoundError` body) if the active organization context does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, a workspace outside that organization answers the same plain-text 404 as an unknown one. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.
          */
         get: operations["getWorkspaceById"];
         /**
@@ -2250,6 +2250,31 @@ export interface components {
                 };
             };
         };
+        /** @description Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body. */
+        OrganizationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown, "Organization not found". */
+                    message: string;
+                };
+            };
+        };
+        /** @description Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization. */
+        OrganizationOrResourceNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown, "Organization not found". */
+                    message: string;
+                };
+                "text/plain": string;
+            };
+        };
     };
     parameters: {
         /** @description Workspace ID */
@@ -2448,13 +2473,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Result not found */
+            /** @description Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    "application/json": {
+                        /** @description The sentence the caller is shown, "Organization not found". */
+                        message: string;
+                    };
                 };
             };
             /** @description Internal server error */
@@ -2685,12 +2713,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Result not found */
+            /** @description Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown, "Organization not found". */
+                        message: string;
+                    };
                     "text/plain": string;
                 };
             };

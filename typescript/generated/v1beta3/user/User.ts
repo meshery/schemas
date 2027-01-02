@@ -134,29 +134,23 @@ export interface components {
             firstName: string;
             /** @description User's last name */
             lastName: string;
-            /**
-             * Format: uri
-             * @description URL to user's avatar image
-             */
+            /** @description URL to user's avatar image, or an empty string when the user has no avatar. */
             avatarUrl?: string;
             /**
              * @description User account status
              * @enum {string}
              */
             status: "active" | "inactive" | "pending" | "anonymous";
-            /**
-             * @description User's biography or description
-             * @default
-             */
-            bio: string;
-            /** @description User's country information stored as JSONB */
+            /** @description User's biography or description. null when the user has not set one. */
+            bio?: string | null;
+            /** @description User's country information stored as JSONB. null when none was recorded for the user. */
             country?: {
                 [key: string]: unknown;
-            };
-            /** @description User's region information stored as JSONB */
+            } | null;
+            /** @description User's region information stored as JSONB. null when none was recorded for the user. */
             region?: {
                 [key: string]: unknown;
-            };
+            } | null;
             /** @description User preferences stored as JSONB */
             preferences?: {
                 /** @description The mesh adapters of the preference. */
@@ -261,13 +255,15 @@ export interface components {
              * @description Timestamp when the user record was last updated
              */
             updatedAt: string;
-            /** @description Various online profiles associated with the user account */
+            /** @description Various online profiles associated with the user account. null when none were ever recorded for the user. */
             socials?: {
                 /** @description The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member. */
                 site: string;
                 /** @description The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored. */
                 link: string;
-            }[];
+            }[] | null;
+            /** @description Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record. */
+            readonly linkedAccounts?: ("github" | "google")[];
             /**
              * Format: date-time
              * @description Timestamp when the user record was soft-deleted (null if not deleted)
@@ -368,7 +364,7 @@ export interface components {
                 totalCount?: number | null;
             };
         };
-        /** @description The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences). */
+        /** @description The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, linked sign-in providers, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences). */
         UserIdentity: {
             /**
              * Format: uuid
@@ -912,6 +908,11 @@ export interface components {
          * @enum {string}
          */
         SocialSite: "github" | "x" | "linkedin" | "reddit" | "bluesky" | "youtube" | "instagram" | "facebook" | "tiktok" | "whatsapp" | "company" | "personal";
+        /**
+         * @description A social sign-in provider that can be linked to a user account, as listed in `User.linkedAccounts`: `github` or `google`.
+         * @enum {string}
+         */
+        LinkedAccountProvider: "github" | "google";
     };
     responses: {
         /** @description Invalid request body or request param */
@@ -1036,7 +1037,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+        /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
         currentOrgId: string;
         /** @description Organization ID */
         orgId: string;
@@ -1424,7 +1425,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
+                /** @description Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
                 "X-Current-Orgid"?: string;
             };
             path?: never;
@@ -1463,29 +1464,23 @@ export interface operations {
                         firstName: string;
                         /** @description User's last name */
                         lastName: string;
-                        /**
-                         * Format: uri
-                         * @description URL to user's avatar image
-                         */
+                        /** @description URL to user's avatar image, or an empty string when the user has no avatar. */
                         avatarUrl?: string;
                         /**
                          * @description User account status
                          * @enum {string}
                          */
                         status: "active" | "inactive" | "pending" | "anonymous";
-                        /**
-                         * @description User's biography or description
-                         * @default
-                         */
-                        bio: string;
-                        /** @description User's country information stored as JSONB */
+                        /** @description User's biography or description. null when the user has not set one. */
+                        bio?: string | null;
+                        /** @description User's country information stored as JSONB. null when none was recorded for the user. */
                         country?: {
                             [key: string]: unknown;
-                        };
-                        /** @description User's region information stored as JSONB */
+                        } | null;
+                        /** @description User's region information stored as JSONB. null when none was recorded for the user. */
                         region?: {
                             [key: string]: unknown;
-                        };
+                        } | null;
                         /** @description User preferences stored as JSONB */
                         preferences?: {
                             /** @description The mesh adapters of the preference. */
@@ -1590,13 +1585,15 @@ export interface operations {
                          * @description Timestamp when the user record was last updated
                          */
                         updatedAt: string;
-                        /** @description Various online profiles associated with the user account */
+                        /** @description Various online profiles associated with the user account. null when none were ever recorded for the user. */
                         socials?: {
                             /** @description The site of the social. The supported values are the members of `SocialSite`. The field stays an open string so that a link stored under any other value remains readable; a profile update refuses a new or changed link whose site is not a `SocialSite` member. */
                             site: string;
                             /** @description The link of the social. Responses carry the canonical profile URL. On a profile update, a platform site (every `SocialSite` member except `company` and `personal`) also accepts a bare handle, with or without a leading `@`, which the server turns into that platform's canonical profile URL; a URL whose host does not belong to the chosen site is refused with 400. `whatsapp` takes a phone number in international format. `company` and `personal` take any http or https URL, with https:// supplied when the scheme is missing. A link submitted unchanged from the stored profile is kept as stored. */
                             link: string;
-                        }[];
+                        }[] | null;
+                        /** @description Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record. */
+                        readonly linkedAccounts?: ("github" | "google")[];
                         /**
                          * Format: date-time
                          * @description Timestamp when the user record was soft-deleted (null if not deleted)

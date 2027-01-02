@@ -1,8 +1,10 @@
 package validation
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,7 +34,7 @@ func TestLinkedInAuthorizationOperationsContract(t *testing.T) {
 			method:        "get",
 			operationID:   "startLinkedInAuthorization",
 			tags:          []string{"linkedin"},
-			params:        []string{"linkedinReturnTo"},
+			params:        []string{"linkedinReturnTo", "linkedinGrants", "linkedinConnectionId"},
 			responseCodes: []string{"302", "401", "403", "500"},
 		},
 		{
@@ -156,6 +158,8 @@ func TestLinkedInCallbackLanding(t *testing.T) {
 		"connection-failed",
 		"organization-unresolved",
 		"posting-access-not-granted",
+		"figures-access-not-granted",
+		"grants-invalid",
 	}
 	got := sequenceStrings(mustLookup(t, doc, "components", "schemas", "LinkedInCallbackError", "enum"))
 	if !reflect.DeepEqual(got, want) {
@@ -184,15 +188,29 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	credential := mustLookup(t, schemas, "LinkedInCredential")
 	props := mustLookup(t, credential, "properties")
-	wantProps := []string{"accessToken", "expiresAt", "memberId", "memberName", "scopes"}
+	wantProps := []string{"accessToken", "app", "expiresAt", "memberEmailDigest", "memberId", "memberName", "refreshToken", "refreshTokenExpiresAt", "scopes"}
 	if got := sortedMappingKeys(props); !reflect.DeepEqual(got, wantProps) {
 		t.Errorf("LinkedInCredential properties = %v, want %v", got, wantProps)
 	}
-	if got := sortedStrings(sequenceStrings(mustValue(credential, "required"))); !reflect.DeepEqual(got, wantProps) {
-		t.Errorf("LinkedInCredential required = %v, want %v", got, wantProps)
+	// The refresh fields and the issuing app are optional: LinkedIn issues a
+	// refresh token only sometimes, and a credential stored before the app was
+	// recorded has none.
+	wantRequired := []string{"accessToken", "expiresAt", "memberId", "memberName", "scopes"}
+	if got := sortedStrings(sequenceStrings(mustValue(credential, "required"))); !reflect.DeepEqual(got, wantRequired) {
+		t.Errorf("LinkedInCredential required = %v, want %v", got, wantRequired)
 	}
 	if got := mustValue(credential, "additionalProperties"); got != false {
 		t.Errorf("LinkedInCredential additionalProperties = %v, want false", got)
+	}
+	// Intent (the captain chose the verified-email check across the two LinkedIn
+	// apps): the digest of that email is stored with the credential and never read.
+	for _, name := range []string{"memberEmailDigest", "refreshToken", "refreshTokenExpiresAt"} {
+		if got := mustLookup(t, props, name, "writeOnly"); got != true {
+			t.Errorf("LinkedInCredential %s writeOnly = %v, want true", name, got)
+		}
+	}
+	if got := mustLookup(t, props, "memberEmailDigest", "pattern"); got != "^[0-9a-f]{64}$" {
+		t.Errorf("memberEmailDigest pattern = %v, want 64 lowercase hex characters", got)
 	}
 	if got := mustLookup(t, props, "expiresAt", "format"); got != "date-time" {
 		t.Errorf("expiresAt format = %v, want date-time", got)
@@ -205,7 +223,7 @@ func TestLinkedInCredentialShape(t *testing.T) {
 
 	// The readable projection must never carry the token.
 	metadata := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties")
-	wantMeta := []string{"credentialFingerprint", "expiresAt", "memberName", "scopes", "userId"}
+	wantMeta := []string{"app", "credentialFingerprint", "expiresAt", "grants", "lastGrants", "memberName", "needsReconnect", "postingMemberName", "reconnectReason", "scopes", "userId"}
 	if got := sortedMappingKeys(metadata); !reflect.DeepEqual(got, wantMeta) {
 		t.Errorf("LinkedInConnectionMetadata properties = %v, want %v", got, wantMeta)
 	}
@@ -324,6 +342,8 @@ func TestLinkedInConnectAddressSentences(t *testing.T) {
 	for _, sentence := range []string{
 		"the `201` connection carries `metadata.connectUrl`",
 		"never stores or returns it from a read",
+		"which the connect address requests exactly",
+		"`metadata.connectionId`, the caller's own `oauth` `linkedin`",
 		"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
 	} {
 		if !strings.Contains(desc, sentence) {
@@ -396,7 +416,7 @@ func TestLinkedInDisconnectIsScopedToItsSignIn(t *testing.T) {
 	desc, _ := mustValue(disconnect, "description").(string)
 	desc = strings.Join(strings.Fields(desc), " ")
 	for _, sentence := range []string{
-		"when the connection is `connected` and its stored credential's fingerprint differs, the person connected again after the caller read it, so the call is refused with a 409 MeshKit error and changes nothing: no revocation is asked of LinkedIn, the credential is kept and the status stays `connected`",
+		"when the connection is `connected` and its stored credential's fingerprint differs, the credential was rewritten after the caller read it (the person connected again, or the server refreshed the token), so the call is refused with a 409 MeshKit error and changes nothing: no revocation is asked of LinkedIn, the credential is kept and the status stays `connected`",
 		"finds the connection `disconnected` and answers `200`, whatever fingerprint it carries",
 		"Without `expectedFingerprint`, or with no body, the call ends whatever sign-in the connection holds when it arrives",
 		"A body that is not a valid `LinkedInDisconnectPayload` (an empty or over-long `expectedFingerprint`, or an unknown key) is refused with `400` and changes nothing: it is never read as a call that omitted the field",
@@ -408,7 +428,213 @@ func TestLinkedInDisconnectIsScopedToItsSignIn(t *testing.T) {
 	}
 
 	metadata, _ := mustLookup(t, schemas, "LinkedInConnectionMetadata", "description").(string)
-	if !strings.Contains(strings.Join(strings.Fields(metadata), " "), "`disconnectLinkedIn` removes `expiresAt`, `scopes` and `credentialFingerprint`") {
+	if !strings.Contains(strings.Join(strings.Fields(metadata), " "), "`disconnectLinkedIn` removes `expiresAt`, `scopes`, `credentialFingerprint`") {
 		t.Error("LinkedInConnectionMetadata must say disconnect removes credentialFingerprint, so a disconnected connection names no sign-in")
+	}
+}
+
+// Intent: startLinkedInAuthorization requests the union of the grants a
+// profile turned on and never more. The permission sets are checked in
+// models/v1beta3/connection (LinkedInPermissionsFor); here the operation takes
+// the grants as an optional, unique list of the three values.
+func TestLinkedInGrantsNamePermissions(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	grant := mustLookup(t, doc, "components", "schemas", "LinkedInGrant")
+	if got := sequenceStrings(mustValue(grant, "enum")); !reflect.DeepEqual(got, []string{"posting", "ownFigures", "pages"}) {
+		t.Errorf("LinkedInGrant enum = %v, want [posting ownFigures pages]", got)
+	}
+	params := mustLookup(t, doc, "components", "parameters", "linkedinGrants")
+	if got := mustValue(params, "name"); got != "grants" {
+		t.Errorf("linkedinGrants name = %v, want grants", got)
+	}
+	if required, _ := mappingValue(params, "required"); required == true {
+		t.Error("grants must be optional: a call without it asks for posting, as before grants existed")
+	}
+	schema := mustValue(params, "schema")
+	if got := mustValue(schema, "uniqueItems"); got != true {
+		t.Errorf("grants uniqueItems = %v, want true", got)
+	}
+	if ref := mustLookup(t, schema, "items", "$ref"); ref != "#/components/schemas/LinkedInGrant" {
+		t.Errorf("grants items $ref = %v", ref)
+	}
+}
+
+// Intent: a refresh token and its expiry are kept in the credential and no read
+// returns them. The reads are the v1beta2 credential routes, so the credential
+// type must be managed there, both fields are writeOnly, and no schema of
+// either construct beside the LinkedIn credential declares them.
+func TestLinkedInRefreshTokenAppearsOnlyInTheCredential(t *testing.T) {
+	for _, spec := range []string{connectionV1beta3GDriveSpec, credentialSpec} {
+		doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), spec))
+		schemas := mustLookup(t, doc, "components", "schemas")
+		for _, name := range sortedMappingKeys(schemas) {
+			// HeldSignInCredential is the YouTube sign-in's own credential, with its own
+			// refresh token that no operation returns (youtube-connection-contract.md).
+			if name == "LinkedInCredential" || name == "HeldSignInCredential" {
+				continue
+			}
+			props, ok := mappingValue(mustValue(schemas, name), "properties")
+			if !ok {
+				continue
+			}
+			for _, secret := range []string{"refreshToken", "refreshTokenExpiresAt", "memberEmailDigest"} {
+				if _, found := mappingValue(props, secret); found {
+					t.Errorf("%s schema %s declares %s; only LinkedInCredential may", spec, name, secret)
+				}
+			}
+		}
+	}
+
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	for _, field := range []string{"refreshToken", "refreshTokenExpiresAt", "memberEmailDigest"} {
+		if got := mustLookup(t, doc, "components", "schemas", "LinkedInCredential", "properties", field, "writeOnly"); got != true {
+			t.Errorf("%s writeOnly = %v, want true", field, got)
+		}
+	}
+
+	creds := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), credentialSpec))
+	managed := sequenceStrings(mustLookup(t, creds, "components", "schemas", "ManagedCredentialType", "enum"))
+	if !slices.Contains(managed, "linkedin-oauth") {
+		t.Errorf("ManagedCredentialType = %v, want it to list linkedin-oauth, the type of the LinkedIn credential", managed)
+	}
+	read := strings.Join(strings.Fields(fmt.Sprint(mustLookup(t, creds, "paths", "/api/integrations/credentials/{credentialId}", "get", "description"))), " ")
+	if !strings.Contains(read, "A `linkedin-oauth` credential is read without `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest`") {
+		t.Errorf("getCredentialById description does not say the refresh fields are not read: %q", read)
+	}
+}
+
+// Intent: the metadata names the grants the token holds and a needs-reconnect
+// state, and its reasons are the four the contract doc explains.
+func TestLinkedInMetadataGrantsAndReconnect(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	schemas := mustLookup(t, doc, "components", "schemas")
+	if ref := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties", "grants", "items", "$ref"); ref != "#/components/schemas/LinkedInGrant" {
+		t.Errorf("metadata grants items $ref = %v", ref)
+	}
+	if got := mustLookup(t, schemas, "LinkedInConnectionMetadata", "properties", "needsReconnect", "type"); got != "boolean" {
+		t.Errorf("needsReconnect type = %v, want boolean", got)
+	}
+	want := []string{"token-expired", "refresh-failed", "token-revoked", "grant-missing"}
+	if got := sequenceStrings(mustLookup(t, schemas, "LinkedInReconnectReason", "enum")); !reflect.DeepEqual(got, want) {
+		t.Errorf("LinkedInReconnectReason enum = %v, want %v", got, want)
+	}
+	if got := sequenceStrings(mustLookup(t, schemas, "LinkedInApp", "enum")); !reflect.DeepEqual(got, []string{"posting", "community"}) {
+		t.Errorf("LinkedInApp enum = %v, want [posting community]", got)
+	}
+}
+
+// Intent: the callback keeps one connection per profile though LinkedIn's
+// member id differs between two applications, so the start operation takes the
+// connection the sign-in is for and the callback is documented to store on it.
+func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	param := mustLookup(t, doc, "components", "parameters", "linkedinConnectionId")
+	if got := mustValue(param, "name"); got != "connectionId" {
+		t.Errorf("name = %v, want connectionId", got)
+	}
+	if in := mustValue(param, "in"); in != "query" {
+		t.Errorf("in = %v, want query", in)
+	}
+	if required, _ := mappingValue(param, "required"); required == true {
+		t.Error("connectionId must be optional: a first connection has none")
+	}
+	callback, _ := mustLookup(t, doc, "paths", "/api/integrations/linkedin/callback", "get", "description").(string)
+	callback = strings.Join(strings.Fields(callback), " ")
+	for _, sentence := range []string{
+		"the one `startLinkedInAuthorization` sealed as",
+		"LinkedIn names a member",
+		"differently for each of two applications",
+		"a connection never changes member within one application, except that a sign-in whose grants are `pages` alone may replace a Community Management credential with another member's",
+		"a posting sign-in replaces a credential from the other application only when both carry a verified email (`email_verified` true)",
+		"equal when lower-cased",
+		"`memberEmailDigest`",
+		"A connection that never held a sign-in is filled only by a posting sign-in.",
+		"must carry the same member as the credential it replaces, and, when its grants include `posting` or `ownFigures`, the name check above must also pass",
+		"it keeps the `memberEmailDigest` of the credential it replaces",
+		"so every Community Management credential carries one",
+		"is refused with `account-identity`. The server keeps only a keyed one-way digest",
+		"is filled again only by a posting sign-in, whatever application its last credential came from",
+		"they remove the connection with `deleteConnection` and connect anew",
+		"The member id of the credential that was removed is not compared, so another member's earlier pages-only sign-in does not lock the owner out",
+		"A sign-in through the Community Management application on such a connection is refused with `account-identity` until a posting sign-in is stored",
+		"the basic profile read for the Community Management application",
+		"It is stored only on the connection the state names, and only when that connection already holds a credential that carries a `memberEmailDigest` (a posting sign-in records one and a Community Management sign-in keeps it)",
+		"a connection with no credential, as after `disconnectLinkedIn`, refuses it with `account-identity` until a posting sign-in fills it",
+		"A sign-in through it that names no connection is refused with `account-identity`",
+		"A posting sign-in records it and a Community Management sign-in keeps the one it replaces",
+	} {
+		if !strings.Contains(callback, sentence) {
+			t.Errorf("handleLinkedInCallback description lacks %q", sentence)
+		}
+	}
+}
+
+// Intent (the captain's answers on the identity and reconnect gaps): a figures
+// sign-in about a member is compared by name with the posting sign-in's
+// memberName and a mismatch is refused with account-identity, a sign-in about
+// pages alone is compared with no member and its figures are checked against the
+// page, and a disconnect records the grants it removes in metadata.lastGrants so
+// a reconnect that names none asks for posting as well as figures.
+func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
+	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), connectionV1beta3GDriveSpec))
+	for name, c := range map[string]struct {
+		path   []string
+		phrase []string
+	}{
+		"callback compares a member's name and exempts pages": {
+			[]string{"paths", "/api/integrations/linkedin/callback", "get"},
+			[]string{
+				"whose grants include `posting` or `ownFigures`",
+				"(`localizedFirstName`, one space, `localizedLastName`) must equal the `metadata.postingMemberName` the posting sign-in recorded (OpenID `given_name`, one space, `family_name`, else the OpenID `name`)",
+				"including one that follows a pages-only sign-in by another member",
+				"the browser returns to the return path with `linkedinError=account-identity`",
+				"Only a posting sign-in sets `postingMemberName`",
+				"Unicode-normalized (NFC) and case-folded",
+				"Two members who share a name are not told apart",
+				"A sign-in whose grants are `pages` alone is about pages and not a member, so it is compared with no member",
+			},
+		},
+		"update carries the server-written keys forward": {
+			[]string{"paths", "/api/integrations/connections/{connectionId}", "put"},
+			[]string{"`postingMemberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `lastGrants`, `needsReconnect` and `reconnectReason`"},
+		},
+		"start reconnect asks for the last grants": {
+			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
+			[]string{"the server requests `posting`, which the posting application issues", "the grants it held when it was disconnected stay in `metadata.lastGrants`", "a reconnect that names no grants never asks for figures first"},
+		},
+		"disconnect records the grants it removes": {
+			[]string{"paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post"},
+			[]string{"together with any already in `metadata.lastGrants` (the union, so a second disconnect before a client widens the connection again forgets none)", "A connection that held none keeps the `lastGrants` it already has", "a reconnect that names no grants asks for `posting`"},
+		},
+		"lastGrants outlives a posting-only reconnect": {
+			[]string{"components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants"},
+			[]string{"removed only when a sign-in stores a token whose `grants` hold every one of them, or when the sign-in that stores it names `grants` itself", "A posting-only reconnect that names none keeps them", "together with any it already listed (the union)"},
+		},
+		"start points at the callback's identity rules": {
+			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
+			[]string{"only when the sign-in passes the identity rules of `handleLinkedInCallback`", "the pages-only exception"},
+		},
+		"a page is checked against its address": {
+			[]string{"components", "schemas", "LinkedInGrant"},
+			[]string{"only when they were read for that URN", "`urn:li:organization:<id>`", "not compared with the posting member"},
+		},
+	} {
+		got := flatDescription(mustLookup(t, doc, c.path...))
+		for _, p := range c.phrase {
+			if !strings.Contains(got, p) {
+				t.Errorf("%s: description lacks %q", name, p)
+			}
+		}
+	}
+	posting := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "postingMemberName")
+	if got := mustValue(posting, "type"); got != "string" {
+		t.Errorf("postingMemberName type = %v, want string", got)
+	}
+	last := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants")
+	if got := mustValue(last, "type"); got != "array" {
+		t.Errorf("lastGrants type = %v, want array", got)
+	}
+	if ref := mustLookup(t, last, "items", "$ref"); ref != "#/components/schemas/LinkedInGrant" {
+		t.Errorf("lastGrants items $ref = %v, want LinkedInGrant", ref)
 	}
 }

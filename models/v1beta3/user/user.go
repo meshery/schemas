@@ -13,6 +13,12 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for LinkedAccountProvider.
+const (
+	LinkedAccountProviderGithub LinkedAccountProvider = "github"
+	LinkedAccountProviderGoogle LinkedAccountProvider = "google"
+)
+
 // Defines values for SocialSite.
 const (
 	SocialSiteBluesky   SocialSite = "bluesky"
@@ -62,6 +68,9 @@ type Grafana struct {
 
 // GrafanaBoard Placeholder for GrafanaBoard definition (define fields as needed)
 type GrafanaBoard = map[string]interface{}
+
+// LinkedAccountProvider A social sign-in provider that can be linked to a user account, as listed in `User.linkedAccounts`: `github` or `google`.
+type LinkedAccountProvider string
 
 // LoadTestPreferences defines model for LoadTestPreferences.
 type LoadTestPreferences struct {
@@ -341,13 +350,13 @@ type TeamWithRoles struct {
 type User struct {
 	AcceptedTermsAt core.Time `db:"accepted_terms_at" json:"acceptedTermsAt" yaml:"acceptedTermsAt,omitempty"`
 
-	// AvatarUrl URL to user's avatar image
+	// AvatarUrl URL to user's avatar image, or an empty string when the user has no avatar.
 	AvatarUrl *string `db:"avatar_url" json:"avatarUrl" yaml:"avatarUrl"`
 
-	// Bio User's biography or description
+	// Bio User's biography or description. null when the user has not set one.
 	Bio *string `db:"bio" json:"bio" yaml:"bio"`
 
-	// Country User's country information stored as JSONB
+	// Country User's country information stored as JSONB. null when none was recorded for the user.
 	Country   core.Map  `db:"country" json:"country" yaml:"country"`
 	CreatedAt core.Time `db:"created_at" json:"createdAt" yaml:"createdAt"`
 
@@ -368,6 +377,9 @@ type User struct {
 	// LastName User's last name
 	LastName string `db:"last_name" json:"lastName" yaml:"lastName"`
 
+	// LinkedAccounts Social sign-in providers linked to the signed-in user's account. Sent only by getUser, and only for a request that carries a browser session; absent otherwise, including when no provider is linked. Not stored on the user record.
+	LinkedAccounts []LinkedAccountProvider `db:"-" json:"linkedAccounts,omitempty" yaml:"linkedAccounts,omitempty"`
+
 	// Organizations Organizations the user belongs to with role information
 	Organizations *struct {
 		// OrganizationsWithRoles Organization memberships for the user with their assigned roles. null means the organization memberships were not measured: the read failed, so the list is unknown. An empty array is only ever a measured absence of memberships.
@@ -381,13 +393,13 @@ type User struct {
 	// Provider Authentication provider (e.g., Google, Github)
 	Provider string `db:"provider" json:"provider" yaml:"provider"`
 
-	// Region User's region information stored as JSONB
+	// Region User's region information stored as JSONB. null when none was recorded for the user.
 	Region core.Map `db:"region" json:"region" yaml:"region"`
 
 	// RoleNames Names of the global roles assigned to the user. Free-form, user-generated values sourced from the roles table (role_name is a varchar, not a fixed enumeration); the seeded system roles such as "admin", "organization admin" and "user" are a subset, not the whole set.
 	RoleNames pq.StringArray `db:"role_names" json:"roleNames" yaml:"roleNames"`
 
-	// Socials Various online profiles associated with the user account
+	// Socials Various online profiles associated with the user account. null when none were ever recorded for the user.
 	Socials *UserSocials `db:"socials" json:"socials" yaml:"socials"`
 
 	// Status User account status
@@ -437,7 +449,7 @@ type UserEmailAddress struct {
 // UserEmailAddressSource How this address became associated with the account
 type UserEmailAddressSource string
 
-// UserIdentity The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).
+// UserIdentity The signed-in user as a hosted MCP tool returns them (the `outputSchema` of getUser): a projection of User that keeps the user's id and name, the selected organization and the organization memberships with role names, and drops every other personal detail (email, avatar, bio, location, socials, linked sign-in providers, login and terms times, provider) and every other preference (dashboards, Grafana and Prometheus settings and their URLs, remote provider preferences).
 type UserIdentity struct {
 	// FirstName User's first name.
 	FirstName string `json:"firstName" yaml:"firstName"`

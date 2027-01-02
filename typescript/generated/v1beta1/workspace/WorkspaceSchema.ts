@@ -66,7 +66,7 @@ const WorkspaceSchema: Record<string, unknown> = {
         ],
         "operationId": "getWorkspaces",
         "summary": "Get all workspaces",
-        "description": "Gets all workspaces accessible to the current user. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.",
+        "description": "Gets all workspaces accessible to the current user. Returns 404 (`OrganizationNotFound`) if the active organization context does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.",
         "parameters": [
           {
             "name": "search",
@@ -419,11 +419,23 @@ const WorkspaceSchema: Record<string, unknown> = {
             }
           },
           "404": {
-            "description": "Result not found",
+            "description": "Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "object",
+                  "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown, \"Organization not found\"."
+                    }
+                  }
                 }
               }
             }
@@ -685,7 +697,7 @@ const WorkspaceSchema: Record<string, unknown> = {
         ],
         "operationId": "getWorkspaceById",
         "summary": "Get a workspace by ID",
-        "description": "Gets a workspace by its ID. Returns 404 if the caller is not a live member of the active organization context, the same answer as an organization that does not exist or a workspace the caller cannot see. Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.",
+        "description": "Gets a workspace by its ID. Returns 404 (`OrganizationNotFoundError` body) if the active organization context does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, a workspace outside that organization answers the same plain-text 404 as an unknown one. A 403 (`MeshkitError403`) is a permission refusal, such as a keychain-scoped token whose scope lacks View Workspace.",
         "parameters": [
           {
             "name": "workspaceId",
@@ -976,8 +988,25 @@ const WorkspaceSchema: Record<string, unknown> = {
             }
           },
           "404": {
-            "description": "Result not found",
+            "description": "Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization.",
             "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown, \"Organization not found\"."
+                    }
+                  }
+                }
+              },
               "text/plain": {
                 "schema": {
                   "type": "string"
@@ -8448,6 +8477,55 @@ const WorkspaceSchema: Record<string, unknown> = {
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "OrganizationNotFound": {
+        "description": "Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown, \"Organization not found\"."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OrganizationOrResourceNotFound": {
+        "description": "Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "description": "Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.",
+              "required": [
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The sentence the caller is shown, \"Organization not found\"."
+                }
+              }
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
             }
           }
         }

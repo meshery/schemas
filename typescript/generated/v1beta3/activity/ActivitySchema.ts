@@ -45,7 +45,7 @@ const ActivitySchema: Record<string, unknown> = {
           "expose": true,
           "title": "List ranked posts and activities",
           "scope": "analytics:read",
-          "description": "Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef`, `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages."
+          "description": "Read-only. Returns the organization's posts, videos, submissions, comments and releases with their latest figures, newest first by `publishedAt`, or highest first by one figure when `rankBy` names it (which requires `since`). Filter by `subjectId`, `platform`, `kind`, `contentItemId`, `platformRef` (which matches an activity's `platformRefAliases` too), `since` and `until`. The plan's window applies: no activity published before `historyWindow.earliestShown` is returned, and `historyWindow` says how much more is kept. Send `nextCursor` back as `cursor`, with the same filters, until it is null; a ranked list can shift between pages."
         },
         "description": "Returns activities published in a range, newest first by (`publishedAt`,\n`id`), rows with no `publishedAt` last. With `rankBy`, ordered instead by\nthat figure of `latestValues`, highest first, activities without it last,\nthen by `id`; `rankBy` requires `since`, which bounds the rows ranked.\nRanking is an order, never a filter. Paging is by cursor\n(docs/http-api-design.md, cursor paging). A ranked read is not a snapshot:\nits order follows figures that readings change, so a row whose figure\nchanges between two pages can be skipped or read twice. A client that\nneeds a stable list reads the unranked order or takes the top rows from one\npage. Authorization: View Ledger Entries (Workflow Management / Ledgers) in\nthe session organization.\nThe plan windows this read (docs/analytics-history-contract.md, \"The plan\nwindow\"): it answers no row dated before `historyWindow.earliestShown`,\nwhatever `since` asked for, and `historyWindow` says what happened. An\nactivity with no `publishedAt` is held to the UTC day its row was first\nstored (`createdAt`).\n",
         "parameters": [
@@ -155,7 +155,7 @@ const ActivitySchema: Record<string, unknown> = {
             "name": "platformRef",
             "in": "query",
             "required": false,
-            "description": "Only the activity with this identifier on its platform.",
+            "description": "Only the activity with this identifier on its platform: the one whose `platformRef` or one of whose `platformRefAliases` it is.",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -221,7 +221,7 @@ const ActivitySchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -318,6 +318,26 @@ const ActivitySchema: Record<string, unknown> = {
                             },
                             "x-order": 4
                           },
+                          "platformRefAliases": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "uniqueItems": true,
+                            "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "x-go-type": "pq.StringArray",
+                            "x-go-type-import": {
+                              "path": "github.com/lib/pq"
+                            },
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "platform_ref_aliases"
+                            },
+                            "x-order": 5
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -331,7 +351,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
-                            "x-order": 5
+                            "x-order": 6
                           },
                           "publishedAt": {
                             "type": "string",
@@ -346,7 +366,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "published_at"
                             },
-                            "x-order": 6
+                            "x-order": 7
                           },
                           "contentItemId": {
                             "type": "string",
@@ -361,7 +381,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "content_item_id",
                               "json": "contentItemId,omitempty"
                             },
-                            "x-order": 7
+                            "x-order": 8
                           },
                           "title": {
                             "type": "string",
@@ -371,7 +391,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "title",
                               "json": "title,omitempty"
                             },
-                            "x-order": 8
+                            "x-order": 9
                           },
                           "link": {
                             "type": "string",
@@ -381,7 +401,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "link",
                               "json": "link,omitempty"
                             },
-                            "x-order": 9
+                            "x-order": 10
                           },
                           "postType": {
                             "type": "string",
@@ -391,7 +411,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "post_type"
                             },
-                            "x-order": 10
+                            "x-order": 11
                           },
                           "postedBy": {
                             "type": "string",
@@ -401,7 +421,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "posted_by"
                             },
-                            "x-order": 11
+                            "x-order": 12
                           },
                           "audience": {
                             "type": "string",
@@ -411,7 +431,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "audience"
                             },
-                            "x-order": 12
+                            "x-order": 13
                           },
                           "contentType": {
                             "type": "string",
@@ -421,7 +441,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_type"
                             },
-                            "x-order": 13
+                            "x-order": 14
                           },
                           "contentRow": {
                             "type": "integer",
@@ -431,7 +451,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_row"
                             },
-                            "x-order": 14
+                            "x-order": 15
                           },
                           "contentProfile": {
                             "type": "string",
@@ -441,7 +461,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_profile"
                             },
-                            "x-order": 15
+                            "x-order": 16
                           },
                           "sourceFile": {
                             "type": "string",
@@ -451,7 +471,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "source_file",
                               "json": "sourceFile,omitempty"
                             },
-                            "x-order": 16
+                            "x-order": 17
                           },
                           "latestValues": {
                             "type": "object",
@@ -470,7 +490,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 17
+                            "x-order": 18
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -485,14 +505,14 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 18
+                            "x-order": 19
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 19,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -502,7 +522,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 20,
+                            "x-order": 21,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -933,13 +953,13 @@ const ActivitySchema: Record<string, unknown> = {
         ],
         "summary": "Create or update activities",
         "operationId": "upsertActivities",
-        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\nanswers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
+        "description": "Upserts each activity by (`subjectId`, `platformRef`) and answers the stored\nrows in request order, with their IDs. A row is the stored activity of the\nsubject whose `platformRef` or any alias equals the write's `platformRef`\nor any of its `platformRefAliases`; the stored row keeps its\n`platformRef`, and gains every address of the write other than it\n(its aliases and, when matched through an alias, its `platformRef`); a write or a join that would leave a row with\nmore than 8 aliases answers 400 and writes nothing. A write whose\naddresses match two stored activities joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is\nkept with its `platformRef` and `id`. A reading date both rows hold keeps one reading under the\nexisting `readAt` rule (the newer `readAt` wins); other readings and every address move onto the\nkept row, which keeps its own fields and takes the other's only where its own is empty, and the\nkept row's `latestValues` and `latestReadingDate` are recomputed from the readings it then holds.\nThe other rows are deleted. A write answers `409`\nwhen it names a `platformRef` among its own `platformRefAliases`. An omitted optional field keeps its\nstored value. A subject or content item that is not the organization's\nanswers 404. All rows are written or none; a row named twice in one batch\n(two rows of one `subjectId` that share a `platformRef` or an address in `platformRefAliases`, or one row's `platformRef` that is an address in another's `platformRefAliases`; a row naming `platformRef` A and another naming an alias B, where A and B are addresses of one stored row, also name that row twice; the same address under two subjects names two activities) answers 400. Authorization: a live member of the session organization, the\nrule of the ledger writes these replace.\n",
         "parameters": [
           {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -969,7 +989,7 @@ const ActivitySchema: Record<string, unknown> = {
                       "x-go-type": "ActivityPayload",
                       "type": "object",
                       "additionalProperties": false,
-                      "description": "One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.",
+                      "description": "One activity to write, upserted by (`subjectId`, `platformRef`), or by any `platformRefAliases` address the subject's stored activity holds, so the write that names a post by its other address updates the same row. Its latest figures come from its readings and are not client-settable.",
                       "required": [
                         "subjectId",
                         "platformRef",
@@ -996,6 +1016,21 @@ const ActivitySchema: Record<string, unknown> = {
                           "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                           "x-oapi-codegen-extra-tags": {
                             "db": "platform_ref"
+                          }
+                        },
+                        "platformRefAliases": {
+                          "type": "array",
+                          "maxItems": 8,
+                          "uniqueItems": true,
+                          "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "x-oapi-codegen-extra-tags": {
+                            "db": "platform_ref_aliases",
+                            "json": "platformRefAliases,omitempty"
                           }
                         },
                         "kind": {
@@ -1224,6 +1259,26 @@ const ActivitySchema: Record<string, unknown> = {
                             },
                             "x-order": 4
                           },
+                          "platformRefAliases": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "uniqueItems": true,
+                            "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "x-go-type": "pq.StringArray",
+                            "x-go-type-import": {
+                              "path": "github.com/lib/pq"
+                            },
+                            "x-go-type-skip-optional-pointer": true,
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "platform_ref_aliases"
+                            },
+                            "x-order": 5
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -1237,7 +1292,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "kind"
                             },
-                            "x-order": 5
+                            "x-order": 6
                           },
                           "publishedAt": {
                             "type": "string",
@@ -1252,7 +1307,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "published_at"
                             },
-                            "x-order": 6
+                            "x-order": 7
                           },
                           "contentItemId": {
                             "type": "string",
@@ -1267,7 +1322,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "content_item_id",
                               "json": "contentItemId,omitempty"
                             },
-                            "x-order": 7
+                            "x-order": 8
                           },
                           "title": {
                             "type": "string",
@@ -1277,7 +1332,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "title",
                               "json": "title,omitempty"
                             },
-                            "x-order": 8
+                            "x-order": 9
                           },
                           "link": {
                             "type": "string",
@@ -1287,7 +1342,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "link",
                               "json": "link,omitempty"
                             },
-                            "x-order": 9
+                            "x-order": 10
                           },
                           "postType": {
                             "type": "string",
@@ -1297,7 +1352,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "post_type"
                             },
-                            "x-order": 10
+                            "x-order": 11
                           },
                           "postedBy": {
                             "type": "string",
@@ -1307,7 +1362,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "posted_by"
                             },
-                            "x-order": 11
+                            "x-order": 12
                           },
                           "audience": {
                             "type": "string",
@@ -1317,7 +1372,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "audience"
                             },
-                            "x-order": 12
+                            "x-order": 13
                           },
                           "contentType": {
                             "type": "string",
@@ -1327,7 +1382,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_type"
                             },
-                            "x-order": 13
+                            "x-order": 14
                           },
                           "contentRow": {
                             "type": "integer",
@@ -1337,7 +1392,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_row"
                             },
-                            "x-order": 14
+                            "x-order": 15
                           },
                           "contentProfile": {
                             "type": "string",
@@ -1347,7 +1402,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "content_profile"
                             },
-                            "x-order": 15
+                            "x-order": 16
                           },
                           "sourceFile": {
                             "type": "string",
@@ -1357,7 +1412,7 @@ const ActivitySchema: Record<string, unknown> = {
                               "db": "source_file",
                               "json": "sourceFile,omitempty"
                             },
-                            "x-order": 16
+                            "x-order": 17
                           },
                           "latestValues": {
                             "type": "object",
@@ -1376,7 +1431,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_values"
                             },
-                            "x-order": 17
+                            "x-order": 18
                           },
                           "latestReadingDate": {
                             "type": "string",
@@ -1391,14 +1446,14 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "latest_reading_date"
                             },
-                            "x-order": 18
+                            "x-order": 19
                           },
                           "createdAt": {
                             "description": "Timestamp of row creation.",
                             "x-oapi-codegen-extra-tags": {
                               "db": "created_at"
                             },
-                            "x-order": 19,
+                            "x-order": 20,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -1408,7 +1463,7 @@ const ActivitySchema: Record<string, unknown> = {
                             "x-oapi-codegen-extra-tags": {
                               "db": "updated_at"
                             },
-                            "x-order": 20,
+                            "x-order": 21,
                             "type": "string",
                             "format": "date-time",
                             "x-go-type-skip-optional-pointer": true
@@ -1566,67 +1621,178 @@ const ActivitySchema: Record<string, unknown> = {
             }
           },
           "409": {
-            "description": "Conflict - the call needs an organization, none was named, and more than one of the caller's organizations qualifies. Pass one of `choices[].id` as `X-Current-Orgid` (the `organizationId` tool argument). The body's `code` is `organization_selection_required`.",
+            "description": "Conflict - either the call needs an organization and none was named (`organization_selection_required`, as `OrganizationSelectionRequired`), or a row names its own `platformRef` among its aliases, a MeshKit error naming the row. Nothing is written.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
-                  "required": [
-                    "code",
-                    "message",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
-                      "enum": [
-                        "organization_selection_required"
-                      ]
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                      "required": [
+                        "code",
+                        "message",
+                        "choices"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                          "enum": [
+                            "organization_selection_required"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        },
+                        "choices": {
+                          "type": "array",
+                          "minItems": 2,
+                          "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                          "items": {
+                            "type": "object",
+                            "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                            "required": [
+                              "id",
+                              "name",
+                              "description"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "x-go-type": "uuid.UUID",
+                                "x-go-type-import": {
+                                  "path": "github.com/gofrs/uuid"
+                                },
+                                "description": "Organization ID.",
+                                "x-go-name": "ID"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Name of the organization."
+                              },
+                              "description": {
+                                "type": "string",
+                                "description": "Description of the organization."
+                              }
+                            }
+                          }
+                        }
+                      }
                     },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The sentence the caller is shown."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "minItems": 2,
-                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
-                      "items": {
-                        "type": "object",
-                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
-                        "required": [
-                          "id",
-                          "name",
-                          "description"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid",
-                            "x-go-type": "uuid.UUID",
-                            "x-go-type-import": {
-                              "path": "github.com/gofrs/uuid"
+                    {
+                      "type": "object",
+                      "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The sentence the caller is shown."
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                        },
+                        "severity": {
+                          "type": "string",
+                          "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                          "enum": [
+                            "emergency",
+                            "alert",
+                            "critical",
+                            "fatal"
+                          ]
+                        },
+                        "probableCause": {
+                          "type": "array",
+                          "description": "MeshKit's probable causes of the error.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "suggestedRemediation": {
+                          "type": "array",
+                          "description": "MeshKit's suggested remediations for the error.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "planRequirement": {
+                          "type": "object",
+                          "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                          "required": [
+                            "organizationId",
+                            "currentPlans",
+                            "eligiblePlans",
+                            "upgradeRoles"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "organizationId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "x-go-type": "uuid.UUID",
+                              "x-go-type-import": {
+                                "path": "github.com/gofrs/uuid"
+                              },
+                              "x-go-name": "OrganizationID",
+                              "description": "The organization whose plan was checked, the acting organization of the call."
                             },
-                            "description": "Organization ID.",
-                            "x-go-name": "ID"
-                          },
-                          "name": {
-                            "type": "string",
-                            "description": "Name of the organization."
-                          },
-                          "description": {
-                            "type": "string",
-                            "description": "Description of the organization."
+                            "feature": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                            },
+                            "featureTitle": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                            },
+                            "currentPlans": {
+                              "type": "array",
+                              "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "eligiblePlans": {
+                              "type": "array",
+                              "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "upgradeUrl": {
+                              "type": "string",
+                              "format": "uri",
+                              "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                            },
+                            "upgradeRoles": {
+                              "type": "array",
+                              "minItems": 1,
+                              "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
                           }
                         }
                       }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -1998,6 +2164,183 @@ const ActivitySchema: Record<string, unknown> = {
           }
         }
       },
+      "ActivityWriteConflict": {
+        "description": "Conflict - either the call needs an organization and none was named (`organization_selection_required`, as `OrganizationSelectionRequired`), or a row names its own `platformRef` among its aliases, a MeshKit error naming the row. Nothing is written.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).",
+                  "required": [
+                    "code",
+                    "message",
+                    "choices"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Machine-readable reason. Always `organization_selection_required` for this body.",
+                      "enum": [
+                        "organization_selection_required"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "minItems": 2,
+                      "description": "The caller's own live organizations the call could act in. Pass one `id` as `X-Current-Orgid`.",
+                      "items": {
+                        "type": "object",
+                        "description": "An organization the call could act in. Same fields as AvailableOrganization.",
+                        "required": [
+                          "id",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "x-go-type": "uuid.UUID",
+                            "x-go-type-import": {
+                              "path": "github.com/gofrs/uuid"
+                            },
+                            "description": "Organization ID.",
+                            "x-go-name": "ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Name of the organization."
+                          },
+                          "description": {
+                            "type": "string",
+                            "description": "Description of the organization."
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "A MeshKit error answered as a JSON body. `error` is the sentence the caller is shown; MeshKit's long description is never serialized. Use the `MeshkitError400`, `MeshkitError401`, `MeshkitError403`, `MeshkitError404`, `MeshkitError409`, `MeshkitError429`, `MeshkitError500` and `MeshkitError502` responses for an operation whose server answers its refusals this way.",
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The sentence the caller is shown."
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "MeshKit error code, a component-scoped identifier allocated by the emitting service (e.g. `<component>-<number>`); it is not a stable part of this contract. Omitted for an error that is not a MeshKit error."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "MeshKit severity name. Omitted when MeshKit reports none.",
+                      "enum": [
+                        "emergency",
+                        "alert",
+                        "critical",
+                        "fatal"
+                      ]
+                    },
+                    "probableCause": {
+                      "type": "array",
+                      "description": "MeshKit's probable causes of the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suggestedRemediation": {
+                      "type": "array",
+                      "description": "MeshKit's suggested remediations for the error.",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planRequirement": {
+                      "type": "object",
+                      "description": "The call needs a feature or a plan that the acting organization's subscription does not include. Present only on a refusal whose cause is the plan, never on a permission refusal. Nothing was done by the request; the same call succeeds once the organization is on one of `eligiblePlans`.",
+                      "required": [
+                        "organizationId",
+                        "currentPlans",
+                        "eligiblePlans",
+                        "upgradeRoles"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "organizationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "x-go-type": "uuid.UUID",
+                          "x-go-type-import": {
+                            "path": "github.com/gofrs/uuid"
+                          },
+                          "x-go-name": "OrganizationID",
+                          "description": "The organization whose plan was checked, the acting organization of the call."
+                        },
+                        "feature": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature the call needs, a `FeatureName` value (v1beta1/feature). Absent when the call needs a plan by name rather than a feature."
+                        },
+                        "featureTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The feature's name in human terms, the `x-enumTitles` entry of `FeatureName`, for a sentence a person reads. Present exactly when `feature` is."
+                        },
+                        "currentPlans": {
+                          "type": "array",
+                          "description": "The names of the plans the organization's active or trialing subscriptions are on. Empty when the organization has no such subscription.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "eligiblePlans": {
+                          "type": "array",
+                          "description": "The names of the plans that include what the call needs. Empty when no plan offered today includes it.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "upgradeUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "Where a person changes the organization's plan: the provider's plans page, taken from the provider's configuration and never built from the request's host. Absent when the provider configures none."
+                        },
+                        "upgradeRoles": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "MeshkitError429": {
         "description": "Too many requests - the caller exceeded the server's per-user request rate for this route family. Wait the number of seconds in `Retry-After` before retrying.",
         "headers": {
@@ -2242,7 +2585,7 @@ const ActivitySchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -2285,7 +2628,7 @@ const ActivitySchema: Record<string, unknown> = {
         "name": "platformRef",
         "in": "query",
         "required": false,
-        "description": "Only the activity with this identifier on its platform.",
+        "description": "Only the activity with this identifier on its platform: the one whose `platformRef` or one of whose `platformRefAliases` it is.",
         "schema": {
           "type": "string",
           "minLength": 1,
@@ -2375,6 +2718,26 @@ const ActivitySchema: Record<string, unknown> = {
             },
             "x-order": 4
           },
+          "platformRefAliases": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "x-go-type": "pq.StringArray",
+            "x-go-type-import": {
+              "path": "github.com/lib/pq"
+            },
+            "x-go-type-skip-optional-pointer": true,
+            "x-oapi-codegen-extra-tags": {
+              "db": "platform_ref_aliases"
+            },
+            "x-order": 5
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -2388,7 +2751,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "kind"
             },
-            "x-order": 5
+            "x-order": 6
           },
           "publishedAt": {
             "type": "string",
@@ -2403,7 +2766,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "published_at"
             },
-            "x-order": 6
+            "x-order": 7
           },
           "contentItemId": {
             "type": "string",
@@ -2418,7 +2781,7 @@ const ActivitySchema: Record<string, unknown> = {
               "db": "content_item_id",
               "json": "contentItemId,omitempty"
             },
-            "x-order": 7
+            "x-order": 8
           },
           "title": {
             "type": "string",
@@ -2428,7 +2791,7 @@ const ActivitySchema: Record<string, unknown> = {
               "db": "title",
               "json": "title,omitempty"
             },
-            "x-order": 8
+            "x-order": 9
           },
           "link": {
             "type": "string",
@@ -2438,7 +2801,7 @@ const ActivitySchema: Record<string, unknown> = {
               "db": "link",
               "json": "link,omitempty"
             },
-            "x-order": 9
+            "x-order": 10
           },
           "postType": {
             "type": "string",
@@ -2448,7 +2811,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "post_type"
             },
-            "x-order": 10
+            "x-order": 11
           },
           "postedBy": {
             "type": "string",
@@ -2458,7 +2821,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "posted_by"
             },
-            "x-order": 11
+            "x-order": 12
           },
           "audience": {
             "type": "string",
@@ -2468,7 +2831,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "audience"
             },
-            "x-order": 12
+            "x-order": 13
           },
           "contentType": {
             "type": "string",
@@ -2478,7 +2841,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "content_type"
             },
-            "x-order": 13
+            "x-order": 14
           },
           "contentRow": {
             "type": "integer",
@@ -2488,7 +2851,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "content_row"
             },
-            "x-order": 14
+            "x-order": 15
           },
           "contentProfile": {
             "type": "string",
@@ -2498,7 +2861,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "content_profile"
             },
-            "x-order": 15
+            "x-order": 16
           },
           "sourceFile": {
             "type": "string",
@@ -2508,7 +2871,7 @@ const ActivitySchema: Record<string, unknown> = {
               "db": "source_file",
               "json": "sourceFile,omitempty"
             },
-            "x-order": 16
+            "x-order": 17
           },
           "latestValues": {
             "type": "object",
@@ -2527,7 +2890,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "latest_values"
             },
-            "x-order": 17
+            "x-order": 18
           },
           "latestReadingDate": {
             "type": "string",
@@ -2542,14 +2905,14 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "latest_reading_date"
             },
-            "x-order": 18
+            "x-order": 19
           },
           "createdAt": {
             "description": "Timestamp of row creation.",
             "x-oapi-codegen-extra-tags": {
               "db": "created_at"
             },
-            "x-order": 19,
+            "x-order": 20,
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
@@ -2559,7 +2922,7 @@ const ActivitySchema: Record<string, unknown> = {
             "x-oapi-codegen-extra-tags": {
               "db": "updated_at"
             },
-            "x-order": 20,
+            "x-order": 21,
             "type": "string",
             "format": "date-time",
             "x-go-type-skip-optional-pointer": true
@@ -2569,7 +2932,7 @@ const ActivitySchema: Record<string, unknown> = {
       "ActivityPayload": {
         "type": "object",
         "additionalProperties": false,
-        "description": "One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.",
+        "description": "One activity to write, upserted by (`subjectId`, `platformRef`), or by any `platformRefAliases` address the subject's stored activity holds, so the write that names a post by its other address updates the same row. Its latest figures come from its readings and are not client-settable.",
         "required": [
           "subjectId",
           "platformRef",
@@ -2596,6 +2959,21 @@ const ActivitySchema: Record<string, unknown> = {
             "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
             "x-oapi-codegen-extra-tags": {
               "db": "platform_ref"
+            }
+          },
+          "platformRefAliases": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "x-oapi-codegen-extra-tags": {
+              "db": "platform_ref_aliases",
+              "json": "platformRefAliases,omitempty"
             }
           },
           "kind": {
@@ -2747,7 +3125,7 @@ const ActivitySchema: Record<string, unknown> = {
               "x-go-type": "ActivityPayload",
               "type": "object",
               "additionalProperties": false,
-              "description": "One activity to write, upserted by (`subjectId`, `platformRef`). Its latest figures come from its readings and are not client-settable.",
+              "description": "One activity to write, upserted by (`subjectId`, `platformRef`), or by any `platformRefAliases` address the subject's stored activity holds, so the write that names a post by its other address updates the same row. Its latest figures come from its readings and are not client-settable.",
               "required": [
                 "subjectId",
                 "platformRef",
@@ -2774,6 +3152,21 @@ const ActivitySchema: Record<string, unknown> = {
                   "description": "The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "platform_ref"
+                  }
+                },
+                "platformRefAliases": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "description": "Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "platform_ref_aliases",
+                    "json": "platformRefAliases,omitempty"
                   }
                 },
                 "kind": {
@@ -2994,6 +3387,26 @@ const ActivitySchema: Record<string, unknown> = {
                   },
                   "x-order": 4
                 },
+                "platformRefAliases": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "x-go-type": "pq.StringArray",
+                  "x-go-type-import": {
+                    "path": "github.com/lib/pq"
+                  },
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "platform_ref_aliases"
+                  },
+                  "x-order": 5
+                },
                 "kind": {
                   "type": "string",
                   "enum": [
@@ -3007,7 +3420,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },
-                  "x-order": 5
+                  "x-order": 6
                 },
                 "publishedAt": {
                   "type": "string",
@@ -3022,7 +3435,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "published_at"
                   },
-                  "x-order": 6
+                  "x-order": 7
                 },
                 "contentItemId": {
                   "type": "string",
@@ -3037,7 +3450,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "content_item_id",
                     "json": "contentItemId,omitempty"
                   },
-                  "x-order": 7
+                  "x-order": 8
                 },
                 "title": {
                   "type": "string",
@@ -3047,7 +3460,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "title",
                     "json": "title,omitempty"
                   },
-                  "x-order": 8
+                  "x-order": 9
                 },
                 "link": {
                   "type": "string",
@@ -3057,7 +3470,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "link",
                     "json": "link,omitempty"
                   },
-                  "x-order": 9
+                  "x-order": 10
                 },
                 "postType": {
                   "type": "string",
@@ -3067,7 +3480,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "post_type"
                   },
-                  "x-order": 10
+                  "x-order": 11
                 },
                 "postedBy": {
                   "type": "string",
@@ -3077,7 +3490,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "posted_by"
                   },
-                  "x-order": 11
+                  "x-order": 12
                 },
                 "audience": {
                   "type": "string",
@@ -3087,7 +3500,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "audience"
                   },
-                  "x-order": 12
+                  "x-order": 13
                 },
                 "contentType": {
                   "type": "string",
@@ -3097,7 +3510,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_type"
                   },
-                  "x-order": 13
+                  "x-order": 14
                 },
                 "contentRow": {
                   "type": "integer",
@@ -3107,7 +3520,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_row"
                   },
-                  "x-order": 14
+                  "x-order": 15
                 },
                 "contentProfile": {
                   "type": "string",
@@ -3117,7 +3530,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_profile"
                   },
-                  "x-order": 15
+                  "x-order": 16
                 },
                 "sourceFile": {
                   "type": "string",
@@ -3127,7 +3540,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "source_file",
                     "json": "sourceFile,omitempty"
                   },
-                  "x-order": 16
+                  "x-order": 17
                 },
                 "latestValues": {
                   "type": "object",
@@ -3146,7 +3559,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 17
+                  "x-order": 18
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -3161,14 +3574,14 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 18
+                  "x-order": 19
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 19,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -3178,7 +3591,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 20,
+                  "x-order": 21,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -3271,6 +3684,26 @@ const ActivitySchema: Record<string, unknown> = {
                   },
                   "x-order": 4
                 },
+                "platformRefAliases": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "description": "Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "x-go-type": "pq.StringArray",
+                  "x-go-type-import": {
+                    "path": "github.com/lib/pq"
+                  },
+                  "x-go-type-skip-optional-pointer": true,
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "platform_ref_aliases"
+                  },
+                  "x-order": 5
+                },
                 "kind": {
                   "type": "string",
                   "enum": [
@@ -3284,7 +3717,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "kind"
                   },
-                  "x-order": 5
+                  "x-order": 6
                 },
                 "publishedAt": {
                   "type": "string",
@@ -3299,7 +3732,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "published_at"
                   },
-                  "x-order": 6
+                  "x-order": 7
                 },
                 "contentItemId": {
                   "type": "string",
@@ -3314,7 +3747,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "content_item_id",
                     "json": "contentItemId,omitempty"
                   },
-                  "x-order": 7
+                  "x-order": 8
                 },
                 "title": {
                   "type": "string",
@@ -3324,7 +3757,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "title",
                     "json": "title,omitempty"
                   },
-                  "x-order": 8
+                  "x-order": 9
                 },
                 "link": {
                   "type": "string",
@@ -3334,7 +3767,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "link",
                     "json": "link,omitempty"
                   },
-                  "x-order": 9
+                  "x-order": 10
                 },
                 "postType": {
                   "type": "string",
@@ -3344,7 +3777,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "post_type"
                   },
-                  "x-order": 10
+                  "x-order": 11
                 },
                 "postedBy": {
                   "type": "string",
@@ -3354,7 +3787,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "posted_by"
                   },
-                  "x-order": 11
+                  "x-order": 12
                 },
                 "audience": {
                   "type": "string",
@@ -3364,7 +3797,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "audience"
                   },
-                  "x-order": 12
+                  "x-order": 13
                 },
                 "contentType": {
                   "type": "string",
@@ -3374,7 +3807,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_type"
                   },
-                  "x-order": 13
+                  "x-order": 14
                 },
                 "contentRow": {
                   "type": "integer",
@@ -3384,7 +3817,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_row"
                   },
-                  "x-order": 14
+                  "x-order": 15
                 },
                 "contentProfile": {
                   "type": "string",
@@ -3394,7 +3827,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "content_profile"
                   },
-                  "x-order": 15
+                  "x-order": 16
                 },
                 "sourceFile": {
                   "type": "string",
@@ -3404,7 +3837,7 @@ const ActivitySchema: Record<string, unknown> = {
                     "db": "source_file",
                     "json": "sourceFile,omitempty"
                   },
-                  "x-order": 16
+                  "x-order": 17
                 },
                 "latestValues": {
                   "type": "object",
@@ -3423,7 +3856,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_values"
                   },
-                  "x-order": 17
+                  "x-order": 18
                 },
                 "latestReadingDate": {
                   "type": "string",
@@ -3438,14 +3871,14 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "latest_reading_date"
                   },
-                  "x-order": 18
+                  "x-order": 19
                 },
                 "createdAt": {
                   "description": "Timestamp of row creation.",
                   "x-oapi-codegen-extra-tags": {
                     "db": "created_at"
                   },
-                  "x-order": 19,
+                  "x-order": 20,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true
@@ -3455,7 +3888,7 @@ const ActivitySchema: Record<string, unknown> = {
                   "x-oapi-codegen-extra-tags": {
                     "db": "updated_at"
                   },
-                  "x-order": 20,
+                  "x-order": 21,
                   "type": "string",
                   "format": "date-time",
                   "x-go-type-skip-optional-pointer": true

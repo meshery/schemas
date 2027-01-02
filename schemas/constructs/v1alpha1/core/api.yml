@@ -870,6 +870,44 @@ components:
           minLength: 1
           description: The sentence the caller is shown.
 
+    # The body of the 404 a Meshery Cloud workspace or environment read
+    # answers when it names an organization the caller may not act in. Echo's
+    # default error handler writes it, so the key is `message`, not the
+    # MeshkitError `error`. Mirror of v1beta2/core (TestOrganizationNotFoundIsDeclared pins it).
+    OrganizationNotFoundError:
+      type: object
+      description: >-
+        Organization not found. The organization the request names does not
+        exist, or the caller is neither a live member of it nor a holder of
+        View All Organizations. Nothing was read.
+      required:
+        - message
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: The sentence the caller is shown, "Organization not found".
+
+    # The body of the 403 a Meshery Cloud workspace or environment read
+    # answers when its orgId is the "all" scope and the caller does not hold
+    # View All Organizations. Echo's default error handler writes it, so the
+    # key is `message`, not the MeshkitError `error`. Mirror of v1beta2/core
+    # (TestAllOrganizationsScopeRefusalIsDeclared pins it).
+    AllOrganizationsScopeRefusedError:
+      type: object
+      description: >-
+        Forbidden. The request named the "all" organization scope, which only
+        a holder of View All Organizations may use. Nothing was read.
+      required:
+        - message
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: The sentence the caller is shown.
+
     # The body of a call that needs an acting organization, where the caller
     # named none and more than one of the caller's live organizations qualifies.
     # Its code is a contract value, not a MeshKit code, so it is a small body of

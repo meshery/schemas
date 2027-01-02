@@ -69,7 +69,7 @@ account which figures a profile left unread will lose, and by when; see
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
-The figures of a GitHub repository, profile and comment, a GitHub release, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
+The figures of a GitHub repository, profile and comment, a GitHub release, a Hacker News user, a Slack channel, Bluesky post views and Instagram, and the figures LinkedIn's API adds:
 
 | Subject | Figures (key, kind) |
 | --- | --- |
@@ -84,6 +84,14 @@ The figures of a GitHub repository, profile and comment, a GitHub release, a Hac
 | Bluesky post (`bluesky`, both subject kinds, `activity`) | `views` (cumulative), which Bluesky calls approximate |
 | Instagram account (`instagram`, both subject kinds, `account`) | `followers` (stock), `views` and `totalInteractions` (flow), `reach` and `accountsEngaged` (window) |
 | Instagram media (`instagram`, both subject kinds, `activity`) | `reach` (window), `views`, `likes`, `comments`, `shares`, `bookmarks` (Instagram's saves), `totalInteractions` (cumulative) |
+| LinkedIn page, added figures (`linkedin`, `page`, `account`) | `pageViews` (flow), `uniqueVisitors` (window, the distinct members who viewed the page, a key GitHub also uses for its own rows), `premiumButtonClicks` (flow) |
+| LinkedIn profile, added figures (`linkedin`, `profile`, `account`) | `profileViewsFromPosts`, `sends` and `clicks` (flow; `clicks` is the member's link clicks, the key a page's own rows use) |
+| LinkedIn page post, added figure (`linkedin`, `page`, `activity`) | `uniqueImpressions` (window, the key the page's own rows already use) |
+
+LinkedIn's other rows for a page and a profile, at account and activity scope,
+are the ones the catalog already held (followers, impressions, clicks,
+reactions, comments, reposts, engagement rates, `reach`, `bookmarks` and the
+rest); the figures above are what its API reports beyond them.
 
 Each platform keeps its own figure: `stars`, `karma` and `members` never share the
 `followers` key, so a chart never mixes a level of stars with a count of
@@ -160,7 +168,7 @@ ID and `<channel>` the channel ID. A repository's `displayName` is its
 ## Writes
 
 Every write takes a batch, writes all of it or none, answers 400 for a row named
-twice, and needs a live member of the session organization, as ledger writes do.
+twice (for activities, two rows that name one stored row, through a `platformRef` or an alias, count as named twice), and needs a live member of the session organization, as ledger writes do.
 The organization always comes from the session.
 
 - **Subjects** upsert by (`platform`, `kind`, `externalRef`). Deleting a subject
@@ -236,6 +244,22 @@ lets a read show and never limits a write.
 | Instagram | `instagram:media:<id>` |
 | GitHub comment | `github:comment:<repository id>:<comment id>`, kind `comment` |
 
+A post a platform names more than one way is one row. `platformRefAliases` on
+an activity holds the post's other addresses, in the same forms, and a read by
+`platformRef` finds the row by its `platformRef` or any alias. A LinkedIn post
+holds the address written first as `platformRef` (`urn:li:activity:<id>`,
+`urn:li:share:<id>` or `urn:li:ugcPost:<id>`) and its other addresses as aliases, so a
+collector that knows the post by any of them writes and reads the same row. The
+addresses of a post only accumulate: a write adds every address it carries other than
+the stored `platformRef`, its `platformRef` too when the row was matched through an
+alias, and removes none, and a write whose addresses match two stored activities of the
+subject joins them in the same transaction. Every matched row joins the oldest by `createdAt`, which is kept
+with its `id` and `platformRef`. A reading date both rows hold keeps one reading under the `readAt`
+rule above (the newer `readAt` wins); the other readings and every address move onto the kept row,
+which keeps its own fields and takes the others' only where its own are empty. Its `latestValues` and
+`latestReadingDate` are recomputed from the readings it then holds, and the other rows are deleted. A write or a join that would leave a row with more than 8 aliases answers `400` and writes nothing. A write that names its
+own `platformRef` among its aliases answers `409`. The field is generic and no platform needs it.
+
 `<repository id>`, `<release id>` and `<comment id>` are GitHub's numeric IDs, which survive a
 rename or a transfer of the repository, and `<id>` is the media's Instagram ID. A
 `<comment id>` is the ID of the comment on an issue or pull request that Blowhorn posted.
@@ -295,6 +319,9 @@ readings:
 | An Instagram account's figures | `instagram` / `page` or `profile` | One `upsertMetricDaily` row a day |
 | An Instagram media's figures | The account's subject | `upsertActivities` with `kind` `post`, then a reading |
 | A Bluesky post's `views` | `bluesky` / `page` or `profile` | `upsertActivities` with `kind` `post`, then a reading |
+| A LinkedIn page's `pageViews`, `uniqueVisitors` and `premiumButtonClicks` | `linkedin` / `page`, `externalRef` `urn:li:organization:<id>` | One `upsertMetricDaily` row a day |
+| A LinkedIn profile's `profileViewsFromPosts`, `sends` and `clicks` | `linkedin` / `profile` | One `upsertMetricDaily` row a day |
+| A LinkedIn page post's `uniqueImpressions` | The page's subject | `upsertActivities` with `kind` `post`, then a reading |
 
 `schemas/constructs/v1beta3/metric_definition/write_examples.json`, embedded in
 the Go module and read with `metric_definition.WriteExamples()`, holds
@@ -400,6 +427,14 @@ Rules:
   carry no `historyWindow`. Subjects and definitions are not dated.
 - The hosted MCP tools and the CLI use the same reads, so they get the same
   window.
+
+Six reads are held to the same plan floor but carry no `historyWindow`:
+`listFollowerHistory`, `listActivityMetrics`, `listFollowerMetrics`,
+`listContentMetrics`, `listFollowerDemographics` and `getActivityResult`. Each
+returns no reading older than the plan's history days, as the five reads above
+do, and `getActivityResult` counts a reading older than that floor as not
+collected. Their responses have no `historyWindow` beside the rows, so a client
+cannot read `days` or `earliestShown` from them.
 
 ## Take-out
 

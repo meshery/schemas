@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all environments
-         * @description Gets the environments of the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is not a UUID, is answered 400 and lists nothing. Returns 403 (`MeshkitError403`) if the caller is not a live member of that organization (uniform whether the organization exists or not). Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt.
+         * @description Gets the environments of the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is neither a UUID nor `all`, is answered 400 and lists nothing. Returns 404 (`OrganizationNotFound`) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization, or every organization at once with `orgId=all`. A 403 is never a membership refusal. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError` body answers `orgId=all` from a caller who does not hold View All Organizations.
          */
         get: operations["getEnvironments"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get environment by ID
-         * @description Gets an environment by its ID within the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is not a UUID, is answered 400. Returns 403 (`MeshkitError403`) if the caller is not a live member of that organization (uniform whether the organization exists or not). Membership may be direct, through a live team, or through the Provider Organization. Provider admins and the existing all-organizations key path are exempt. For a live member, an environment outside that organization answers the same 404 as an unknown one.
+         * @description Gets an environment by its ID within the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is neither a UUID nor `all`, is answered 400. Returns 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, an environment outside that organization answers the same plain-text 404 as an unknown one. With `orgId=all` a holder of View All Organizations reads the environment in any organization. A 403 is never a membership refusal. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError` body answers `orgId=all` from a caller who does not hold View All Organizations.
          */
         get: operations["getEnvironmentById"];
         /** Update an environment */
@@ -731,8 +731,8 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Forbidden */
-        MeshkitError403: {
+        /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
+        PermissionOrAllOrganizationsScopeRefused: {
             headers: {
                 [name: string]: unknown;
             };
@@ -774,7 +774,35 @@ export interface components {
                         /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                         upgradeRoles: string[];
                     };
+                } | {
+                    /** @description The sentence the caller is shown. */
+                    message: string;
                 };
+            };
+        };
+        /** @description Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body. */
+        OrganizationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown, "Organization not found". */
+                    message: string;
+                };
+            };
+        };
+        /** @description Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization. */
+        OrganizationOrResourceNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @description The sentence the caller is shown, "Organization not found". */
+                    message: string;
+                };
+                "text/plain": string;
             };
         };
         /** @description Expired or missing session, or insufficient privilege */
@@ -840,7 +868,7 @@ export interface components {
          * @description Get responses by pagesize. Deprecated alias of pageSize.
          */
         pagesize: number;
-        /** @description User's organization ID */
+        /** @description Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
         orgIdQuery: string;
     };
     requestBodies: {
@@ -891,7 +919,7 @@ export interface operations {
                  * @description Get responses by pagesize. Deprecated alias of pageSize.
                  */
                 pagesize?: number;
-                /** @description User's organization ID */
+                /** @description Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
                 orgId: string;
                 /** @description Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see environments with a privileged purpose receives an empty page for purpose=administrative or purpose=model-provider. */
                 purpose?: "user" | "administrative" | "model-provider";
@@ -1038,7 +1066,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1081,6 +1109,21 @@ export interface operations {
                             /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                             upgradeRoles: string[];
                         };
+                    } | {
+                        /** @description The sentence the caller is shown. */
+                        message: string;
+                    };
+                };
+            };
+            /** @description Organization not found - the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it (directly, through a live team, or through the Provider Organization) nor a holder of View All Organizations. Both cases answer this same body. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown, "Organization not found". */
+                        message: string;
                     };
                 };
             };
@@ -1269,7 +1312,7 @@ export interface operations {
     getEnvironmentById: {
         parameters: {
             query: {
-                /** @description User's organization ID */
+                /** @description Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
                 orgId: string;
             };
             header?: never;
@@ -1417,7 +1460,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1460,15 +1503,22 @@ export interface operations {
                             /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                             upgradeRoles: string[];
                         };
+                    } | {
+                        /** @description The sentence the caller is shown. */
+                        message: string;
                     };
                 };
             };
-            /** @description Result not found */
+            /** @description Not found. An `application/json` body (`OrganizationNotFoundError`) means the organization the request names in `X-Current-Orgid` or `orgId` does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. A `text/plain` body means the resource in the path is unknown or outside that organization. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        /** @description The sentence the caller is shown, "Organization not found". */
+                        message: string;
+                    };
                     "text/plain": string;
                 };
             };

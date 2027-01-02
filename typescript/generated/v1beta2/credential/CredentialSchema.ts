@@ -62,7 +62,7 @@ const CredentialSchema: Record<string, unknown> = {
             "name": "X-Current-Orgid",
             "in": "header",
             "required": false,
-            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+            "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
             "schema": {
               "type": "string",
               "minLength": 36,
@@ -206,7 +206,7 @@ const CredentialSchema: Record<string, unknown> = {
                           },
                           "secret": {
                             "type": "object",
-                            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                             "x-order": 6,
                             "x-go-type": "core.Map",
                             "x-go-type-import": {
@@ -680,7 +680,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -1169,7 +1169,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -1800,7 +1800,7 @@ const CredentialSchema: Record<string, unknown> = {
         ],
         "summary": "Get credential by ID",
         "operationId": "getCredentialById",
-        "description": "Retrieves a specific credential by its ID. A credential of type `youtube-oauth` is held by the account service and never returned: it answers `404`, as for a credential the caller may not read. Meshery Cloud does not serve that 404 yet (layer5io/meshery-cloud#6856).\n",
+        "description": "Retrieves a specific credential by its ID. A credential of type `youtube-oauth` is held by the account service and never returned: it answers `404`, as for a credential the caller may not read. Meshery Cloud does not serve that 404 yet (layer5io/meshery-cloud#6856). A `linkedin-oauth` credential is read without `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest`, which the server keeps for itself.\n",
         "parameters": [
           {
             "name": "credentialId",
@@ -1897,7 +1897,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -2229,7 +2229,7 @@ const CredentialSchema: Record<string, unknown> = {
                     },
                     "secret": {
                       "type": "object",
-                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                      "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                       "x-order": 6,
                       "x-go-type": "core.Map",
                       "x-go-type-import": {
@@ -2937,7 +2937,7 @@ const CredentialSchema: Record<string, unknown> = {
         "name": "X-Current-Orgid",
         "in": "header",
         "required": false,
-        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives the same 404 as an unknown resource. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
+        "description": "Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector.",
         "schema": {
           "type": "string",
           "minLength": 36,
@@ -3094,7 +3094,7 @@ const CredentialSchema: Record<string, unknown> = {
           },
           "secret": {
             "type": "object",
-            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+            "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
             "x-order": 6,
             "x-go-type": "core.Map",
             "x-go-type-import": {
@@ -3155,7 +3155,7 @@ const CredentialSchema: Record<string, unknown> = {
       },
       "ManagedCredentialType": {
         "type": "string",
-        "description": "The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `linkedin-oauth` holds the `LinkedInCredential` of a `linkedin` connection of sub-type `oauth` (v1beta3 `connection`). Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` and `youtube-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856). `youtube-oauth` holds the account-held YouTube sign-in of a `youtube` connection of sub-type `oauth` (`HeldSignInCredential` in `v1beta3/connection`): no YouTube operation returns its refresh token. Planned and not yet served (layer5io/meshery-cloud#6856): `getCredentialById` answers `404` for it. `handleYouTubeCallback` ships after or with the save, update and delete refusals, that `404`, the list omission and the transfer refusal, never before. A connection kind whose sign-in flow stores a credential adds its type here.",
+        "description": "The credential types Meshery Cloud reserves for credentials it writes itself through a connection kind's sign-in flow. A credential of one of these types is a managed credential: `saveUserCredential`, `updateUserCredential` and `deleteUserCredential` refuse it with a 409. Planned and not yet served (layer5io/meshery-cloud#6856): `transferCredentialOwnership` refuses it with a 409 and `getUserCredentials` returns it without its `secret`. `gdrive-oauth` holds the Google Drive tokens of a `gdrive` connection. `linkedin-oauth` holds the `LinkedInCredential` of a `linkedin` connection of sub-type `oauth` (v1beta3 `connection`). Meshery Cloud refuses only `gdrive-oauth` on save, update and delete today; refusing `linkedin-oauth` and `youtube-oauth` there is planned and not yet served (layer5io/meshery-cloud#6856). `linkedin-oauth`'s `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are kept for the server and no read of `getCredentialById` or `getUserCredentials` returns them. `youtube-oauth` holds the account-held YouTube sign-in of a `youtube` connection of sub-type `oauth` (`HeldSignInCredential` in `v1beta3/connection`): no YouTube operation returns its refresh token. Planned and not yet served (layer5io/meshery-cloud#6856): `getCredentialById` answers `404` for it. `handleYouTubeCallback` ships after or with the save, update and delete refusals, that `404`, the list omission and the transfer refusal, never before. A connection kind whose sign-in flow stores a credential adds its type here.",
         "enum": [
           "gdrive-oauth",
           "linkedin-oauth",
@@ -3334,7 +3334,7 @@ const CredentialSchema: Record<string, unknown> = {
                 },
                 "secret": {
                   "type": "object",
-                  "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
+                  "description": "Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential.",
                   "x-order": 6,
                   "x-go-type": "core.Map",
                   "x-go-type-import": {

@@ -60,6 +60,14 @@ test("--dry leaves files alone", () => {
   assert.equal(output, "ViewDesign\n");
 });
 
+for (const flags of [["--dry-run"], ["--ext", "ts"], ["extra.json"], ["--path"], ["--path", "--dry"]]) {
+  test(`rejects ${flags.join(" ")} without changing files`, () => {
+    const { status, output } = run("ViewDesign\n", [rename("ViewDesign", "ReadDesign")], ...flags);
+    assert.equal(status, 1);
+    assert.equal(output, "ViewDesign\n");
+  });
+}
+
 // Runs the script over a tree prepared by `setup`, then lets `check` inspect it.
 function runTree(setup, updated, check) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apply-permissions-"));

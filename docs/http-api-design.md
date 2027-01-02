@@ -98,16 +98,25 @@ the `400`, `404` and `500` bodies of `deleteInvitation`, the `400`, `404` and `5
 Cloud's RTK clients JSON-parse error bodies, so a `text/plain` refusal surfaced as a
 `PARSING_ERROR`. The rest were new responses: the connection `409`, the `getEventsAggregate` `403`,
 the `deleteInvitation` `403`, the `assignBadges` `403` and `409`, the `403` (`MeshkitError403`)
-responses of `getEnvironments` and `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta1`
-`getWorkspaces` and `getWorkspaceById` (on the workspace reads a restricted-token or
-all-organizations refusal, not the membership answer), and the MeshKit refusals of the new `v1beta3/github` operations.
-On `getEnvironments` and `getEnvironmentById`, `MeshkitError403` is returned uniformly whether the
-organization exists or not when the caller is not a live member. On `getWorkspaces` and
-`getWorkspaceById`, such a caller receives `404`, the same answer as an organization that does not
-exist (Meshery Cloud's acting-organization check), and their `403` remains the refusal of a
-restricted token or of the all-organizations scope. On all four, direct, live-team, or Provider
-Organization membership satisfies it, and provider admins and the existing all-organizations key
-path are exempt. Deprecated `v1beta1/workspace` declares no `orgId` or
+responses of `v1beta1` `getWorkspaces` and `getWorkspaceById`, and the MeshKit refusals of the new `v1beta3/github` operations.
+On `getWorkspaces`, `getWorkspaceById`, `getEnvironments`, and `getEnvironmentById` (`v1beta1` and
+`v1beta3`), an organization the request names that does not exist, or that the caller is not a live
+member of, answers `404` with the `OrganizationNotFoundError` body, `{"message": "Organization not
+found"}` as `application/json`, which Meshery Cloud writes through echo's default error handler
+(direct, live-team, or Provider Organization membership satisfies it; a holder of View All
+Organizations may name any organization). The list reads reference `OrganizationNotFound`. The by-id
+reads reference `OrganizationOrResourceNotFound`, which carries that JSON body beside the
+`text/plain` body of an unknown workspace or environment. A `403` on these reads is never a
+membership refusal. `getWorkspaceById` and `v1beta1` `getWorkspaces`, which take no `orgId`, declare
+`MeshkitError403` for a permission refusal, such as a keychain-scoped token without View Workspace.
+`getEnvironments`, `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta3` `getWorkspaces` take
+an `orgId` that may be `all`, the scope of every organization, which only a holder of View All
+Organizations may send. They declare `PermissionOrAllOrganizationsScopeRefused`, whose
+`application/json` body is one of two: the `MeshkitError` of a credential that may not make the call,
+such as a keychain-scoped token, or the `AllOrganizationsScopeRefusedError` body, `{"message":
+"user <email> lacks the permission to operate across all organizations"}`, which Meshery Cloud writes
+through echo's default error handler for `orgId=all` from anyone else. The `v1beta3` `orgId` of these
+reads is a UUID or the literal `all` (a `pattern`, not `format: uuid`). Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
 `getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
 parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
@@ -444,9 +453,9 @@ connection. This is Meshery Cloud behavior.
 `disconnectLinkedIn`. The authorize and callback operations behave as the Drive
 ones do: a single-use state bound to the user, organization and host, a sealed
 same-site `returnTo`, and a `302` to the return path with the
-`LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
-this application, so Cloud holds the client secret and exchanges the code
-itself. A client with no browser session uses a connect address, as below.
+`LinkedInCallbackLanding` keys. LinkedIn offers no PKCE, so Cloud holds the
+client secret and exchanges the code itself, and keeps any refresh token LinkedIn
+issues. A client with no browser session uses a connect address, as below.
 `disconnectLinkedIn` takes an optional `expectedFingerprint` so a retried call
 cannot end a sign-in made after it. See
 [`linkedin-connection-contract.md`](linkedin-connection-contract.md#disconnecting-one-sign-in).
@@ -469,10 +478,19 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
   account and organization that will receive the LinkedIn account, with a
   Continue button. Nothing goes to LinkedIn before Continue.
 - LinkedIn's return needs no session for such an attempt. Cloud stores the
-  credential on the registered connection, or on the user's existing `oauth`
-  connection for that LinkedIn member (removing the unfinished one), and shows its
+  credential on the connection the placeholder's `metadata.connectionId` names, else
+  on the registered connection, or on the user's existing `oauth` connection for that
+  LinkedIn member (removing the unfinished one only when the credential lands on a connection other than
+  the registered one), and shows its
   own result page instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the credential.
+- The placeholder may carry `metadata.requestedGrants` (what the connect address
+  requests, else the grants the named connection holds, else `posting`, because only a posting sign-in fills a connection that holds no credential; the grants it held when it was disconnected stay in `metadata.lastGrants` for the client to name afterwards; an empty, repeated or unknown value is a `400`) and
+  `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
+  widening lands on the connection the person has. A placeholder whose grants include
+  `ownFigures` or `pages` must name a connection that holds a credential carrying a
+  `memberEmailDigest` (a disconnected connection holds none until a posting sign-in fills it); otherwise it is a `409`,
+  because the sign-in could not be stored.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails or is abandoned.

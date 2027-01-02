@@ -203,6 +203,12 @@ const (
 	Uppercase StylesTextTransform = "uppercase"
 )
 
+// AllOrganizationsScopeRefusedError Forbidden. The request named the "all" organization scope, which only a holder of View All Organizations may use. Nothing was read.
+type AllOrganizationsScopeRefusedError struct {
+	// Message The sentence the caller is shown.
+	Message string `json:"message" yaml:"message"`
+}
+
 // Endpoint defines model for Endpoint.
 type Endpoint = Text
 
@@ -262,6 +268,12 @@ type NonResolvedAlias struct {
 
 	// RelationshipId A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	RelationshipId Uuid `json:"relationship_id" yaml:"relationship_id"`
+}
+
+// OrganizationNotFoundError Organization not found. The organization the request names does not exist, or the caller is neither a live member of it nor a holder of View All Organizations. Nothing was read.
+type OrganizationNotFoundError struct {
+	// Message The sentence the caller is shown, "Organization not found".
+	Message string `json:"message" yaml:"message"`
 }
 
 // OrganizationSelectionChoice An organization the call could act in. Same fields as AvailableOrganization.
