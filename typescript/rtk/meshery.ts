@@ -13852,7 +13852,7 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     orgOwner?: string;
     /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
     type: string;
-    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
     secret?: object;
     /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
     fingerprint?: string;
@@ -13895,7 +13895,7 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -13935,7 +13935,7 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -13980,7 +13980,7 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;

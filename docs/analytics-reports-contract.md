@@ -161,7 +161,7 @@ catalog's value for a platform that states no limit. The catalog values are:
 | GitHub `visits`, `clones`, `uniqueVisitors`, `uniqueCloners` | 14 |
 | Instagram account figures reported per day | 30 |
 | X post `views`, `clicks`, `bookmarks` (non-public figures) | 30 |
-| LinkedIn daily flows, `uniqueImpressions` and `engagementRate*` | 365 |
+| LinkedIn daily flows, and its account-level `uniqueImpressions`, `uniqueVisitors` and `engagementRate*` | 365 |
 | GitHub flows from timestamped events, YouTube daily flows | 3650 |
 | GitHub `referrers` and `popularPaths` (current 14 day top lists with no per day series), levels, running totals, 30 day windows and other post figures | 0 |
 

@@ -1544,6 +1544,8 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
           url: `/api/integrations/linkedin/authorize`,
           params: {
             returnTo: queryArg?.returnTo,
+            grants: queryArg?.grants,
+            connectionId: queryArg?.connectionId,
           },
         }),
         providesTags: ["Connection_API_linkedin"],
@@ -5028,7 +5030,7 @@ export type GetUserCredentialsApiResponse = /** status 200 Credentials response 
     orgOwner?: string;
     /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
     type: string;
-    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+    /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
     secret?: object;
     /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
     fingerprint?: string;
@@ -5071,7 +5073,7 @@ export type SaveUserCredentialApiResponse = /** status 201 Credential saved */ {
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -5111,7 +5113,7 @@ export type UpdateUserCredentialApiResponse = /** status 200 Credential updated 
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -5156,7 +5158,7 @@ export type GetCredentialByIdApiResponse = /** status 200 Credential response */
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -5182,7 +5184,7 @@ export type TransferCredentialOwnershipApiResponse = /** status 200 Credential o
   orgOwner?: string;
   /** Credential type (e.g. token, basic, AWS). A value of `ManagedCredentialType` marks a managed credential. */
   type: string;
-  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
+  /** Key-value pairs containing the sensitive credential data. `getCredentialById` returns it to a caller who may read the credential, except that a `linkedin-oauth` credential's `refreshToken`, `refreshTokenExpiresAt` and `memberEmailDigest` are never returned by any read. Planned and not yet served (layer5io/meshery-cloud#6856): `getUserCredentials` omits it for a managed credential. Today the list returns it for every credential. */
   secret?: object;
   /** Opaque version marker of the credential's `type` and `secret`, computed by the server and changed by every write that changes either. Send it back as `expectedFingerprint` on `updateUserCredential` to make the write conditional. Clients compare it for equality only and never interpret it. */
   fingerprint?: string;
@@ -12712,6 +12714,8 @@ export type ListActivitiesApiResponse = /** status 200 A page of activities */ {
     subjectId: string;
     /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
+    /** Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing. */
+    platformRefAliases?: string[];
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
@@ -12787,7 +12791,7 @@ export type ListActivitiesApiArg = {
   kind?: "post" | "video" | "submission" | "comment" | "release";
   /** Only activities this content item posted. */
   contentItemId?: string;
-  /** Only the activity with this identifier on its platform. */
+  /** Only the activity with this identifier on its platform: the one whose `platformRef` or one of whose `platformRefAliases` it is. */
   platformRef?: string;
   /** Only rows published on or after this day (inclusive); a day is a UTC calendar day. */
   since?: string;
@@ -12813,6 +12817,8 @@ export type UpsertActivitiesApiResponse = /** status 200 The stored activities *
     subjectId: string;
     /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
+    /** Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing. */
+    platformRefAliases?: string[];
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
@@ -12859,6 +12865,8 @@ export type UpsertActivitiesApiArg = {
       subjectId: string;
       /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
       platformRef: string;
+      /** Other identifiers of the same post, each in the form of `platformRef` and never `platformRef` itself. The addresses of a post only accumulate: the stored row keeps its `platformRef` and every alias it has, and gains every address of the write other than the stored `platformRef`, the write's aliases and, when the row was matched through an alias, the write's own `platformRef`. A write cannot remove one. */
+      platformRefAliases?: string[];
       /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
       kind: "post" | "video" | "submission" | "comment" | "release";
       /** When the activity was published; null when the source does not say. */
@@ -13841,6 +13849,8 @@ export type ListAnalyticsTakeOutApiResponse = /** status 200 A page of one table
     subjectId: string;
     /** The post's identifier on its platform: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>`, `at://<did>/app.bsky.feed.post/<rkey>`, `x:status:<id>`, `hn:item:<id>`, `slack:message:<team>:<channel>:<ts>`, `instagram:media:<id>`, `github:comment:<repository id>:<comment id>` or, for a release, `github:release:<repository id>:<release id>`. */
     platformRef: string;
+    /** Other identifiers of the same post on its platform, each in the form of `platformRef`, so a post one platform names two ways is one row found by either. The first address stored stays `platformRef`; a LinkedIn post first written with its `urn:li:share:<id>` address keeps it and holds a `urn:li:activity:<id>` address that arrives later here. Never repeats `platformRef`. Empty when the post has no other address. Holds at most 8: a write or a join that would leave a row with more answers 400 and writes nothing. */
+    platformRefAliases?: string[];
     /** What the activity is. A message is a `post`; a published release of a repository is a `release`. */
     kind: "post" | "video" | "submission" | "comment" | "release";
     /** When the activity was published; null when the source does not say. */
@@ -18212,6 +18222,10 @@ export type StartLinkedInAuthorizationApiResponse = unknown;
 export type StartLinkedInAuthorizationApiArg = {
   /** Same-site path, with any query of its own, that the browser returns to with the outcome. When it is absent, or the server refuses it as unsafe (for example another site, a sign-in page or a static image), the browser returns to `/spaces/integrations`. */
   returnTo?: string;
+  /** The grants to request, a comma separated list of `LinkedInGrant` values, each at most once (`grants=posting,ownFigures`). The request asks LinkedIn for the union of their permissions, plus `openid`, `profile` and `email` when `posting` alone is requested, else `r_basicprofile`, and nothing else. When absent it is the grants the connection named by `connectionId` holds, else `posting`: a disconnected connection is filled again by a posting sign-in first, and `metadata.lastGrants` lists what to widen to. An empty list, a repeated value or an unknown value is reported as `linkedinError=grants-invalid`. A request for `ownFigures` or `pages` that names no connection, or one holding no credential that carries a `memberEmailDigest`, as a disconnected connection does, is refused before any redirect with `linkedinError=account-identity`. */
+  grants?: ("posting" | "ownFigures" | "pages")[];
+  /** The caller's own `linkedin` connection of sub-type `oauth` this authorization is for, so the callback stores the new credential on it and the person keeps one connection. Absent for a first connection. */
+  connectionId?: string;
 };
 export type HandleLinkedInCallbackApiResponse = unknown;
 export type HandleLinkedInCallbackApiArg = {

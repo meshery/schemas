@@ -453,9 +453,9 @@ connection. This is Meshery Cloud behavior.
 `disconnectLinkedIn`. The authorize and callback operations behave as the Drive
 ones do: a single-use state bound to the user, organization and host, a sealed
 same-site `returnTo`, and a `302` to the return path with the
-`LinkedInCallbackLanding` keys. LinkedIn issues no refresh token and no PKCE to
-this application, so Cloud holds the client secret and exchanges the code
-itself. A client with no browser session uses a connect address, as below.
+`LinkedInCallbackLanding` keys. LinkedIn offers no PKCE, so Cloud holds the
+client secret and exchanges the code itself, and keeps any refresh token LinkedIn
+issues. A client with no browser session uses a connect address, as below.
 `disconnectLinkedIn` takes an optional `expectedFingerprint` so a retried call
 cannot end a sign-in made after it. See
 [`linkedin-connection-contract.md`](linkedin-connection-contract.md#disconnecting-one-sign-in).
@@ -478,10 +478,19 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
   account and organization that will receive the LinkedIn account, with a
   Continue button. Nothing goes to LinkedIn before Continue.
 - LinkedIn's return needs no session for such an attempt. Cloud stores the
-  credential on the registered connection, or on the user's existing `oauth`
-  connection for that LinkedIn member (removing the unfinished one), and shows its
+  credential on the connection the placeholder's `metadata.connectionId` names, else
+  on the registered connection, or on the user's existing `oauth` connection for that
+  LinkedIn member (removing the unfinished one only when the credential lands on a connection other than
+  the registered one), and shows its
   own result page instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the credential.
+- The placeholder may carry `metadata.requestedGrants` (what the connect address
+  requests, else the grants the named connection holds, else `posting`, because only a posting sign-in fills a connection that holds no credential; the grants it held when it was disconnected stay in `metadata.lastGrants` for the client to name afterwards; an empty, repeated or unknown value is a `400`) and
+  `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
+  widening lands on the connection the person has. A placeholder whose grants include
+  `ownFigures` or `pages` must name a connection that holds a credential carrying a
+  `memberEmailDigest` (a disconnected connection holds none until a posting sign-in fills it); otherwise it is a `409`,
+  because the sign-in could not be stored.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also
   removes it when the attempt fails or is abandoned.
