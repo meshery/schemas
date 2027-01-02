@@ -4696,6 +4696,16 @@ components:
           format: date-time
           description: When the server last checked with the provider that the consent still holds.
           x-order: 5
+        googleAccountKey:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            The lowercase hex SHA-256 of the Google account id (`sub`) the
+            grant belongs to, written with the refresh token in the same
+            statement. The revoke rule reads this copy, not the connection's
+            `metadata.googleAccountKey`. Absent on a sign-in stored before the
+            key existed, until it connects again.
+          x-order: 6
     HeldSignInConnectionMetadata:
       type: object
       additionalProperties: true
@@ -4749,8 +4759,9 @@ components:
             the raw account id is never stored. Connections with the same key
             share one Google grant, which Google revokes as a whole, so a
             disconnect revokes at Google only when no other live connection
-            holds the same key. Absent on a connection stored before the key
-            existed, until it connects again.
+            holds the same key. This copy is not read by the revoke rule, which
+            reads the credential's `secret.googleAccountKey`. Absent on a
+            connection stored before the key existed, until it connects again.
     HeldSignInDisconnectedReason:
       type: string
       description: >-

@@ -14,7 +14,7 @@ which keeps working and which nothing here reads, replaces or deletes.
 | `kind` | `youtube` (a `Platform` value) |
 | `subType` | `oauth`, the only thing that tells it from a `youtube` connection of any other sub-type |
 | `credentialId` | the credential of type `youtube-oauth` holding a `HeldSignInCredential` |
-| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason`, `googleAccountKey` (the hex SHA-256 of the Google account id the grant belongs to); all server-written, so neither `updateConnection` nor `registerConnection` can set, change or drop them |
+| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason`, `googleAccountKey` (a copy of the hex SHA-256 of the Google account id the grant belongs to; the revoke rule reads the credential's `secret.googleAccountKey`); all server-written, so neither `updateConnection` nor `registerConnection` can set, change or drop them |
 | `status` | `connected`, or `disconnected` after `revokeYouTubeSignIn` or a lapsed consent; only the callback, the revoke, a consent check and a token request that finds the consent gone change it, never a heartbeat, silence or a `426` |
 
 An edit keeps the sign-in as stored when it writes: its `status`, its
@@ -99,6 +99,8 @@ token request) delete the credential and set `status` `disconnected` and
 `consentCheckedAt` are removed; `accountId`, `accountName` and `googleAccountKey` stay, so
 connecting again finds the same connection for that channel and its profile
 links. The callback removes `disconnectedReason`.
+
+A reconnect through another Google account revokes the old account's grant at Google, unless another live connection still holds it.
 
 Deleting a `connected` `youtube` `oauth` connection with `deleteConnection`
 ends the sign-in first, as `revokeYouTubeSignIn` does, then removes the
