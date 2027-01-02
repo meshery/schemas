@@ -19,6 +19,53 @@ const (
 	AnonymousSupportRequestScopeSupport    AnonymousSupportRequestScope = "Support"
 )
 
+// Defines values for PlatformDriftCaptureAction.
+const (
+	PlatformDriftCaptureActionCompose    PlatformDriftCaptureAction = "compose"
+	PlatformDriftCaptureActionLoginCheck PlatformDriftCaptureAction = "login_check"
+	PlatformDriftCaptureActionNavigate   PlatformDriftCaptureAction = "navigate"
+	PlatformDriftCaptureActionOther      PlatformDriftCaptureAction = "other"
+	PlatformDriftCaptureActionPostSubmit PlatformDriftCaptureAction = "post_submit"
+	PlatformDriftCaptureActionRead       PlatformDriftCaptureAction = "read"
+	PlatformDriftCaptureActionReadBack   PlatformDriftCaptureAction = "read_back"
+	PlatformDriftCaptureActionSubmit     PlatformDriftCaptureAction = "submit"
+)
+
+// Defines values for PlatformDriftCaptureCause.
+const (
+	PlatformDriftCaptureCauseAmbiguousLocator PlatformDriftCaptureCause = "ambiguous_locator"
+	PlatformDriftCaptureCauseClickedUnread    PlatformDriftCaptureCause = "clicked_unread"
+	PlatformDriftCaptureCauseLocatorMiss      PlatformDriftCaptureCause = "locator_miss"
+	PlatformDriftCaptureCauseLoginWall        PlatformDriftCaptureCause = "login_wall"
+	PlatformDriftCaptureCauseOther            PlatformDriftCaptureCause = "other"
+	PlatformDriftCaptureCauseReadBackMiss     PlatformDriftCaptureCause = "read_back_miss"
+	PlatformDriftCaptureCauseUnexpectedUrl    PlatformDriftCaptureCause = "unexpected_url"
+)
+
+// Defines values for PlatformDriftCaptureDriver.
+const (
+	PlatformDriftCaptureDriverCdp       PlatformDriftCaptureDriver = "cdp"
+	PlatformDriftCaptureDriverExtension PlatformDriftCaptureDriver = "extension"
+	PlatformDriftCaptureDriverUnknown   PlatformDriftCaptureDriver = "unknown"
+)
+
+// Defines values for PlatformDriftCaptureSchema.
+const (
+	PlatformDriftCaptureSchemaV1 PlatformDriftCaptureSchema = "blowhorn.platform-drift/v1"
+)
+
+// Defines values for PlatformDriftCaptureDomSnapshotFile.
+const (
+	PlatformDriftCaptureDomSnapshotFileDomSnapshotHtml PlatformDriftCaptureDomSnapshotFile = "dom-snapshot.html"
+)
+
+// Defines values for PlatformDriftCaptureRungMissMissKind.
+const (
+	PlatformDriftCaptureRungMissKindAbsent     PlatformDriftCaptureRungMissMissKind = "absent"
+	PlatformDriftCaptureRungMissKindGuarded    PlatformDriftCaptureRungMissMissKind = "guarded"
+	PlatformDriftCaptureRungMissKindUnreadable PlatformDriftCaptureRungMissMissKind = "unreadable"
+)
+
 // Defines values for SupportCaseCreatedState.
 const (
 	SupportCaseCreatedStateAwaitingPackage SupportCaseCreatedState = "awaiting-package"
@@ -110,6 +157,168 @@ type AnonymousSupportRequest struct {
 
 // AnonymousSupportRequestScope Category that best represents the nature of the inquiry.
 type AnonymousSupportRequestScope string
+
+// PlatformDriftCapture One sanitized platform-drift capture, the `drift.json` member of a platform-drift support package, beside the scrubbed `dom-snapshot.html` it describes. It records the platform, the action stage, the failure cause, the compile-time selector-file SHA-256, the engine, extension and browser versions, the redacted page URLs, title, status and redirect chain, the selector ladder trace and the DOM snapshot metadata, so engineers and automated remediation can reproduce and fix platform UI drift offline. No operation carries it: a posting client writes it into the package it uploads with uploadSupportCasePackage, and Cloud is to check the member against this schema once it adopts it. The object is closed.
+type PlatformDriftCapture struct {
+	// Action Action stage where the platform drift occurred.
+	Action PlatformDriftCaptureAction `json:"action" yaml:"action"`
+
+	// BrowserMajor Chrome or Chromium major version, when known.
+	BrowserMajor *int `json:"browserMajor,omitempty" yaml:"browserMajor,omitempty"`
+
+	// CapturedAt RFC 3339 UTC timestamp of when the drift was captured.
+	CapturedAt string `json:"capturedAt" yaml:"capturedAt"`
+
+	// Cause Category of the drift's cause.
+	Cause PlatformDriftCaptureCause `json:"cause" yaml:"cause"`
+
+	// Command Command that met the drift, for example `post`, `comment`, `connect` or `invite`. Absent when the client did not know it.
+	Command *string `json:"command,omitempty" yaml:"command,omitempty"`
+
+	// DomSnapshot Metadata of the scrubbed DOM snapshot stored beside `drift.json`; absent when the client captured no snapshot.
+	DomSnapshot *PlatformDriftCaptureDomSnapshot `json:"domSnapshot,omitempty" yaml:"domSnapshot,omitempty"`
+
+	// Driver Browser driver active during the run; `unknown` when it was neither the extension nor the Chrome DevTools Protocol.
+	Driver *PlatformDriftCaptureDriver `json:"driver,omitempty" yaml:"driver,omitempty"`
+
+	// EngineVersion Version of the engine that captured the drift.
+	EngineVersion string `json:"engineVersion" yaml:"engineVersion"`
+
+	// ExtensionVersion Version of the browser extension, when known.
+	ExtensionVersion *string `json:"extensionVersion,omitempty" yaml:"extensionVersion,omitempty"`
+
+	// Fingerprint Deterministic lowercase hex SHA-256 fingerprint of the drift, used for 24-hour local and Cloud issue deduplication. It is the value a case sends as `driftFingerprint`.
+	Fingerprint string `json:"fingerprint" yaml:"fingerprint"`
+
+	// LadderTrace The selector ladders the failing action walked, in order.
+	LadderTrace []PlatformDriftCaptureLadderTrace `json:"ladderTrace" yaml:"ladderTrace"`
+
+	// Os Operating system family.
+	Os *string `json:"os,omitempty" yaml:"os,omitempty"`
+
+	// Page The page the drift happened on, redacted. Only `redirectChain` is always present; the other fields are absent when the client could not read them.
+	Page PlatformDriftCapturePage `json:"page" yaml:"page"`
+
+	// Platform Platform identifier, for example `reddit`, `linkedin`, `x`, `bluesky`, `threads` or `instagram`.
+	Platform string `json:"platform" yaml:"platform"`
+
+	// Schema Fixed identifier of this document's format, `blowhorn.platform-drift/v1`.
+	Schema PlatformDriftCaptureSchema `json:"schema" yaml:"schema"`
+
+	// SelectorFileSha256 Lowercase hex SHA-256 of the platform's selector file as compiled into the engine, or `unavailable` when the engine has none for the platform.
+	SelectorFileSha256 string `json:"selectorFileSha256" yaml:"selectorFileSha256"`
+}
+
+// PlatformDriftCaptureAction Action stage where the platform drift occurred.
+type PlatformDriftCaptureAction string
+
+// PlatformDriftCaptureCause Category of the drift's cause.
+type PlatformDriftCaptureCause string
+
+// PlatformDriftCaptureDriver Browser driver active during the run; `unknown` when it was neither the extension nor the Chrome DevTools Protocol.
+type PlatformDriftCaptureDriver string
+
+// PlatformDriftCaptureSchema Fixed identifier of this document's format, `blowhorn.platform-drift/v1`.
+type PlatformDriftCaptureSchema string
+
+// PlatformDriftCaptureDomSnapshot Metadata of the scrubbed DOM snapshot stored beside `drift.json`; absent when the client captured no snapshot.
+type PlatformDriftCaptureDomSnapshot struct {
+	// Bytes Uncompressed size in bytes of `dom-snapshot.html`, at most 512 KiB (524288 bytes).
+	Bytes int `json:"bytes" yaml:"bytes"`
+
+	// File Archive member name of the scrubbed DOM snapshot, `dom-snapshot.html`.
+	File PlatformDriftCaptureDomSnapshotFile `json:"file" yaml:"file"`
+
+	// HtmlSha256 Lowercase hex SHA-256 of `dom-snapshot.html`.
+	HtmlSha256 *string `json:"htmlSha256,omitempty" yaml:"htmlSha256,omitempty"`
+
+	// RawBytes Uncompressed size in bytes of the page HTML before scrubbing.
+	RawBytes *int `json:"rawBytes,omitempty" yaml:"rawBytes,omitempty"`
+
+	// ReplacedCount Count of distinct personal or text tokens replaced while scrubbing.
+	ReplacedCount *int `json:"replacedCount,omitempty" yaml:"replacedCount,omitempty"`
+
+	// ScrubRules Name of the scrub rule profile applied, for example `strict-drift/v1`.
+	ScrubRules string `json:"scrubRules" yaml:"scrubRules"`
+
+	// Truncated True when the scrubbed HTML was cut to fit the 512 KiB cap.
+	Truncated bool `json:"truncated" yaml:"truncated"`
+}
+
+// PlatformDriftCaptureDomSnapshotFile Archive member name of the scrubbed DOM snapshot, `dom-snapshot.html`.
+type PlatformDriftCaptureDomSnapshotFile string
+
+// PlatformDriftCaptureLadderTrace One selector ladder the failing action walked.
+type PlatformDriftCaptureLadderTrace struct {
+	// ElementId Identifier of the ladder's element.
+	ElementId string `json:"elementId" yaml:"elementId"`
+
+	// ElementName Human-readable element name from the ladder definition.
+	ElementName *string `json:"elementName,omitempty" yaml:"elementName,omitempty"`
+
+	// FellBack True when the ladder matched past its first rung.
+	FellBack bool `json:"fellBack" yaml:"fellBack"`
+
+	// MatchedRung 1-based index of the rung that matched; absent when none did.
+	MatchedRung *int `json:"matchedRung,omitempty" yaml:"matchedRung,omitempty"`
+
+	// Misses The rungs that missed, in order.
+	Misses []PlatformDriftCaptureRungMiss `json:"misses" yaml:"misses"`
+
+	// TotalRungs Number of rungs in the ladder.
+	TotalRungs *int `json:"totalRungs,omitempty" yaml:"totalRungs,omitempty"`
+}
+
+// PlatformDriftCapturePage The page the drift happened on, redacted. Only `redirectChain` is always present; the other fields are absent when the client could not read them.
+type PlatformDriftCapturePage struct {
+	// NavigationStatus HTTP status of the current document's navigation, when available.
+	NavigationStatus *int `json:"navigationStatus,omitempty" yaml:"navigationStatus,omitempty"`
+
+	// RedirectChain Redacted URLs seen during the action, in order.
+	RedirectChain []string `json:"redirectChain" yaml:"redirectChain"`
+
+	// Title Redacted page title.
+	Title *string `json:"title,omitempty" yaml:"title,omitempty"`
+
+	// UrlAfter Redacted page URL after the failing action.
+	UrlAfter *string `json:"urlAfter,omitempty" yaml:"urlAfter,omitempty"`
+
+	// UrlAfterPath Normalized path pattern of `urlAfter`, the form the fingerprint is computed from.
+	UrlAfterPath *string `json:"urlAfterPath,omitempty" yaml:"urlAfterPath,omitempty"`
+
+	// UrlBefore Redacted page URL before the failing action, with query strings and user handles stripped.
+	UrlBefore *string `json:"urlBefore,omitempty" yaml:"urlBefore,omitempty"`
+}
+
+// PlatformDriftCaptureRungMiss One ladder rung that did not match.
+type PlatformDriftCaptureRungMiss struct {
+	// Checked Matches checked against guards.
+	Checked *int `json:"checked,omitempty" yaml:"checked,omitempty"`
+
+	// Description The rung's selector description.
+	Description string `json:"description" yaml:"description"`
+
+	// FailedGuards Guard failure summaries, for example `2 not visible`.
+	FailedGuards []string `json:"failedGuards" yaml:"failedGuards"`
+
+	// Matched DOM matches before guard checks, when counted.
+	Matched *int `json:"matched,omitempty" yaml:"matched,omitempty"`
+
+	// MissKind Why the rung missed: nothing matched (`absent`), matches failed a guard (`guarded`), or the page could not be read (`unreadable`).
+	MissKind PlatformDriftCaptureRungMissMissKind `json:"missKind" yaml:"missKind"`
+
+	// Position 1-based position of the rung that missed.
+	Position int `json:"position" yaml:"position"`
+
+	// Reason Redacted error message when `missKind` is `unreadable`.
+	Reason *string `json:"reason,omitempty" yaml:"reason,omitempty"`
+
+	// StrategyKind Strategy kind of the rung, for example `role`, `label`, `css`, `testid`, `text` or `xpath`.
+	StrategyKind string `json:"strategyKind" yaml:"strategyKind"`
+}
+
+// PlatformDriftCaptureRungMissMissKind Why the rung missed: nothing matched (`absent`), matches failed a guard (`guarded`), or the page could not be read (`unreadable`).
+type PlatformDriftCaptureRungMissMissKind string
 
 // SupportCaseCreated defines model for SupportCaseCreated.
 type SupportCaseCreated struct {
