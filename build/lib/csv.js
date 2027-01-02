@@ -37,8 +37,8 @@ function parseCSV(content, options = {}) {
  *   published links, /spreadsheets/d/e/<pubId>/pub, which are not sheet IDs)
  */
 function extractGoogleSheetId(url) {
-  const match = url.match(
-    /docs\.google\.com\/spreadsheets\/d\/(?!e\/)([a-zA-Z0-9_-]+)/,
+  const match = parseGoogleSheetsUrl(url)?.pathname.match(
+    /^\/spreadsheets\/d\/(?!e\/)([a-zA-Z0-9_-]+)(?:\/|$)/,
   );
   return match ? match[1] : null;
 }
@@ -73,7 +73,16 @@ function buildGoogleSheetsCsvUrl(sheetId, gid = null) {
  * @returns {boolean} True if string is a URL
  */
 function isUrl(str) {
-  return str.startsWith("http://") || str.startsWith("https://");
+  return /^https?:\/\//i.test(str);
+}
+
+function parseGoogleSheetsUrl(str) {
+  if (!isUrl(str)) return null;
+  const url = new URL(str);
+  return url.hostname === "docs.google.com" &&
+    /^\/spreadsheets(?:\/|$)/.test(url.pathname)
+    ? url
+    : null;
 }
 
 /**
@@ -82,7 +91,7 @@ function isUrl(str) {
  * @returns {boolean} True if string is a Google Sheets URL
  */
 function isGoogleSheetsUrl(str) {
-  return str.includes("docs.google.com/spreadsheets");
+  return parseGoogleSheetsUrl(str) !== null;
 }
 
 /**
@@ -97,7 +106,7 @@ function downloadUrl(url, options = {}) {
   const { maxRedirects = 5, timeout = 30000 } = options;
 
   return new Promise((resolve, reject) => {
-    const protocol = url.startsWith("https://") ? https : http;
+    const protocol = /^https:\/\//i.test(url) ? https : http;
 
     const request = protocol.get(url, { timeout }, (response) => {
       // Handle redirects
@@ -190,23 +199,27 @@ async function downloadGoogleSheet(urlOrId, options = {}) {
  * @returns {Promise<string>} CSV content
  */
 async function loadCSV(source, options = {}) {
-  // Published links (/spreadsheets/d/e/...) are already CSV URLs: download as-is.
-  if (isGoogleSheetsUrl(source) && extractGoogleSheetId(source)) {
-    return downloadGoogleSheet(source, options);
+  const sheet = parseGoogleSheetsUrl(source);
+  if (sheet) {
+    if (
+      !/^\/spreadsheets\/d\/e\/[a-zA-Z0-9_-]+\/pub$/.test(sheet.pathname) ||
+      sheet.searchParams.get("output") !== "csv"
+    ) {
+      return downloadGoogleSheet(source, options);
+    }
+
+    // A published link already selects its tab, so a different --gid cannot
+    // be applied to it. Fail loudly rather than read the wrong tab.
+    const urlGid = sheet.searchParams.get("gid");
+    if (options.gid != null && String(options.gid) !== urlGid) {
+      throw new Error(
+        `gid ${options.gid} does not match the published Google Sheets URL` +
+          `${urlGid ? ` (gid=${urlGid})` : ""}. Publish the tab you want and pass its URL instead.`,
+      );
+    }
   }
 
   if (isUrl(source)) {
-    // A published link already selects its tab, so a different --gid cannot
-    // be applied to it. Fail loudly rather than read the wrong tab.
-    if (isGoogleSheetsUrl(source) && options.gid) {
-      const urlGid = new URL(source).searchParams.get("gid");
-      if (String(options.gid) !== urlGid) {
-        throw new Error(
-          `gid ${options.gid} does not match the published Google Sheets URL` +
-            `${urlGid ? ` (gid=${urlGid})` : ""}. Publish the tab you want and pass its URL instead.`,
-        );
-      }
-    }
     logger.step(`Downloading CSV from: ${source}`);
     return downloadUrl(source);
   }
