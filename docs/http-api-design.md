@@ -114,7 +114,7 @@ View Workspace. `getEnvironments`, `getEnvironmentById` (`v1beta1` and `v1beta3`
 organization, which only a holder of View All Organizations may send. So do the organization-scoped
 identity reads whose path organization Meshery Cloud lets be `all`: `getUsersForOrg`, `getUserKeys`,
 `getTeams`, `getTeamById`, `listUsersNotInTeam`, `getAllRoles` and `getRoleKeychains` (`v1beta2`),
-through the `orgIdOrAll` path parameter and the `v1beta2/core` `OrganizationIdOrAll` schema. The
+through the `orgIdOrAll` path parameter and the `OrganizationIdOrAll` schema (`v1beta2/core`, mirrored in `v1alpha1/core`). The
 writes on the same paths keep a UUID `orgId`: a write names one organization. All these reads declare `PermissionOrAllOrganizationsScopeRefused`, whose
 `application/json` body is one of two: the `MeshkitError` of a credential that may not make the call,
 such as a keychain-scoped token, or the `AllOrganizationsScopeRefusedError` body, `{"message":
