@@ -157,6 +157,269 @@ func TestWalkSchemaConstraints_RecursesIntoAdditionalProperties(t *testing.T) {
 	}
 }
 
+func TestWalkSchemaConstraints_RecursesIntoNestedPropertiesAndItems(t *testing.T) {
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Container": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{
+						Type: &openapi3.Types{"object"},
+						Properties: openapi3.Schemas{
+							"meta": &openapi3.SchemaRef{
+								Value: &openapi3.Schema{
+									Type:        &openapi3.Types{"object"},
+									Description: "Metadata",
+									Properties: openapi3.Schemas{
+										"tag": &openapi3.SchemaRef{
+											Value: &openapi3.Schema{
+												Type:        &openapi3.Types{"string"},
+												Description: "Tag",
+											},
+										},
+									},
+								},
+							},
+							"entries": &openapi3.SchemaRef{
+								Value: &openapi3.Schema{
+									Type:        &openapi3.Types{"array"},
+									Description: "Entries",
+									Items: &openapi3.SchemaRef{
+										Value: &openapi3.Schema{
+											Type: &openapi3.Types{"object"},
+											Properties: openapi3.Schemas{
+												"count": &openapi3.SchemaRef{
+													Value: &openapi3.Schema{
+														Type:        &openapi3.Types{"integer"},
+														Description: "Count",
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
+	var foundNested, foundItems bool
+	for _, v := range vs {
+		if v.RuleNumber == 38 && contains(v.Message, "Container.meta") && contains(v.Message, "tag") {
+			foundNested = true
+		}
+		if v.RuleNumber == 39 && contains(v.Message, "Container.entries.items") && contains(v.Message, "count") {
+			foundItems = true
+		}
+	}
+	if !foundNested {
+		t.Errorf("expected Rule 38 violation for nested property Container.meta.tag; got %+v", vs)
+	}
+	if !foundItems {
+		t.Errorf("expected Rule 39 violation for array item property Container.entries.items.count; got %+v", vs)
+	}
+}
+
+func TestWalkSchemaConstraints_RecursesIntoCombiners(t *testing.T) {
+	makeBranch := func(propName string) *openapi3.SchemaRef {
+		return &openapi3.SchemaRef{
+			Value: &openapi3.Schema{
+				Type: &openapi3.Types{"object"},
+				Properties: openapi3.Schemas{
+					propName: &openapi3.SchemaRef{
+						Value: &openapi3.Schema{
+							Type:        &openapi3.Types{"string"},
+							Description: "Field",
+						},
+					},
+				},
+			},
+		}
+	}
+
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Combined": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{
+						Type:  &openapi3.Types{"object"},
+						AllOf: openapi3.SchemaRefs{makeBranch("allOfField")},
+						OneOf: openapi3.SchemaRefs{makeBranch("oneOfField")},
+						AnyOf: openapi3.SchemaRefs{makeBranch("anyOfField")},
+					},
+				},
+			},
+		},
+	}
+
+	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
+	found := map[string]bool{}
+	for _, v := range vs {
+		if v.RuleNumber != 38 {
+			continue
+		}
+		for _, name := range []string{"allOfField", "oneOfField", "anyOfField"} {
+			if contains(v.Message, name) {
+				found[name] = true
+			}
+		}
+	}
+	for _, name := range []string{"allOfField", "oneOfField", "anyOfField"} {
+		if !found[name] {
+			t.Errorf("expected Rule 38 violation for combiner branch property %q; got %+v", name, vs)
+		}
+	}
+}
+
+func TestWalkSchemaConstraints_SkipsRefTargetsAndHandlesCycles(t *testing.T) {
+	shared := &openapi3.Schema{
+		Type: &openapi3.Types{"object"},
+		Properties: openapi3.Schemas{
+			"unbounded": &openapi3.SchemaRef{
+				Value: &openapi3.Schema{
+					Type:        &openapi3.Types{"integer"},
+					Description: "Unbounded integer",
+				},
+			},
+		},
+	}
+	// Inline cycle and cyclic $ref on shared to verify termination.
+	shared.Properties["self"] = &openapi3.SchemaRef{Value: shared}
+	shared.Properties["selfRef"] = &openapi3.SchemaRef{Ref: "#/components/schemas/Shared", Value: shared}
+
+	pageSize := &openapi3.Schema{
+		Type:        &openapi3.Types{"integer"},
+		Description: "Page size",
+	}
+	plainString := &openapi3.Schema{
+		Type:        &openapi3.Types{"string"},
+		Description: "Plain string",
+	}
+
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Shared":      &openapi3.SchemaRef{Value: shared},
+				"PageSize":    &openapi3.SchemaRef{Value: pageSize},
+				"PlainString": &openapi3.SchemaRef{Value: plainString},
+				"Referrer": &openapi3.SchemaRef{
+					Value: &openapi3.Schema{
+						Type:  &openapi3.Types{"object"},
+						AllOf: openapi3.SchemaRefs{{Ref: "#/components/schemas/Shared", Value: shared}},
+						OneOf: openapi3.SchemaRefs{{Ref: "#/components/schemas/Shared", Value: shared}},
+						AnyOf: openapi3.SchemaRefs{{Ref: "#/components/schemas/Shared", Value: shared}},
+						Properties: openapi3.Schemas{
+							"refProp":  {Ref: "#/components/schemas/Shared", Value: shared},
+							"pageSize": {Ref: "#/components/schemas/PageSize", Value: pageSize},
+							"refStr":   {Ref: "#/components/schemas/PlainString", Value: plainString},
+							"refArray": {
+								Value: &openapi3.Schema{
+									Type:        &openapi3.Types{"array"},
+									Description: "Array of shared",
+									Items:       &openapi3.SchemaRef{Ref: "#/components/schemas/Shared", Value: shared},
+								},
+							},
+							"refMap": {
+								Value: &openapi3.Schema{
+									Type:        &openapi3.Types{"object"},
+									Description: "Map of shared",
+									AdditionalProperties: openapi3.AdditionalProperties{
+										Schema: &openapi3.SchemaRef{Ref: "#/components/schemas/Shared", Value: shared},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
+	sharedCount := 0
+	pageSizeDefCount := 0
+	referrerPageSizeR41Count := 0
+	for _, v := range vs {
+		if contains(v.Message, "Referrer") {
+			if v.RuleNumber == 41 && contains(v.Message, "pageSize") {
+				referrerPageSizeR41Count++
+			} else {
+				t.Errorf("unexpected violation under Referrer scope for $ref target (rule %d): %s", v.RuleNumber, v.Message)
+			}
+		}
+		if contains(v.Message, `"Shared"`) && contains(v.Message, "unbounded") {
+			sharedCount++
+		}
+		if contains(v.Message, `"PageSize"`) && v.RuleNumber == 39 {
+			pageSizeDefCount++
+		}
+	}
+	if sharedCount != 1 {
+		t.Errorf("expected Shared.unbounded to be reported once, got %d (%+v)", sharedCount, vs)
+	}
+	if pageSizeDefCount != 1 {
+		t.Errorf("expected PageSize scalar component Rule 39 violation once, got %d (%+v)", pageSizeDefCount, vs)
+	}
+	if referrerPageSizeR41Count != 1 {
+		t.Errorf("expected Referrer.pageSize Rule 41 violation once, got %d (%+v)", referrerPageSizeR41Count, vs)
+	}
+}
+
+func TestCheckPropertyConstraints_WalksNonComponentAndExternalRefs(t *testing.T) {
+	unboundedCount := &openapi3.Schema{
+		Type:        &openapi3.Types{"integer"},
+		Description: "Unbounded count",
+	}
+	externalObj := &openapi3.Schema{
+		Type:        &openapi3.Types{"object"},
+		Description: "External object",
+		Properties: openapi3.Schemas{
+			"label": {
+				Value: &openapi3.Schema{
+					Type:        &openapi3.Types{"string"},
+					Description: "Unconstrained external string",
+				},
+			},
+		},
+	}
+
+	doc := &openapi3.T{
+		Components: &openapi3.Components{
+			Schemas: openapi3.Schemas{
+				"Container": {
+					Value: &openapi3.Schema{
+						Type: &openapi3.Types{"object"},
+						Properties: openapi3.Schemas{
+							"count": {Ref: "#/components/parameters/count/schema", Value: unboundedCount},
+							"ext":   {Ref: "./defs.yml", Value: externalObj},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	vs := checkPropertyConstraints("test.yml", doc, AuditOptions{})
+	var sawCountR39, sawExtLabelR38 bool
+	for _, v := range vs {
+		if v.RuleNumber == 39 && contains(v.Message, `"count"`) {
+			sawCountR39 = true
+		}
+		if v.RuleNumber == 38 && contains(v.Message, `"label"`) {
+			sawExtLabelR38 = true
+		}
+	}
+	if !sawCountR39 {
+		t.Errorf("expected Rule 39 for non-component local $ref count, got %+v", vs)
+	}
+	if !sawExtLabelR38 {
+		t.Errorf("expected Rule 38 for external $ref nested property label, got %+v", vs)
+	}
+}
+
 // contains is a small helper to avoid importing strings.Contains at top level.
 func contains(s, substr string) bool {
 	for i := 0; i+len(substr) <= len(s); i++ {
