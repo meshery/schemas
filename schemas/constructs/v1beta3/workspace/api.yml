@@ -209,6 +209,59 @@ paths:
         "500":
           $ref: "#/components/responses/500"
 
+  /api/workspaces/{workspaceId}/transfer:
+    post:
+      x-internal: ["cloud"]
+      tags:
+        - workspaces
+      operationId: transferWorkspaceOwnership
+      summary: Transfer workspace ownership
+      security:
+        - jwt: []
+      description: >-
+        Transfers ownership of a workspace to another user without changing
+        its organization or existing resource assignments. Meshery Cloud
+        returns 404 if the workspace is not in the active organization.
+        The authenticated current workspace owner may transfer ownership
+        without the Transfer Workspace Ownership RBAC permission. All other
+        authenticated callers must have that permission for the workspace
+        or receive 403.
+        `newOwnerId` must identify a current member of the workspace's
+        organization. Meshery Cloud returns 400 if `newOwnerId` is missing
+        or malformed and 404 if no current member matches that UUID.
+        Cloud must perform these checks before changing ownership or
+        returning workspace details. If the checks pass and `newOwnerId`
+        identifies the current owner, Cloud returns 200 without modifying
+        the workspace. This operation is planned for Meshery Cloud
+        (layer5io/meshery-cloud#5621).
+      parameters:
+        - $ref: "#/components/parameters/workspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../../v1beta2/core/api.yml#/components/schemas/OwnershipTransferPayload"
+      responses:
+        "200":
+          description: >-
+            The returned workspace must include `owner` set to the requested
+            `newOwnerId`, even when ownership is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "500":
+          $ref: "#/components/responses/500"
+
   /api/workspaces/{workspaceId}/teams:
     get:
       x-internal: ["cloud", "meshery"]
