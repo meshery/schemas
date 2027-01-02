@@ -38,8 +38,7 @@ properties:
       db: subject_kind
     x-order: 2
   scope:
-    type: string
-    enum: [account, activity]
+    $ref: ./api.yml#/components/schemas/MetricDefinitionScope
     description: >-
       `account` for a figure of the subject itself (`metric_daily`,
       `metric_rollups`), `activity` for a figure of one post
@@ -58,9 +57,7 @@ properties:
       db: key
     x-order: 4
   kind:
-    type: string
-    enum: [flow, stock, cumulative, window]
-    x-enum-varnames: [MetricKindFlow, MetricKindStock, MetricKindCumulative, MetricKindWindow]
+    $ref: ./api.yml#/components/schemas/MetricDefinitionKind
     description: >-
       How the figure combines. `flow` is a day's amount and adds across days;
       `stock` is a level at a moment and never adds across days; `cumulative` is a
@@ -71,9 +68,7 @@ properties:
       db: kind
     x-order: 5
   unit:
-    type: string
-    enum: [count, ratio, minutes, seconds]
-    x-enum-varnames: [MetricUnitCount, MetricUnitRatio, MetricUnitMinutes, MetricUnitSeconds]
+    $ref: ./api.yml#/components/schemas/MetricDefinitionUnit
     description: >-
       Unit of the value. A `ratio` is a fraction (0.05 is 5%).
     x-oapi-codegen-extra-tags:

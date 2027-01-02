@@ -162,6 +162,31 @@ components:
       enum: [page, profile]
       x-enum-varnames: [MetricSubjectKindPage, MetricSubjectKindProfile]
 
+    MetricDefinitionScope:
+      type: string
+      description: >-
+        Whether a figure is of the subject itself (`account`) or of one of its
+        posts (`activity`).
+      enum: [account, activity]
+
+    MetricDefinitionKind:
+      type: string
+      description: >-
+        How a figure combines. `flow` is a day's amount and adds across days;
+        `stock` is a level at a moment and never adds across days; `cumulative`
+        is a running total, where the latest reading wins; `window` covers a
+        period as the platform measured it (a distinct count, a rate, a 30 day
+        total) and never adds.
+      enum: [flow, stock, cumulative, window]
+      x-enum-varnames: [MetricKindFlow, MetricKindStock, MetricKindCumulative, MetricKindWindow]
+
+    MetricDefinitionUnit:
+      type: string
+      description: >-
+        Unit of a figure's value. A `ratio` is a fraction (0.05 is 5%).
+      enum: [count, ratio, minutes, seconds]
+      x-enum-varnames: [MetricUnitCount, MetricUnitRatio, MetricUnitMinutes, MetricUnitSeconds]
+
     MetricShape:
       type: string
       description: >-
