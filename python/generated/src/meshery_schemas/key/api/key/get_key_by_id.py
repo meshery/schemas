@@ -75,6 +75,8 @@ def sync_detailed(
 ) -> Response[GetKeyByIdResponse200 | GetKeyByIdResponse401 | str]:
     """Get key by ID
 
+     Retrieves the authorization key identified by keyId.
+
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in
             Meshery. The UUID core definition is used across different schemas.
@@ -105,6 +107,8 @@ def sync(
 ) -> GetKeyByIdResponse200 | GetKeyByIdResponse401 | str | None:
     """Get key by ID
 
+     Retrieves the authorization key identified by keyId.
+
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in
             Meshery. The UUID core definition is used across different schemas.
@@ -129,6 +133,8 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
 ) -> Response[GetKeyByIdResponse200 | GetKeyByIdResponse401 | str]:
     """Get key by ID
+
+     Retrieves the authorization key identified by keyId.
 
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in
@@ -157,6 +163,8 @@ async def asyncio(
     client: AuthenticatedClient | Client,
 ) -> GetKeyByIdResponse200 | GetKeyByIdResponse401 | str | None:
     """Get key by ID
+
+     Retrieves the authorization key identified by keyId.
 
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in

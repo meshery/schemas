@@ -7,11 +7,11 @@
   "specs": {
     "v1beta2/key": {
       "spec": "_openapi_build/constructs/v1beta2/key/merged-openapi.json",
-      "sha256": "cf188f995c0974f2e019111603a06af0b35347b070381bc8b391f6653fcadd7c"
+      "sha256": "4df071f7f6b038148de456b2ff232109b5aac7add497d4873328a6e71f390ebb"
     }
   },
   "files": {
-    "src/key/mod.rs": "4a455cc4598a9c04a2c8bd589d2f4929b467f5103453f033c921d5177e6cd253",
+    "src/key/mod.rs": "c1d482a230602578f382e1c6e80b94bd6de21f186eca046e0da06db17dfe4794",
     "src/key/types/error.rs": "f409112d0062d08bf304780198647c1b6ff48f50e2582cf7dc858202b9acb75f",
     "src/key/types/mod.rs": "5743b7518a0697734b22b0953155c3a29d9d582114ac59c9bec8c9b0913e997f"
   },

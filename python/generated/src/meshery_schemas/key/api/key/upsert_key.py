@@ -75,6 +75,8 @@ def sync_detailed(
 ) -> Response[UpsertKeyResponse200 | UpsertKeyResponse401 | str]:
     """Create or update a key
 
+     Creates a new authorization key or updates an existing authorization key.
+
     Args:
         body (UpsertKeyBody): Payload for creating or updating a key.
 
@@ -104,6 +106,8 @@ def sync(
 ) -> UpsertKeyResponse200 | UpsertKeyResponse401 | str | None:
     """Create or update a key
 
+     Creates a new authorization key or updates an existing authorization key.
+
     Args:
         body (UpsertKeyBody): Payload for creating or updating a key.
 
@@ -127,6 +131,8 @@ async def asyncio_detailed(
     body: UpsertKeyBody,
 ) -> Response[UpsertKeyResponse200 | UpsertKeyResponse401 | str]:
     """Create or update a key
+
+     Creates a new authorization key or updates an existing authorization key.
 
     Args:
         body (UpsertKeyBody): Payload for creating or updating a key.
@@ -154,6 +160,8 @@ async def asyncio(
     body: UpsertKeyBody,
 ) -> UpsertKeyResponse200 | UpsertKeyResponse401 | str | None:
     """Create or update a key
+
+     Creates a new authorization key or updates an existing authorization key.
 
     Args:
         body (UpsertKeyBody): Payload for creating or updating a key.
