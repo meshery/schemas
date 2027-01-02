@@ -34,7 +34,7 @@ func TestConnectionDeleteEndsTheSignInThatStoredItsCredential(t *testing.T) {
 		"deletes the stored `youtube-oauth` credential, with its refresh token, without waiting on Google, then deletes the connection and answers `204`",
 		"asks Google to revoke the grant when no other live `youtube` connection of sub-type `oauth`, of any person, holds the same Google account's grant",
 		"while another live connection holds it the grant stays live",
-		"its `metadata.googleAccountKey` is the same, or when it is on the same channel and either connection has no `googleAccountKey`",
+		"its `secret.googleAccountKey` is the same, or when it is on the same channel and either connection has no `googleAccountKey`",
 		"Two Google accounts managing one channel each hold their own grant",
 	} {
 		if !strings.Contains(desc, sentence) {
