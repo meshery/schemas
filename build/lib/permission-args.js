@@ -30,7 +30,7 @@ function parseArgs(args, defaults) {
       options.help = true;
     } else if (Object.hasOwn(VALUE_FLAGS, arg)) {
       const value = args[++i];
-      if (!value || value.startsWith("--") || Object.hasOwn(VALUE_FLAGS, value) || HELP_FLAGS.includes(value)) {
+      if (!value || value.startsWith("--") || (arg === "--gid" && value.startsWith("-")) || Object.hasOwn(VALUE_FLAGS, value) || HELP_FLAGS.includes(value)) {
         throw new Error(`${arg} needs a value`);
       }
       const key = VALUE_FLAGS[arg];

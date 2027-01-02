@@ -27,6 +27,7 @@ test("rejects unknown, extra and incomplete arguments", () => {
     ["--output"],
     ["--output", "--dry-run"],
     ["--gid", "-h"],
+    ["--gid", "-x"],
   ]) {
     assert.throws(() => parseArgs(args, defaults), Error, args.join(" "));
   }
