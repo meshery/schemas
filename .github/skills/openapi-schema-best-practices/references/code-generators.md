@@ -140,7 +140,7 @@ Note: The property name in `["schemas"]["..."]` matches the schema component nam
 
 - Endpoints tagged `x-internal: ["cloud"]` go into `cloud.ts` hooks
 - Endpoints tagged `x-internal: ["meshery"]` go into `meshery.ts` hooks
-- Operations with no `x-internal` tag are included by `filterOpenapiByTag.js` for any tag filter, so they appear (and generate hooks) in both the cloud and meshery RTK outputs
+- Operations with no `x-internal` tag are excluded from both bundles: `filterOpenapiByTag.js` fails the build when any operation omits it, so every generated hook comes from an explicitly tagged operation
 
 ## Package Discovery
 

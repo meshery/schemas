@@ -156,7 +156,11 @@ function filterOpenapiByTag(doc, tagToInclude = "meshery", baseDoc) {
       );
 
       if (Object.keys(filteredMethods).length > 0) {
-        acc[path] = filteredMethods;
+        const filteredPathItem = { ...filteredMethods };
+        if (Array.isArray(pathItem.parameters)) {
+          filteredPathItem.parameters = pathItem.parameters;
+        }
+        acc[path] = filteredPathItem;
       }
 
       return acc;
