@@ -127,7 +127,7 @@ impl Client {
         }
     }
 
-    #[doc = "List key\n\nSends a `GET` request to `/api/auth/keys`\n\nArguments:\n- `order`: Get ordered responses\n- `page`: Get responses by page\n- `page_size`: Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`.\n- `pagesize`: Get responses by pagesize. Deprecated alias of pageSize.\n- `search`: Get responses that match search param value\n"]
+    #[doc = "List key\n\nReturns a paginated list of authorization keys with optional search and ordering filters.\n\nSends a `GET` request to `/api/auth/keys`\n\nArguments:\n- `order`: Get ordered responses\n- `page`: Get responses by page\n- `page_size`: Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`.\n- `pagesize`: Get responses by pagesize. Deprecated alias of pageSize.\n- `search`: Get responses that match search param value\n"]
     pub async fn get_keys<'a>(
         &'a self,
         order: Option<&'a str>,
@@ -173,7 +173,7 @@ impl Client {
         }
     }
 
-    #[doc = "Create or update a key\n\nSends a `POST` request to `/api/auth/keys`\n\n"]
+    #[doc = "Create or update a key\n\nCreates a new authorization key or updates an existing authorization key.\n\nSends a `POST` request to `/api/auth/keys`\n\n"]
     pub async fn upsert_key<'a>(
         &'a self,
         body: &'a types::UpsertKeyBody,
@@ -211,7 +211,7 @@ impl Client {
         }
     }
 
-    #[doc = "Get key by ID\n\nSends a `GET` request to `/api/auth/keys/{keyId}`\n\nArguments:\n- `key_id`: Key ID\n"]
+    #[doc = "Get key by ID\n\nRetrieves the authorization key identified by keyId.\n\nSends a `GET` request to `/api/auth/keys/{keyId}`\n\nArguments:\n- `key_id`: Key ID\n"]
     pub async fn get_key_by_id<'a>(
         &'a self,
         key_id: &'a ::uuid::Uuid,
@@ -253,7 +253,7 @@ impl Client {
         }
     }
 
-    #[doc = "Delete key\n\nSends a `DELETE` request to `/api/auth/keys/{keyId}`\n\nArguments:\n- `key_id`: Key ID\n"]
+    #[doc = "Delete key\n\nDeletes the authorization key identified by keyId.\n\nSends a `DELETE` request to `/api/auth/keys/{keyId}`\n\nArguments:\n- `key_id`: Key ID\n"]
     pub async fn delete_key<'a>(
         &'a self,
         key_id: &'a ::uuid::Uuid,

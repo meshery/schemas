@@ -73,6 +73,8 @@ def sync_detailed(
 ) -> Response[Any | DeleteKeyResponse401 | str]:
     """Delete key
 
+     Deletes the authorization key identified by keyId.
+
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in
             Meshery. The UUID core definition is used across different schemas.
@@ -103,6 +105,8 @@ def sync(
 ) -> Any | DeleteKeyResponse401 | str | None:
     """Delete key
 
+     Deletes the authorization key identified by keyId.
+
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in
             Meshery. The UUID core definition is used across different schemas.
@@ -127,6 +131,8 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
 ) -> Response[Any | DeleteKeyResponse401 | str]:
     """Delete key
+
+     Deletes the authorization key identified by keyId.
 
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in
@@ -155,6 +161,8 @@ async def asyncio(
     client: AuthenticatedClient | Client,
 ) -> Any | DeleteKeyResponse401 | str | None:
     """Delete key
+
+     Deletes the authorization key identified by keyId.
 
     Args:
         key_id (UUID): A Universally Unique Identifier used to uniquely identify entities in

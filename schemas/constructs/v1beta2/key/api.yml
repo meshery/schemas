@@ -60,6 +60,7 @@ paths:
       tags:
         - Key
       summary: List key
+      description: Returns a paginated list of authorization keys with optional search and ordering filters.
       operationId: getKeys
       parameters:
         - $ref: "#/components/parameters/page"
@@ -85,6 +86,7 @@ paths:
       tags:
         - Key
       summary: Create or update a key
+      description: Creates a new authorization key or updates an existing authorization key.
       operationId: upsertKey
       requestBody:
         required: true
@@ -112,6 +114,7 @@ paths:
       tags:
         - Key
       summary: Get key by ID
+      description: Retrieves the authorization key identified by keyId.
       operationId: getKeyById
       parameters:
         - $ref: "#/components/parameters/keyId"
@@ -135,6 +138,7 @@ paths:
       tags:
         - Key
       summary: Delete key
+      description: Deletes the authorization key identified by keyId.
       operationId: deleteKey
       parameters:
         - $ref: "#/components/parameters/keyId"

@@ -91,6 +91,8 @@ def sync_detailed(
 ) -> Response[GetKeysResponse200 | GetKeysResponse401 | str]:
     """List key
 
+     Returns a paginated list of authorization keys with optional search and ordering filters.
+
     Args:
         page (int | Unset):
         page_size (int | Unset):
@@ -132,6 +134,8 @@ def sync(
 ) -> GetKeysResponse200 | GetKeysResponse401 | str | None:
     """List key
 
+     Returns a paginated list of authorization keys with optional search and ordering filters.
+
     Args:
         page (int | Unset):
         page_size (int | Unset):
@@ -167,6 +171,8 @@ async def asyncio_detailed(
     order: str | Unset = UNSET,
 ) -> Response[GetKeysResponse200 | GetKeysResponse401 | str]:
     """List key
+
+     Returns a paginated list of authorization keys with optional search and ordering filters.
 
     Args:
         page (int | Unset):
@@ -206,6 +212,8 @@ async def asyncio(
     order: str | Unset = UNSET,
 ) -> GetKeysResponse200 | GetKeysResponse401 | str | None:
     """List key
+
+     Returns a paginated list of authorization keys with optional search and ordering filters.
 
     Args:
         page (int | Unset):

@@ -6,17 +6,17 @@
   "specs": {
     "v1beta2/key": {
       "spec": "_openapi_build/constructs/v1beta2/key/merged-openapi.json",
-      "sha256": "cf188f995c0974f2e019111603a06af0b35347b070381bc8b391f6653fcadd7c"
+      "sha256": "4df071f7f6b038148de456b2ff232109b5aac7add497d4873328a6e71f390ebb"
     }
   },
   "files": {
     "src/meshery_schemas/key/__init__.py": "89aa1c3262d7be545a753bf2dffd17a408a451d5deb0188cff2c9889f11d6934",
     "src/meshery_schemas/key/api/__init__.py": "cd34a21bfba34a302a58fc9ce37e585da5fd5d39693238895816d5f9ff98b5d0",
     "src/meshery_schemas/key/api/key/__init__.py": "e6f77db895808d1a9af71cf1cd890b0f5ca8675d8b77f6c068d079597e1f6c4f",
-    "src/meshery_schemas/key/api/key/delete_key.py": "c1f325684cf9ac517f0365c8497892f005e10c34dfe3d3ae11a69df65d9e8473",
-    "src/meshery_schemas/key/api/key/get_key_by_id.py": "28b41f77b8a89de3f8cdcf397eb09f87c2c451ed41dbe54df7e4e2a918ce882a",
-    "src/meshery_schemas/key/api/key/get_keys.py": "7cd4458246f746c2e48715a68922c2700ed90d13a7a999def9def32d88d7ed2f",
-    "src/meshery_schemas/key/api/key/upsert_key.py": "62102960d9e0f78cdc7ca7d59c3edbd19f3e1143faf6f4f7f764757e02cea0a4",
+    "src/meshery_schemas/key/api/key/delete_key.py": "3671f3021e114f70fa34078e560a6aac2deddb1aef863fe9cb96e136b4a2add1",
+    "src/meshery_schemas/key/api/key/get_key_by_id.py": "27d850a758d385468ceefe2e885f797692f30cb6a1edca9ac7f225386b1308fb",
+    "src/meshery_schemas/key/api/key/get_keys.py": "a46c042dd7c22e519049ab5dcbf5918af3562bc86ea81073017d4760e743a22d",
+    "src/meshery_schemas/key/api/key/upsert_key.py": "787688b809722d833fdb5b92880a70d9c071b09dd732e97021165b674f8c1918",
     "src/meshery_schemas/key/api/users/__init__.py": "e6f77db895808d1a9af71cf1cd890b0f5ca8675d8b77f6c068d079597e1f6c4f",
     "src/meshery_schemas/key/api/users/get_user_keys.py": "7507b09eebe2a15d564930d07dbfa25bda850c31482ca78bee55f0f57345546a",
     "src/meshery_schemas/key/client.py": "d53f5290257d926ba2c0e42aa57342c3d335a50f782d5e6af05646c2e3747ed3",
