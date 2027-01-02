@@ -343,11 +343,12 @@ func TestGithubImportResponseContract(t *testing.T) {
 // (meshery/meshkit models/events/events.go): every JSON name it writes, with
 // `required` holding the fields it writes without omitempty, plus
 // organizationId, which the server assigns and always returns. The
-// correlation, CloudEvents and trace context fields
-// (docs/event-correlation-contract.md) are optional. MeshKit's
-// models/events.Event adopts these optional fields in the MeshKit follow-up
-// to this schema release (companion to meshery/meshkit#1138), and this test
-// pins the schema contract MeshKit conforms to. They join omitEmpty.
+// correlation, CloudEvents, and trace context fields
+// (docs/event-correlation-contract.md, companion to meshery/meshkit#1138) and
+// showInNotificationCenter (docs/event-notification-center-contract.md,
+// meshery/meshery#11982) are optional. MeshKit's models/events.Event adopts
+// them in follow-ups to this schema release, and this test pins the schema
+// contract MeshKit conforms to. They join omitEmpty.
 func TestEventMirrorsMeshkitEventWireShape(t *testing.T) {
 	doc := loadOpenAPIDocument(t, filepath.Join(repoRootDir(t), eventV1beta3Spec))
 	event := mustLookup(t, doc, "components", "schemas", "Event")
@@ -356,7 +357,7 @@ func TestEventMirrorsMeshkitEventWireShape(t *testing.T) {
 		"actedUpon", "action", "category", "createdAt", "description", "id",
 		"metadata", "operationId", "organizationId", "severity", "status", "systemId", "updatedAt", "visibility",
 	}
-	omitEmpty := append([]string{"deletedAt", "owner"}, eventCorrelationFields...)
+	omitEmpty := append([]string{"deletedAt", "owner", "showInNotificationCenter"}, eventCorrelationFields...)
 
 	wantProperties := append(append([]string{}, alwaysWritten...), omitEmpty...)
 	sort.Strings(wantProperties)

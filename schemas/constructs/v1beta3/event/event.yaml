@@ -198,6 +198,16 @@ properties:
     x-go-name: ParentID
     x-oapi-codegen-extra-tags:
       db: parent_id
+  showInNotificationCenter:
+    type: boolean
+    description: >
+      Whether the event is displayed in the Notification Center (see
+      EventPayload.showInNotificationCenter). Optional; omitted when unset and
+      treated as `true` so events recorded without it stay visible.
+      Servers currently ignore this field.
+    x-oapi-codegen-extra-tags:
+      db: show_in_notification_center
+      json: "showInNotificationCenter,omitempty"
   id:
     $ref: ../../v1beta2/core/api.yml#/components/schemas/Uuid
     description: Event ID (see Event.id).
