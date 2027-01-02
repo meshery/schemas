@@ -14,13 +14,21 @@ which keeps working and which nothing here reads, replaces or deletes.
 | `kind` | `youtube` (a `Platform` value) |
 | `subType` | `oauth`, the only thing that tells it from a `youtube` connection of any other sub-type |
 | `credentialId` | the credential of type `youtube-oauth` holding a `HeldSignInCredential` |
-| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason`, `googleAccountKey` (the hex SHA-256 of the Google account id the grant belongs to); all server-written, so `updateConnection` can neither set nor erase them |
+| `metadata` | `HeldSignInConnectionMetadata`: `accountId` (the channel id), `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason`, `googleAccountKey` (the hex SHA-256 of the Google account id the grant belongs to); all server-written, so neither `updateConnection` nor `registerConnection` can set, change or drop them |
 | `status` | `connected`, or `disconnected` after `revokeYouTubeSignIn` or a lapsed consent; only the callback, the revoke, a consent check and a token request that finds the consent gone change it, never a heartbeat, silence or a `426` |
+
+An edit keeps the sign-in as stored when it writes: its `status`, its
+`credentialId` and its server-written metadata are read under the row lock, so
+an edit built from an older read cannot undo a revoke or a reconnect to another
+Google account. An edit of a row that is no longer a sign-in when it is written
+answers `409` and changes nothing. An edit of a connection deleted since it was
+read answers `404` and does not bring the row back.
 
 ## Scopes are read-only
 
 The server requests `youtube.readonly` and `yt-analytics.readonly`
-(`YouTubeReadOnlyScope`), plus `openid`, and no other. The connection reads
+(`YouTubeReadOnlyScope`), plus `openid`. `metadata.scopes` stores only the two
+read-only scopes; `openid` is not stored there. The connection reads
 channel and video figures and YouTube Analytics reports. It cannot upload,
 edit or delete. `openid` reads no data: it makes Google return an `id_token`
 naming the Google account the grant belongs to, whose `sub` the server stores
@@ -76,7 +84,8 @@ connection with status `registered` and no credential. The `201` carries
 client opens where the person is signed in to Google. See
 [`http-api-design.md`](http-api-design.md#connecting-youtube-from-a-client-with-no-browser-session).
 `registerConnection` refuses (`409`) any other registration naming `youtube`
-with sub-type `oauth`.
+with sub-type `oauth`. It also refuses (`409`) a registration of another sub-type over an own YouTube
+sign-in's id, live or deleted: a sign-in leaves the pair only by being deleted.
 
 The `registered` placeholder holds no sign-in yet, so `getYouTubeSignIn`,
 `issueYouTubeAccessToken` and `revokeYouTubeSignIn` answer `404` for it until
