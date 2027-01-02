@@ -143,6 +143,7 @@ paths:
       tags:
         - designs
       summary: Get design by ID
+      description: Retrieves the design definition identified by designId.
       operationId: getPattern
       parameters:
         - $ref: "#/components/parameters/designId"
@@ -170,6 +171,7 @@ paths:
       tags:
         - designs
       summary: Delete design by ID
+      description: Deletes the design identified by designId.
       operationId: deletePattern
       parameters:
         - $ref: "#/components/parameters/designId"
@@ -497,6 +499,7 @@ paths:
       tags:
         - designs
       summary: Import Design
+      description: Imports a design from a base64-encoded file payload or a remote URL.
       operationId: importDesign
       requestBody:
         required: true
@@ -704,6 +707,7 @@ paths:
       tags:
         - designs
       summary: Get catalog content
+      description: Returns a paginated list of published catalog content for the specified type with optional filters.
       operationId: getCatalogContent
       security: []
       parameters:
@@ -787,6 +791,7 @@ paths:
       tags:
         - designs
       summary: Publish catalog content
+      description: Submits a request to publish content of the specified type to the catalog.
       operationId: publishCatalogContent
       parameters:
         - name: type
@@ -820,6 +825,7 @@ paths:
       tags:
         - designs
       summary: Unpublish catalog content
+      description: Unpublishes previously published content of the specified type from the catalog.
       operationId: unPublishCatalogContent
       parameters:
         - name: type
@@ -854,6 +860,7 @@ paths:
       tags:
         - designs
       summary: Get catalog content classes
+      description: Returns the paginated list of available catalog content classification tiers.
       operationId: getCatalogContentClasses
       parameters:
         - $ref: "#/components/parameters/page"
@@ -878,6 +885,7 @@ paths:
       tags:
         - designs
       summary: Approve a catalog request
+      description: Approves a pending catalog publication request.
       operationId: approveCatalogRequest
       requestBody:
         $ref: "#/components/requestBodies/catalogContentPayload"
@@ -904,6 +912,7 @@ paths:
       tags:
         - designs
       summary: Deny a catalog request
+      description: Denies a pending catalog publication request.
       operationId: denyCatalogRequest
       requestBody:
         $ref: "#/components/requestBodies/catalogContentPayload"
@@ -999,6 +1008,7 @@ paths:
       tags:
         - designs
       summary: Get resource access actors by type
+      description: Returns the list of users or teams granted access to the specified resource.
       operationId: getResourceAccessActorsByType
       parameters:
         - name: resourceType
@@ -1071,6 +1081,7 @@ paths:
       tags:
         - designs
       summary: Get catalog requests
+      description: Returns a paginated list of catalog publication requests with optional filtering.
       operationId: getCatalogRequest
       parameters:
         - $ref: "#/components/parameters/page"

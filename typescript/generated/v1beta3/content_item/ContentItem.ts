@@ -133,7 +133,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a content item by ID */
+        /**
+         * Get a content item by ID
+         * @description Retrieves a single content item by its unique identifier, including its optional typed data field.
+         */
         get: operations["getContentItem"];
         /**
          * Update a content item

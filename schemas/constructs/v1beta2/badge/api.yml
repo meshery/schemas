@@ -24,6 +24,7 @@ paths:
     delete:
       x-internal: ["cloud"]
       operationId: deleteBadgeById
+      description: Deletes the badge identified by badgeId from the organization.
       tags:
         - Badge
       summary: Delete a badge by its ID
@@ -42,6 +43,7 @@ paths:
     get:
       x-internal: ["cloud"]
       operationId: getBadgeById
+      description: Retrieves the badge identified by badgeId.
       tags:
         - Badge
       summary: Get a badge by its ID
@@ -65,6 +67,7 @@ paths:
     post:
       x-internal: ["cloud"]
       operationId: createOrUpdateBadge
+      description: Creates a new badge or updates an existing organization badge.
       tags:
         - Badge
       summary: Create a new badge or update an existing badge
@@ -94,6 +97,7 @@ paths:
     get:
       x-internal: ["cloud"]
       operationId: getAvailableBadges
+      description: Returns a map of available badges keyed by label in the identity system.
       tags:
         - Badge
       summary: Get available badges
@@ -117,6 +121,7 @@ paths:
     put:
       x-internal: ["cloud"]
       operationId: assignBadges
+      description: Assigns or updates the badges associated with a user.
       tags:
         - Badge
       summary: Assign badges to a user

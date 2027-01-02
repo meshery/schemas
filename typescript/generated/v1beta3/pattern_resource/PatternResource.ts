@@ -40,7 +40,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get pattern resource by ID */
+        /**
+         * Get pattern resource by ID
+         * @description Retrieves a pattern resource record by its unique identifier.
+         */
         get: operations["getPatternResource"];
         put?: never;
         post?: never;

@@ -40,10 +40,16 @@ export interface paths {
          * @description Gets an environment by its ID within the organization named by `orgId`. `orgId` is required: a request that omits it, or names a value that is neither a UUID nor `all`, is answered 400. Returns 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, an environment outside that organization answers the same plain-text 404 as an unknown one. With `orgId=all` a holder of View All Organizations reads the environment in any organization. A 403 is never a membership refusal. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError` body answers `orgId=all` from a caller who does not hold View All Organizations.
          */
         get: operations["getEnvironmentById"];
-        /** Update an environment */
+        /**
+         * Update an environment
+         * @description Updates the name, description, or metadata of an existing environment.
+         */
         put: operations["updateEnvironment"];
         post?: never;
-        /** Delete an environment */
+        /**
+         * Delete an environment
+         * @description Deletes the environment identified by environmentId.
+         */
         delete: operations["deleteEnvironment"];
         options?: never;
         head?: never;
@@ -57,7 +63,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get environment connections */
+        /**
+         * Get environment connections
+         * @description Returns a paginated list of connections associated with the specified environment.
+         */
         get: operations["getEnvironmentConnections"];
         put?: never;
         post?: never;

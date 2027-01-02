@@ -197,9 +197,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add user to organization */
+        /**
+         * Add user to organization
+         * @description Adds the specified user to the organization identified by orgId.
+         */
         post: operations["addUserToOrg"];
-        /** Remove user from organization */
+        /**
+         * Remove user from organization
+         * @description Removes the specified user from the organization identified by orgId.
+         */
         delete: operations["deleteUserFromOrg"];
         options?: never;
         head?: never;

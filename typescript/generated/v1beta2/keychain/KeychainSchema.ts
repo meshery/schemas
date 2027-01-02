@@ -40,6 +40,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "List keychains",
+        "description": "Returns a paginated list of keychains.",
         "operationId": "getKeychains",
         "parameters": [
           {
@@ -376,6 +377,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "Create a keychain",
+        "description": "Creates a new keychain for grouping authorization keys.",
         "operationId": "createKeychain",
         "requestBody": {
           "required": true,
@@ -661,6 +663,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "Get keychain by ID",
+        "description": "Retrieves the keychain identified by keychainId.",
         "operationId": "getKeychainById",
         "parameters": [
           {
@@ -935,6 +938,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "Update keychain",
+        "description": "Updates an existing keychain's metadata or properties.",
         "operationId": "updateKeychain",
         "parameters": [
           {
@@ -1245,6 +1249,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "Delete keychain",
+        "description": "Deletes the keychain identified by keychainId.",
         "operationId": "deleteKeychain",
         "parameters": [
           {
@@ -1423,6 +1428,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "Add key to keychain",
+        "description": "Associates an authorization key with the specified keychain.",
         "operationId": "addKeyToKeychain",
         "parameters": [
           {
@@ -1614,6 +1620,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "Remove key from keychain",
+        "description": "Disassociates an authorization key from the specified keychain.",
         "operationId": "removeKeyFromKeychain",
         "parameters": [
           {
@@ -1807,6 +1814,7 @@ const KeychainSchema: Record<string, unknown> = {
           "Keychain"
         ],
         "summary": "List keys in a keychain",
+        "description": "Returns a paginated list of keys belonging to the specified keychain.",
         "operationId": "getKeysOfKeychain",
         "parameters": [
           {

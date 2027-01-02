@@ -2816,6 +2816,7 @@ const AcademySchema: Record<string, unknown> = {
           "Academy"
         ],
         "summary": "Register a user to academy content",
+        "description": "Registers the authenticated user for the specified academy curriculum or challenge.",
         "operationId": "registerToAcademyContent",
         "requestBody": {
           "required": true,
@@ -3222,6 +3223,7 @@ const AcademySchema: Record<string, unknown> = {
           "Academy"
         ],
         "summary": "Withdraw a user from academy content",
+        "description": "Withdraws the authenticated user from an active academy curriculum registration.",
         "operationId": "withdrawFromAcademyContent",
         "parameters": [
           {
@@ -6164,6 +6166,7 @@ const AcademySchema: Record<string, unknown> = {
         ],
         "operationId": "updateCurrentItemInProgressTracker",
         "summary": "Update the current item in the progress tracker",
+        "description": "Updates the learner's current item position in the academy registration progress tracker.",
         "parameters": [
           {
             "name": "registrationId",
@@ -8674,6 +8677,7 @@ const AcademySchema: Record<string, unknown> = {
         ],
         "operationId": "submitQuiz",
         "summary": "Submit a quiz for evaluation",
+        "description": "Submits a learner's quiz test session answers for grading and records the result.",
         "requestBody": {
           "required": true,
           "content": {

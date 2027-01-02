@@ -3906,6 +3906,7 @@ const EnvironmentSchema: Record<string, unknown> = {
         ],
         "operationId": "updateEnvironment",
         "summary": "Update an environment",
+        "description": "Updates the name, description, or metadata of an existing environment.",
         "parameters": [
           {
             "name": "environmentId",
@@ -4373,6 +4374,7 @@ const EnvironmentSchema: Record<string, unknown> = {
         ],
         "operationId": "deleteEnvironment",
         "summary": "Delete an environment",
+        "description": "Deletes the environment identified by environmentId.",
         "parameters": [
           {
             "name": "environmentId",
@@ -4552,6 +4554,7 @@ const EnvironmentSchema: Record<string, unknown> = {
         ],
         "operationId": "getEnvironmentConnections",
         "summary": "Get environment connections",
+        "description": "Returns a paginated list of connections associated with the specified environment.",
         "parameters": [
           {
             "name": "environmentId",

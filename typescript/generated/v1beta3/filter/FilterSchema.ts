@@ -1247,6 +1247,7 @@ const FilterSchema: Record<string, unknown> = {
           "filters"
         ],
         "summary": "Get filter by ID",
+        "description": "Retrieves the filter definition identified by filterId.",
         "operationId": "getFilter",
         "parameters": [
           {
@@ -2200,6 +2201,7 @@ const FilterSchema: Record<string, unknown> = {
           "filters"
         ],
         "summary": "Delete filter by ID",
+        "description": "Deletes the filter identified by filterId.",
         "operationId": "deleteFilter",
         "parameters": [
           {

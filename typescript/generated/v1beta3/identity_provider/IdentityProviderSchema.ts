@@ -41,6 +41,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "getIdentityProvidersEnvironment",
         "summary": "Get the identity-providers environment",
+        "description": "Retrieves the dedicated identity-providers environment for the specified organization.",
         "parameters": [
           {
             "name": "orgId",
@@ -300,6 +301,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "createIdentityProvidersEnvironment",
         "summary": "Create the identity-providers environment",
+        "description": "Creates the dedicated identity-providers environment for the specified organization.",
         "parameters": [
           {
             "name": "orgId",
@@ -635,6 +637,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "deleteIdentityProvidersEnvironment",
         "summary": "Delete the identity-providers environment",
+        "description": "Deletes the dedicated identity-providers environment for the specified organization.",
         "parameters": [
           {
             "name": "orgId",
@@ -823,6 +826,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "listIdentityProviderConnections",
         "summary": "List identity provider connections",
+        "description": "Returns all identity provider connections configured in the organization's identity-providers environment.",
         "parameters": [
           {
             "name": "orgId",
@@ -1140,6 +1144,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "createIdentityProviderConnection",
         "summary": "Create an identity provider connection",
+        "description": "Creates a new identity provider connection in the organization's identity-providers environment.",
         "parameters": [
           {
             "name": "orgId",
@@ -1517,6 +1522,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "getIdentityProviderConnection",
         "summary": "Get an identity provider connection",
+        "description": "Retrieves a specific identity provider connection by providerId.",
         "parameters": [
           {
             "name": "orgId",
@@ -1835,6 +1841,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "updateIdentityProviderConnection",
         "summary": "Update an identity provider connection",
+        "description": "Updates configuration details for an existing identity provider connection.",
         "parameters": [
           {
             "name": "orgId",
@@ -2222,6 +2229,7 @@ const IdentityProviderSchema: Record<string, unknown> = {
         ],
         "operationId": "deleteIdentityProviderConnection",
         "summary": "Delete an identity provider connection",
+        "description": "Deletes the identity provider connection identified by providerId.",
         "parameters": [
           {
             "name": "orgId",

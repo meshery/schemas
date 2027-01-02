@@ -131,6 +131,7 @@ paths:
       tags:
         - patternResources
       summary: Get pattern resource by ID
+      description: Retrieves a pattern resource record by its unique identifier.
       operationId: getPatternResource
       parameters:
         - $ref: "#/components/parameters/patternResourceId"

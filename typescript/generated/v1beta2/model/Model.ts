@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get mesh model models */
+        /**
+         * Get mesh model models
+         * @description Returns a paginated list of registered models with optional filtering and ordering.
+         */
         get: operations["getMeshModelModels"];
         put?: never;
         post?: never;

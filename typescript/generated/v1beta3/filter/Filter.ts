@@ -57,7 +57,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get filter by ID */
+        /**
+         * Get filter by ID
+         * @description Retrieves the filter definition identified by filterId.
+         */
         get: operations["getFilter"];
         /**
          * Update filter by ID
@@ -68,7 +71,10 @@ export interface paths {
          */
         put: operations["updateFilter"];
         post?: never;
-        /** Delete filter by ID */
+        /**
+         * Delete filter by ID
+         * @description Deletes the filter identified by filterId.
+         */
         delete: operations["deleteFilter"];
         options?: never;
         head?: never;

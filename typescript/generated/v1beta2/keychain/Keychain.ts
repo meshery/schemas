@@ -11,10 +11,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List keychains */
+        /**
+         * List keychains
+         * @description Returns a paginated list of keychains.
+         */
         get: operations["getKeychains"];
         put?: never;
-        /** Create a keychain */
+        /**
+         * Create a keychain
+         * @description Creates a new keychain for grouping authorization keys.
+         */
         post: operations["createKeychain"];
         delete?: never;
         options?: never;
@@ -29,12 +35,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get keychain by ID */
+        /**
+         * Get keychain by ID
+         * @description Retrieves the keychain identified by keychainId.
+         */
         get: operations["getKeychainById"];
-        /** Update keychain */
+        /**
+         * Update keychain
+         * @description Updates an existing keychain's metadata or properties.
+         */
         put: operations["updateKeychain"];
         post?: never;
-        /** Delete keychain */
+        /**
+         * Delete keychain
+         * @description Deletes the keychain identified by keychainId.
+         */
         delete: operations["deleteKeychain"];
         options?: never;
         head?: never;
@@ -50,9 +65,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add key to keychain */
+        /**
+         * Add key to keychain
+         * @description Associates an authorization key with the specified keychain.
+         */
         post: operations["addKeyToKeychain"];
-        /** Remove key from keychain */
+        /**
+         * Remove key from keychain
+         * @description Disassociates an authorization key from the specified keychain.
+         */
         delete: operations["removeKeyFromKeychain"];
         options?: never;
         head?: never;
@@ -66,7 +87,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List keys in a keychain */
+        /**
+         * List keys in a keychain
+         * @description Returns a paginated list of keys belonging to the specified keychain.
+         */
         get: operations["getKeysOfKeychain"];
         put?: never;
         post?: never;

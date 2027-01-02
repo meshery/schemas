@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get all plans supported by the system */
+        /**
+         * Get all plans supported by the system
+         * @description Returns a paginated list of subscription plans supported by the platform.
+         */
         get: operations["getPlans"];
         put?: never;
         post?: never;

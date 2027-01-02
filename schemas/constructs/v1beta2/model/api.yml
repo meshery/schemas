@@ -30,6 +30,7 @@ paths:
       tags:
         - Models
       summary: Get mesh model models
+      description: Returns a paginated list of registered models with optional filtering and ordering.
       operationId: getMeshModelModels
       parameters:
         - name: page

@@ -1651,6 +1651,7 @@ const SubscriptionSchema: Record<string, unknown> = {
         ],
         "operationId": "cancelSubscription",
         "summary": "Cancel an existing subscription. The subscription will remain active until the end of the billing period and then it will be canceled.",
+        "description": "Cancels an active subscription at the end of the current billing period.",
         "security": [
           {
             "jwt": []
@@ -2165,6 +2166,7 @@ const SubscriptionSchema: Record<string, unknown> = {
         ],
         "operationId": "createSubscription",
         "summary": "Create a new subscription for an organization",
+        "description": "Creates a new billing subscription for an organization with the selected plan and quantity.",
         "security": [
           {
             "jwt": []
@@ -2409,6 +2411,7 @@ const SubscriptionSchema: Record<string, unknown> = {
         ],
         "operationId": "upgradeSubscription",
         "summary": "Upgrade or downgrade an existing subscription by changing one of the plans in the subscription",
+        "description": "Upgrades or downgrades an existing subscription to a different plan.",
         "security": [
           {
             "jwt": []
@@ -2913,6 +2916,7 @@ const SubscriptionSchema: Record<string, unknown> = {
         ],
         "operationId": "previewSubscriptionUpgrade",
         "summary": "Preview the invoice for upgrading or downgrading an existing subscription by changing one of the plans in the subscription",
+        "description": "Returns an invoice preview for a proposed subscription plan upgrade or downgrade.",
         "security": [
           {
             "jwt": []
@@ -3139,6 +3143,7 @@ const SubscriptionSchema: Record<string, unknown> = {
         ],
         "operationId": "handleSubscriptionWebhook",
         "summary": "Handle webhook events from payment processors",
+        "description": "Processes incoming webhook notifications from payment processors for subscription lifecycle events.",
         "security": [],
         "requestBody": {
           "required": true,
