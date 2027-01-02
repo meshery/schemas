@@ -499,7 +499,7 @@ paths:
       tags:
         - designs
       summary: Import Design
-      description: Imports a design from a file, URL, or inline payload.
+      description: Imports a design from a base64-encoded file payload or a remote URL.
       operationId: importDesign
       requestBody:
         required: true

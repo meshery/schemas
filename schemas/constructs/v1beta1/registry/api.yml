@@ -326,7 +326,7 @@ paths:
         - Registry
       operationId: getRegistryCategories
       summary: List registry categories
-      description: Returns all categories registered in the registry.
+      description: Returns a paginated list of categories registered in the registry with optional search, order, and sort filters.
       security: []
       parameters:
         - $ref: "#/components/parameters/page"
@@ -666,7 +666,7 @@ paths:
         - Registry
       operationId: getRegistryRelationships
       summary: List registered relationships
-      description: Returns all relationships registered in the registry.
+      description: Returns a paginated list of relationships registered in the registry with optional search, order, sort, and version filters.
       security: []
       parameters:
         - $ref: "#/components/parameters/page"

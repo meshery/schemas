@@ -69,7 +69,7 @@ paths:
       x-internal:
       - cloud
       operationId: updateInvitation
-      description: Updates the role or status of an existing organization invitation.
+      description: Updates the configuration of an existing organization invitation.
       tags:
       - Invitation
       summary: Update an existing invitation
@@ -130,7 +130,7 @@ paths:
       x-internal:
       - cloud
       operationId: createInvitation
-      description: Creates a new invitation for a user to join the organization.
+      description: Creates an organization invitation that either adds users to the inviting organization or creates a child organization, and can be used by multiple users when its quota permits.
       tags:
       - Invitation
       summary: Create a new invitation for the organization
@@ -350,7 +350,7 @@ paths:
       x-internal:
       - cloud
       operationId: getSignupRequestNotification
-      description: Returns notification summary counts for pending user signup requests.
+      description: Returns the most recent pending signup request in signupData along with a preProcessed flag.
       tags:
       - Invitation
       summary: Get signup request notification summary

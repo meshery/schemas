@@ -97,7 +97,7 @@ paths:
     get:
       x-internal: ["cloud"]
       operationId: getAvailableBadges
-      description: Returns the list of badges available in the identity system.
+      description: Returns a map of available badges keyed by label in the identity system.
       tags:
         - Badge
       summary: Get available badges
