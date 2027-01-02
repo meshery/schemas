@@ -15,7 +15,7 @@ reads, replaces or deletes it.
 | `kind` | `linkedin` (a `Platform` value, as for any publishing destination) |
 | `subType` | `oauth`, the only thing that tells it from a browser-session `linkedin` connection |
 | `credentialId` | the credential holding a `LinkedInCredential` |
-| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `postingMemberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `lastGrants`, `needsReconnect`, `reconnectReason` |
+| `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `postingMemberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `lastGrants`, `needsReconnect`, `reconnectReason`; all server-written, so `updateConnection` carries them forward and `patchConnectionMetadata` (not yet served; meshery/meshery#27712) refuses them with `409` |
 | `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, `updateConnectionStatus` (not yet served; meshery/meshery#27712) refuses it with `409`, and `patchConnectionMetadata` (not yet served) leaves it unchanged, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged: it is not set back to `connected`, silence does not make it read `disconnected`, and a `426` does not set `maintenance` |
 
 A consumer that reads destinations by platform kind gets both connections for one

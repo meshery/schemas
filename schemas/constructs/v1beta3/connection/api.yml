@@ -651,8 +651,10 @@ paths:
         gate), `tokenId`, `lastSeenAt`, `platformSessions`,
         `platformSessionsReportedAt`, `chromeProfileMappings`, and
         `chromeProfileMappingsReportedAt`; on a `linkedin` connection of
-        sub-type `oauth`, `userId`, `memberName`, `expiresAt`, `scopes`, and
-        `credentialFingerprint`; and on a `youtube` connection of sub-type
+        sub-type `oauth`, `userId`, `memberName`, `postingMemberName`,
+        `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`,
+        `lastGrants`, `needsReconnect`, and `reconnectReason`; and on a
+        `youtube` connection of sub-type
         `oauth`, `accountId`, `accountName`, `scopes`, `consentCheckedAt`, and
         `disconnectedReason`. On a `desktop` connection, the resulting merged
         metadata must validate against `DesktopConnectionMetadata`; invalid
