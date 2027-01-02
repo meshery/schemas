@@ -168,6 +168,17 @@ paths:
         other sub-type is unchanged.
 
 
+        A registration of a Kubernetes or Meshery connection that names a
+        connection already stored is a re-register. When another request
+        deletes that connection after the registration read it and before the
+        registration wrote it, the delete stands: the server does not bring
+        the connection back, and answers `409` with a MeshKit error (Meshery
+        Cloud: `meshery_cloud-4116`). Part of an earlier step, such as storing
+        a Kubernetes credential, may already have been saved. Registering again
+        revives the deleted connection into the acting organization through
+        the normal path.
+
+
         Every connection belongs to exactly one organization. The server assigns
         `organizationId` from the session (`X-Current-Orgid`, then the caller's
         selected organization) and does not accept it in the body. When the
