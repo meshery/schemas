@@ -10,6 +10,9 @@ const config: ConfigFile = {
   // (meshery-cloud UI) trigger org- and user-scoped list queries imperatively.
   hooks: { queries: true, lazyQueries: true, mutations: true },
   tag: true,
+  // Path parameters come from users and the registry (names, slugs, emails),
+  // so keep every one of them inside its own path segment.
+  encodePathParams: true,
 };
 
 export default config;

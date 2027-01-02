@@ -54,7 +54,9 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetConnectionControllersConfigApiResponse,
         GetConnectionControllersConfigApiArg
       >({
-        query: (queryArg) => ({ url: `/api/integrations/connections/${queryArg.connectionId}/controllers/config` }),
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}/controllers/config`,
+        }),
         providesTags: ["Meshery_Controllers_Configuration_controllers"],
       }),
       updateConnectionControllersConfig: build.mutation<
@@ -62,7 +64,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         UpdateConnectionControllersConfigApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/controllers/config`,
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}/controllers/config`,
           method: "PUT",
           body: queryArg.mesheryControllersConfigurationMesheryControllersConfigPayload,
         }),
@@ -70,7 +72,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       getConsoleCapabilities: build.query<GetConsoleCapabilitiesApiResponse, GetConsoleCapabilitiesApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/console/capabilities`,
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}/console/capabilities`,
           params: {
             resource: queryArg?.resource,
             name: queryArg?.name,
@@ -82,7 +84,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       openTerminalConsole: build.query<OpenTerminalConsoleApiResponse, OpenTerminalConsoleApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/console/terminal`,
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}/console/terminal`,
           params: {
             resource: queryArg?.resource,
             name: queryArg?.name,
@@ -95,7 +97,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       openLogConsole: build.query<OpenLogConsoleApiResponse, OpenLogConsoleApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/console/logs`,
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}/console/logs`,
           params: {
             resource: queryArg?.resource,
             name: queryArg?.name,
@@ -137,7 +139,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       getRegistryModelsByName: build.query<GetRegistryModelsByNameApiResponse, GetRegistryModelsByNameApiArg>({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -153,7 +155,10 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         providesTags: ["Registry_Registry"],
       }),
       deleteRegistryModel: build.mutation<DeleteRegistryModelApiResponse, DeleteRegistryModelApiArg>({
-        query: (queryArg) => ({ url: `/api/registry/models/${queryArg.model}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}`,
+          method: "DELETE",
+        }),
         invalidatesTags: ["Registry_Registry"],
       }),
       getRegistryComponentsByModel: build.query<
@@ -161,7 +166,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByModelApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}/components`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}/components`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -181,7 +186,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByModelAndNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}/components/${queryArg.name}`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}/components/${encodeURIComponent(String(queryArg.name))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -201,7 +206,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryRelationshipsByModelApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}/relationships`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}/relationships`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -218,7 +223,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryRelationshipsByModelAndNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}/relationships/${queryArg.name}`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}/relationships/${encodeURIComponent(String(queryArg.name))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -232,7 +237,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       getRegistryPoliciesByModel: build.query<GetRegistryPoliciesByModelApiResponse, GetRegistryPoliciesByModelApiArg>({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}/policies`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}/policies`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -248,7 +253,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryPoliciesByModelAndNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/models/${queryArg.model}/policies/${queryArg.name}`,
+          url: `/api/registry/models/${encodeURIComponent(String(queryArg.model))}/policies/${encodeURIComponent(String(queryArg.name))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -277,7 +282,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryCategoriesByNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -293,7 +298,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryModelsByCategoryApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}/models`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}/models`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -313,7 +318,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryModelsByCategoryAndModelApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}/models/${queryArg.model}`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}/models/${encodeURIComponent(String(queryArg.model))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -333,7 +338,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByCategoryAndModelApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}/models/${queryArg.model}/components`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}/models/${encodeURIComponent(String(queryArg.model))}/components`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -353,7 +358,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByCategoryAndModelAndNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}/models/${queryArg.model}/components/${queryArg.name}`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}/models/${encodeURIComponent(String(queryArg.model))}/components/${encodeURIComponent(String(queryArg.name))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -373,7 +378,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByCategoryApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}/components`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}/components`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -393,7 +398,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByCategoryAndNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/categories/${queryArg.category}/components/${queryArg.name}`,
+          url: `/api/registry/categories/${encodeURIComponent(String(queryArg.category))}/components/${encodeURIComponent(String(queryArg.name))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -434,7 +439,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         GetRegistryComponentsByNameApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/components/${queryArg.name}`,
+          url: `/api/registry/components/${encodeURIComponent(String(queryArg.name))}`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -518,7 +523,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         UpdateRegistryEntityStatusApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/${queryArg.entityType}/status`,
+          url: `/api/registry/${encodeURIComponent(String(queryArg.entityType))}/status`,
           method: "POST",
           body: queryArg.body,
         }),
@@ -655,12 +660,14 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         invalidatesTags: ["credential_credentials"],
       }),
       getCredentialById: build.query<GetCredentialByIdApiResponse, GetCredentialByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/integrations/credentials/${queryArg.credentialId}` }),
+        query: (queryArg) => ({
+          url: `/api/integrations/credentials/${encodeURIComponent(String(queryArg.credentialId))}`,
+        }),
         providesTags: ["credential_credentials"],
       }),
       getUserKeys: build.query<GetUserKeysApiResponse, GetUserKeysApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/users/keys`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/users/keys`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -699,20 +706,27 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         providesTags: ["Organization_Organizations"],
       }),
       getOrg: build.query<GetOrgApiResponse, GetOrgApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}` }),
+        query: (queryArg) => ({ url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}` }),
         providesTags: ["Organization_Organizations"],
       }),
       deleteOrg: build.mutation<DeleteOrgApiResponse, DeleteOrgApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}`,
+          method: "DELETE",
+        }),
         invalidatesTags: ["Organization_Organizations"],
       }),
       updateOrg: build.mutation<UpdateOrgApiResponse, UpdateOrgApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}`, method: "PUT", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
         invalidatesTags: ["Organization_Organizations"],
       }),
       getChildOrgs: build.query<GetChildOrgsApiResponse, GetChildOrgsApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/children`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/children`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -722,19 +736,19 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       createChildOrg: build.mutation<CreateChildOrgApiResponse, CreateChildOrgApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/children`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/children`,
           method: "POST",
           body: queryArg.body,
         }),
         invalidatesTags: ["Organization_Organizations"],
       }),
       getOrgPreferences: build.query<GetOrgPreferencesApiResponse, GetOrgPreferencesApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}/preferences` }),
+        query: (queryArg) => ({ url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/preferences` }),
         providesTags: ["Organization_Organizations"],
       }),
       patchOrgPreferences: build.mutation<PatchOrgPreferencesApiResponse, PatchOrgPreferencesApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/preferences`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/preferences`,
           method: "PATCH",
           body: queryArg.body,
           headers: {
@@ -745,7 +759,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       addTeamToOrg: build.mutation<AddTeamToOrgApiResponse, AddTeamToOrgApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/teams/${queryArg.teamId}`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/teams/${encodeURIComponent(String(queryArg.teamId))}`,
           method: "POST",
           body: queryArg.body,
         }),
@@ -753,25 +767,28 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       removeTeamFromOrg: build.mutation<RemoveTeamFromOrgApiResponse, RemoveTeamFromOrgApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/teams/${queryArg.teamId}/remove`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/teams/${encodeURIComponent(String(queryArg.teamId))}/remove`,
           method: "POST",
         }),
         invalidatesTags: ["Organization_Organizations"],
       }),
       addUserToOrg: build.mutation<AddUserToOrgApiResponse, AddUserToOrgApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/orgs/${queryArg.orgId}/users/${queryArg.userId}`, method: "POST" }),
+        query: (queryArg) => ({
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/users/${encodeURIComponent(String(queryArg.userId))}`,
+          method: "POST",
+        }),
         invalidatesTags: ["Organization_Organizations"],
       }),
       deleteUserFromOrg: build.mutation<DeleteUserFromOrgApiResponse, DeleteUserFromOrgApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/users/${queryArg.userId}`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/users/${encodeURIComponent(String(queryArg.userId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Organization_Organizations"],
       }),
       getUsersForOrg: build.query<GetUsersForOrgApiResponse, GetUsersForOrgApiArg>({
         query: (queryArg) => ({
-          url: `/api/identity/orgs/${queryArg.orgId}/users`,
+          url: `/api/identity/orgs/${encodeURIComponent(String(queryArg.orgId))}/users`,
           params: {
             page: queryArg?.page,
             pageSize: queryArg?.pageSize,
@@ -786,7 +803,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         providesTags: ["User_users"],
       }),
       getUserProfileById: build.query<GetUserProfileByIdApiResponse, GetUserProfileByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/users/profile/${queryArg.id}` }),
+        query: (queryArg) => ({ url: `/api/identity/users/profile/${encodeURIComponent(String(queryArg.id))}` }),
         providesTags: ["User_users"],
       }),
       getUser: build.query<GetUserApiResponse, GetUserApiArg>({
@@ -799,7 +816,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         providesTags: ["User_users"],
       }),
       getUserEmailAddresses: build.query<GetUserEmailAddressesApiResponse, GetUserEmailAddressesApiArg>({
-        query: (queryArg) => ({ url: `/api/identity/users/${queryArg.userId}/emails` }),
+        query: (queryArg) => ({ url: `/api/identity/users/${encodeURIComponent(String(queryArg.userId))}/emails` }),
         providesTags: ["User_users"],
       }),
       getConnections: build.query<GetConnectionsApiResponse, GetConnectionsApiArg>({
@@ -845,30 +862,35 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       cancelConnectionRegister: build.mutation<CancelConnectionRegisterApiResponse, CancelConnectionRegisterApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/register/${queryArg.registrationId}`,
+          url: `/api/integrations/connections/register/${encodeURIComponent(String(queryArg.registrationId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Connection_API_Connections"],
       }),
       getConnectionById: build.query<GetConnectionByIdApiResponse, GetConnectionByIdApiArg>({
-        query: (queryArg) => ({ url: `/api/integrations/connections/${queryArg.connectionId}` }),
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}`,
+        }),
         providesTags: ["Connection_API_Connections"],
       }),
       updateConnection: build.mutation<UpdateConnectionApiResponse, UpdateConnectionApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}`,
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}`,
           method: "PUT",
           body: queryArg.body,
         }),
         invalidatesTags: ["Connection_API_Connections"],
       }),
       deleteConnection: build.mutation<DeleteConnectionApiResponse, DeleteConnectionApiArg>({
-        query: (queryArg) => ({ url: `/api/integrations/connections/${queryArg.connectionId}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}`,
+          method: "DELETE",
+        }),
         invalidatesTags: ["Connection_API_Connections"],
       }),
       performConnectionAction: build.mutation<PerformConnectionActionApiResponse, PerformConnectionActionApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/${queryArg.connectionId}/actions`,
+          url: `/api/integrations/connections/${encodeURIComponent(String(queryArg.connectionId))}/actions`,
           method: "POST",
           body: queryArg.body,
         }),
@@ -876,13 +898,15 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       deleteMesheryConnection: build.mutation<DeleteMesheryConnectionApiResponse, DeleteMesheryConnectionApiArg>({
         query: (queryArg) => ({
-          url: `/api/integrations/connections/meshery/${queryArg.mesheryServerId}`,
+          url: `/api/integrations/connections/meshery/${encodeURIComponent(String(queryArg.mesheryServerId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Connection_API_Connections"],
       }),
       getKubernetesContext: build.query<GetKubernetesContextApiResponse, GetKubernetesContextApiArg>({
-        query: (queryArg) => ({ url: `/api/integrations/connections/kubernetes/${queryArg.connectionId}/context` }),
+        query: (queryArg) => ({
+          url: `/api/integrations/connections/kubernetes/${encodeURIComponent(String(queryArg.connectionId))}/context`,
+        }),
         providesTags: ["Connection_API_Connections"],
       }),
       addConnectionToEnvironment: build.mutation<
@@ -890,7 +914,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         AddConnectionToEnvironmentApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/environments/${queryArg.environmentId}/connections/${queryArg.connectionId}`,
+          url: `/api/environments/${encodeURIComponent(String(queryArg.environmentId))}/connections/${encodeURIComponent(String(queryArg.connectionId))}`,
           method: "POST",
         }),
         invalidatesTags: ["Connection_API_Connections"],
@@ -900,7 +924,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         RemoveConnectionFromEnvironmentApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/environments/${queryArg.environmentId}/connections/${queryArg.connectionId}`,
+          url: `/api/environments/${encodeURIComponent(String(queryArg.environmentId))}/connections/${encodeURIComponent(String(queryArg.connectionId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Connection_API_Connections"],
@@ -927,7 +951,9 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         invalidatesTags: ["Connection_API_ConnectionDefinitions"],
       }),
       getConnectionDefinition: build.query<GetConnectionDefinitionApiResponse, GetConnectionDefinitionApiArg>({
-        query: (queryArg) => ({ url: `/api/registry/connections/${queryArg.connectionDefinitionId}` }),
+        query: (queryArg) => ({
+          url: `/api/registry/connections/${encodeURIComponent(String(queryArg.connectionDefinitionId))}`,
+        }),
         providesTags: ["Connection_API_ConnectionDefinitions"],
       }),
       updateConnectionDefinition: build.mutation<
@@ -935,7 +961,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         UpdateConnectionDefinitionApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/connections/${queryArg.connectionDefinitionId}`,
+          url: `/api/registry/connections/${encodeURIComponent(String(queryArg.connectionDefinitionId))}`,
           method: "PUT",
           body: queryArg.body,
         }),
@@ -946,7 +972,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
         DeleteConnectionDefinitionApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/registry/connections/${queryArg.connectionDefinitionId}`,
+          url: `/api/registry/connections/${encodeURIComponent(String(queryArg.connectionDefinitionId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Connection_API_ConnectionDefinitions"],
@@ -984,7 +1010,7 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       getEnvironmentById: build.query<GetEnvironmentByIdApiResponse, GetEnvironmentByIdApiArg>({
         query: (queryArg) => ({
-          url: `/api/environments/${queryArg.environmentId}`,
+          url: `/api/environments/${encodeURIComponent(String(queryArg.environmentId))}`,
           params: {
             orgId: queryArg?.orgId,
           },
@@ -993,19 +1019,22 @@ const endpointGroup1 = (build: EndpointBuilderOf) => ({
       }),
       updateEnvironment: build.mutation<UpdateEnvironmentApiResponse, UpdateEnvironmentApiArg>({
         query: (queryArg) => ({
-          url: `/api/environments/${queryArg.environmentId}`,
+          url: `/api/environments/${encodeURIComponent(String(queryArg.environmentId))}`,
           method: "PUT",
           body: queryArg.body,
         }),
         invalidatesTags: ["Environment_environments"],
       }),
       deleteEnvironment: build.mutation<DeleteEnvironmentApiResponse, DeleteEnvironmentApiArg>({
-        query: (queryArg) => ({ url: `/api/environments/${queryArg.environmentId}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/environments/${encodeURIComponent(String(queryArg.environmentId))}`,
+          method: "DELETE",
+        }),
         invalidatesTags: ["Environment_environments"],
       }),
       getEnvironmentConnections: build.query<GetEnvironmentConnectionsApiResponse, GetEnvironmentConnectionsApiArg>({
         query: (queryArg) => ({
-          url: `/api/environments/${queryArg.environmentId}/connections`,
+          url: `/api/environments/${encodeURIComponent(String(queryArg.environmentId))}/connections`,
           params: {
             search: queryArg?.search,
             order: queryArg?.order,
@@ -1040,19 +1069,24 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         invalidatesTags: ["Performance_Profile_performance"],
       }),
       getPerformanceProfile: build.query<GetPerformanceProfileApiResponse, GetPerformanceProfileApiArg>({
-        query: (queryArg) => ({ url: `/api/performance/profiles/${queryArg.performanceProfileId}` }),
+        query: (queryArg) => ({
+          url: `/api/performance/profiles/${encodeURIComponent(String(queryArg.performanceProfileId))}`,
+        }),
         providesTags: ["Performance_Profile_performance"],
       }),
       updatePerformanceProfile: build.mutation<UpdatePerformanceProfileApiResponse, UpdatePerformanceProfileApiArg>({
         query: (queryArg) => ({
-          url: `/api/performance/profiles/${queryArg.performanceProfileId}`,
+          url: `/api/performance/profiles/${encodeURIComponent(String(queryArg.performanceProfileId))}`,
           method: "PUT",
           body: queryArg.body,
         }),
         invalidatesTags: ["Performance_Profile_performance"],
       }),
       deletePerformanceProfile: build.mutation<DeletePerformanceProfileApiResponse, DeletePerformanceProfileApiArg>({
-        query: (queryArg) => ({ url: `/api/performance/profiles/${queryArg.performanceProfileId}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/performance/profiles/${encodeURIComponent(String(queryArg.performanceProfileId))}`,
+          method: "DELETE",
+        }),
         invalidatesTags: ["Performance_Profile_performance"],
       }),
       getPerformanceProfileResults: build.query<
@@ -1060,7 +1094,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         GetPerformanceProfileResultsApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/performance/profiles/${queryArg.performanceProfileId}/results`,
+          url: `/api/performance/profiles/${encodeURIComponent(String(queryArg.performanceProfileId))}/results`,
           params: {
             page: queryArg?.page,
             pagesize: queryArg?.pagesize,
@@ -1085,12 +1119,14 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         providesTags: ["Performance_Profile_performance"],
       }),
       pingGrafanaConnection: build.query<PingGrafanaConnectionApiResponse, PingGrafanaConnectionApiArg>({
-        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/ping` }),
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/ping`,
+        }),
         providesTags: ["Telemetry_grafanaTelemetry"],
       }),
       searchGrafanaBoards: build.query<SearchGrafanaBoardsApiResponse, SearchGrafanaBoardsApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/grafana/${queryArg.connectionId}/boards`,
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/boards`,
           params: {
             search: queryArg?.search,
           },
@@ -1098,16 +1134,20 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         providesTags: ["Telemetry_grafanaTelemetry"],
       }),
       getGrafanaBoard: build.query<GetGrafanaBoardApiResponse, GetGrafanaBoardApiArg>({
-        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/boards/${queryArg.boardId}` }),
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/boards/${encodeURIComponent(String(queryArg.boardId))}`,
+        }),
         providesTags: ["Telemetry_grafanaTelemetry"],
       }),
       getGrafanaDatasources: build.query<GetGrafanaDatasourcesApiResponse, GetGrafanaDatasourcesApiArg>({
-        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/datasources` }),
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/datasources`,
+        }),
         providesTags: ["Telemetry_grafanaTelemetry"],
       }),
       queryGrafanaRange: build.query<QueryGrafanaRangeApiResponse, QueryGrafanaRangeApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/grafana/${queryArg.connectionId}/query_range`,
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/query_range`,
           params: {
             ds: queryArg?.ds,
             query: queryArg?.query,
@@ -1120,31 +1160,35 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       queryGrafanaRangeBatch: build.mutation<QueryGrafanaRangeBatchApiResponse, QueryGrafanaRangeBatchApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/grafana/${queryArg.connectionId}/query_range_batch`,
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/query_range_batch`,
           method: "POST",
           body: queryArg.body,
         }),
         invalidatesTags: ["Telemetry_grafanaBatchQueries"],
       }),
       getGrafanaPinnedBoards: build.query<GetGrafanaPinnedBoardsApiResponse, GetGrafanaPinnedBoardsApiArg>({
-        query: (queryArg) => ({ url: `/api/telemetry/grafana/${queryArg.connectionId}/pinned` }),
+        query: (queryArg) => ({
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/pinned`,
+        }),
         providesTags: ["Telemetry_grafanaPinnedBoards"],
       }),
       updateGrafanaPinnedBoards: build.mutation<UpdateGrafanaPinnedBoardsApiResponse, UpdateGrafanaPinnedBoardsApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/grafana/${queryArg.connectionId}/pinned`,
+          url: `/api/telemetry/grafana/${encodeURIComponent(String(queryArg.connectionId))}/pinned`,
           method: "POST",
           body: queryArg.body,
         }),
         invalidatesTags: ["Telemetry_grafanaPinnedBoards"],
       }),
       pingPrometheusConnection: build.query<PingPrometheusConnectionApiResponse, PingPrometheusConnectionApiArg>({
-        query: (queryArg) => ({ url: `/api/telemetry/prometheus/${queryArg.connectionId}/ping` }),
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/ping`,
+        }),
         providesTags: ["Telemetry_prometheusTelemetry"],
       }),
       getPrometheusMetricNames: build.query<GetPrometheusMetricNamesApiResponse, GetPrometheusMetricNamesApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/metrics`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/metrics`,
           params: {
             search: queryArg?.search,
             limit: queryArg?.limit,
@@ -1154,7 +1198,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       getPrometheusLabelNames: build.query<GetPrometheusLabelNamesApiResponse, GetPrometheusLabelNamesApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/labels`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/labels`,
           params: {
             match: queryArg?.match,
           },
@@ -1163,7 +1207,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       getPrometheusLabelValues: build.query<GetPrometheusLabelValuesApiResponse, GetPrometheusLabelValuesApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/label_values`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/label_values`,
           params: {
             label: queryArg?.label,
             match: queryArg?.match,
@@ -1176,7 +1220,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         GetPrometheusMetricMetadataApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/metadata`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/metadata`,
           params: {
             metric: queryArg?.metric,
           },
@@ -1185,7 +1229,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       queryPrometheusInstant: build.query<QueryPrometheusInstantApiResponse, QueryPrometheusInstantApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/query`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/query`,
           params: {
             query: queryArg?.query,
             time: queryArg?.time,
@@ -1195,7 +1239,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       queryPrometheusRange: build.query<QueryPrometheusRangeApiResponse, QueryPrometheusRangeApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/query_range`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/query_range`,
           params: {
             query: queryArg?.query,
             start: queryArg?.start,
@@ -1207,19 +1251,21 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       queryPrometheusRangeBatch: build.mutation<QueryPrometheusRangeBatchApiResponse, QueryPrometheusRangeBatchApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/query_range_batch`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/query_range_batch`,
           method: "POST",
           body: queryArg.body,
         }),
         invalidatesTags: ["Telemetry_prometheusBatchQueries"],
       }),
       getPrometheusPanels: build.query<GetPrometheusPanelsApiResponse, GetPrometheusPanelsApiArg>({
-        query: (queryArg) => ({ url: `/api/telemetry/prometheus/${queryArg.connectionId}/panels` }),
+        query: (queryArg) => ({
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/panels`,
+        }),
         providesTags: ["Telemetry_prometheusPanels"],
       }),
       updatePrometheusPanels: build.mutation<UpdatePrometheusPanelsApiResponse, UpdatePrometheusPanelsApiArg>({
         query: (queryArg) => ({
-          url: `/api/telemetry/prometheus/${queryArg.connectionId}/panels`,
+          url: `/api/telemetry/prometheus/${encodeURIComponent(String(queryArg.connectionId))}/panels`,
           method: "POST",
           body: queryArg.body,
         }),
@@ -1275,7 +1321,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       getWorkspaceById: build.query<GetWorkspaceByIdApiResponse, GetWorkspaceByIdApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}`,
           headers: {
             "X-Current-Orgid": queryArg["X-Current-Orgid"],
           },
@@ -1286,16 +1332,23 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         providesTags: ["Workspace_workspaces"],
       }),
       updateWorkspace: build.mutation<UpdateWorkspaceApiResponse, UpdateWorkspaceApiArg>({
-        query: (queryArg) => ({ url: `/api/workspaces/${queryArg.workspaceId}`, method: "PUT", body: queryArg.body }),
+        query: (queryArg) => ({
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}`,
+          method: "PUT",
+          body: queryArg.body,
+        }),
         invalidatesTags: ["Workspace_workspaces"],
       }),
       deleteWorkspace: build.mutation<DeleteWorkspaceApiResponse, DeleteWorkspaceApiArg>({
-        query: (queryArg) => ({ url: `/api/workspaces/${queryArg.workspaceId}`, method: "DELETE" }),
+        query: (queryArg) => ({
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}`,
+          method: "DELETE",
+        }),
         invalidatesTags: ["Workspace_workspaces"],
       }),
       getTeamsOfWorkspace: build.query<GetTeamsOfWorkspaceApiResponse, GetTeamsOfWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/teams`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/teams`,
           params: {
             search: queryArg?.search,
             order: queryArg?.order,
@@ -1309,21 +1362,21 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       assignTeamToWorkspace: build.mutation<AssignTeamToWorkspaceApiResponse, AssignTeamToWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/teams/${queryArg.teamId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/teams/${encodeURIComponent(String(queryArg.teamId))}`,
           method: "POST",
         }),
         invalidatesTags: ["Workspace_workspaces"],
       }),
       unassignTeamFromWorkspace: build.mutation<UnassignTeamFromWorkspaceApiResponse, UnassignTeamFromWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/teams/${queryArg.teamId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/teams/${encodeURIComponent(String(queryArg.teamId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Workspace_workspaces"],
       }),
       getEnvironmentsOfWorkspace: build.query<GetEnvironmentsOfWorkspaceApiResponse, GetEnvironmentsOfWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/environments`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/environments`,
           params: {
             search: queryArg?.search,
             order: queryArg?.order,
@@ -1340,7 +1393,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         AssignEnvironmentToWorkspaceApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/environments/${queryArg.environmentId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/environments/${encodeURIComponent(String(queryArg.environmentId))}`,
           method: "POST",
         }),
         invalidatesTags: ["Workspace_workspaces"],
@@ -1350,14 +1403,14 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         UnassignEnvironmentFromWorkspaceApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/environments/${queryArg.environmentId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/environments/${encodeURIComponent(String(queryArg.environmentId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Workspace_workspaces"],
       }),
       getDesignsOfWorkspace: build.query<GetDesignsOfWorkspaceApiResponse, GetDesignsOfWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/designs`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/designs`,
           params: {
             search: queryArg?.search,
             order: queryArg?.order,
@@ -1371,7 +1424,7 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       assignDesignToWorkspace: build.mutation<AssignDesignToWorkspaceApiResponse, AssignDesignToWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/designs/${queryArg.designId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/designs/${encodeURIComponent(String(queryArg.designId))}`,
           method: "POST",
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_designs"],
@@ -1381,14 +1434,14 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
         UnassignDesignFromWorkspaceApiArg
       >({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/designs/${queryArg.designId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/designs/${encodeURIComponent(String(queryArg.designId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_designs"],
       }),
       getViewsOfWorkspace: build.query<GetViewsOfWorkspaceApiResponse, GetViewsOfWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/views`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/views`,
           params: {
             search: queryArg?.search,
             order: queryArg?.order,
@@ -1402,14 +1455,14 @@ const endpointGroup2 = (build: EndpointBuilderOf) => ({
       }),
       assignViewToWorkspace: build.mutation<AssignViewToWorkspaceApiResponse, AssignViewToWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/views/${queryArg.viewId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/views/${encodeURIComponent(String(queryArg.viewId))}`,
           method: "POST",
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_views"],
       }),
       unassignViewFromWorkspace: build.mutation<UnassignViewFromWorkspaceApiResponse, UnassignViewFromWorkspaceApiArg>({
         query: (queryArg) => ({
-          url: `/api/workspaces/${queryArg.workspaceId}/views/${queryArg.viewId}`,
+          url: `/api/workspaces/${encodeURIComponent(String(queryArg.workspaceId))}/views/${encodeURIComponent(String(queryArg.viewId))}`,
           method: "DELETE",
         }),
         invalidatesTags: ["Workspace_workspaces", "Workspace_views"],
