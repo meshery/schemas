@@ -32,7 +32,7 @@ read-only scopes; `openid` is not stored there. The connection reads
 channel and video figures and YouTube Analytics reports. It cannot upload,
 edit or delete. `openid` reads no data: it makes Google return an `id_token`
 naming the Google account the grant belongs to, whose `sub` the server stores
-only as `metadata.googleAccountKey`, a SHA-256 hash. Google revokes a Google
+only as `secret.googleAccountKey`, a SHA-256 hash. Google revokes a Google
 account's whole grant to the application, so that key, not the channel,
 decides whether another connection still holds a grant.
 
@@ -74,7 +74,7 @@ single-use state bound to user, organization and host; sealed same-site
 | `handleYouTubeCallback` | exchanges the code, reads the chosen channel, stores the sign-in, records `consentCheckedAt`; `account-identity` when the Google account has no channel or the code exchange returns no valid `id_token` for this application, `scopes-not-granted` when either scope is missing (nothing is stored) |
 | `getYouTubeSignIn` | the state: channel, scopes granted, `grantedAt`, `consentCheckedAt`, and `disconnectedReason` (`revoked` or `consent-lapsed`) when disconnected; it does not call Google |
 | `issueYouTubeAccessToken` | `profileId` in, a short-lived `HeldSignInAccessToken` for that profile's channel out; the owner, or a member of a team granted access to a shared workspace the connection was added to (a profile shared alone gives no access); `409` when the connection is already disconnected (left unchanged) or Google no longer honors the consent (then set to `consent-lapsed`) |
-| `revokeYouTubeSignIn` | revokes the grant at Google only when no other live `youtube` `oauth` connection of any person holds the same Google account's grant (the same `metadata.googleAccountKey`, or the same channel when either connection has no key), deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
+| `revokeYouTubeSignIn` | revokes the grant at Google only when no other live `youtube` `oauth` connection of any person holds the same Google account's grant (the same `secret.googleAccountKey`, or the same channel when either connection has no key), deletes the credential even when Google cannot be reached, sets `disconnected`; the connection and its profile links stay |
 
 ## Connecting without a browser session
 
@@ -117,7 +117,7 @@ connection was added to.
 - Never log or store an access token beyond its `expiresAt`; never ask for a refresh token.
 - Treat `disconnected`, or an `expiresAt` in the past, as no access: connect again.
 - Never replace or delete a `youtube` connection whose sub-type is not `oauth`.
-- Serve `deleteConnection` for a `connected` `youtube` `oauth` connection as `revokeYouTubeSignIn` does before the row goes: ask Google to revoke only when no other live `youtube` `oauth` connection of any person holds the same Google account's grant (the same `metadata.googleAccountKey`, or the same channel when either connection has no key), delete the credential without waiting on Google, then delete the connection (`204`).
+- Serve `deleteConnection` for a `connected` `youtube` `oauth` connection as `revokeYouTubeSignIn` does before the row goes: ask Google to revoke only when no other live `youtube` `oauth` connection of any person holds the same Google account's grant (the same `secret.googleAccountKey`, or the same channel when either connection has no key), delete the credential without waiting on Google, then delete the connection (`204`).
 - Reuse the `HeldSignIn` shapes for the next platform sign-in held this way, with its own paths and its own scope enum. The shapes type scopes as plain strings, so a new platform's scopes need no change to them.
 
 Pinned by `validation/youtube_connection_contract_test.go`, and for the `deleteConnection` rule by `validation/connection_delete_contract_test.go`.
