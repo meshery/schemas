@@ -203,6 +203,12 @@ const (
 	Uppercase StylesTextTransform = "uppercase"
 )
 
+// AllOrganizationsScopeRefusedError Forbidden. The request named the "all" organization scope, which only a holder of View All Organizations may use. Nothing was read.
+type AllOrganizationsScopeRefusedError struct {
+	// Message The sentence the caller is shown.
+	Message string `json:"message" yaml:"message"`
+}
+
 // Endpoint defines model for Endpoint.
 type Endpoint = Text
 

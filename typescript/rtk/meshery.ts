@@ -23238,7 +23238,7 @@ export type GetEnvironmentsApiArg = {
   pageSize?: number;
   /** Get responses by pagesize. Deprecated alias of pageSize. */
   pagesize?: number;
-  /** User's organization ID */
+  /** Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId: string;
   /** Return only environments with this purpose; absent returns every purpose the caller may see. The filter only narrows the environments the caller can already list and grants no visibility - a caller who cannot see environments with a privileged purpose receives an empty page for purpose=administrative or purpose=model-provider. */
   purpose?: "user" | "administrative" | "model-provider";
@@ -23287,7 +23287,7 @@ export type GetEnvironmentByIdApiResponse = /** status 200 Environment page */ {
 export type GetEnvironmentByIdApiArg = {
   /** Environment ID */
   environmentId: string;
-  /** User's organization ID */
+  /** Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId: string;
 };
 export type UpdateEnvironmentApiResponse = /** status 200 Environment page */ {
@@ -24518,7 +24518,7 @@ export type GetWorkspacesApiResponse = /** status 200 Workspaces */ {
 export type GetWorkspacesApiArg = {
   /** Organization the call acts in, by ID (a UUID). When present, the server resolves the session organization from it instead of the caller's selected organization, and runs its membership and permission checks there. A caller who is not a live member of the named organization receives a 404, as for an unknown resource; on `getWorkspaces` and `getWorkspaceById` that 404 carries the `OrganizationNotFoundError` JSON body. Omitted, a path or query `orgId` the operation takes names the organization when sent; otherwise the caller's selected organization applies when it is not nil; otherwise the server defaults among the caller's live organizations, using the only one when exactly one qualifies. When the call needs an acting organization and several qualify, an operation that declares the OrganizationSelectionRequired response answers 409 `organization_selection_required`. The resolution order is in docs/mcp-operation-contract.md, the organization selector. */
   "X-Current-Orgid"?: string;
-  /** Organization ID used to scope the workspace listing. */
+  /** Organization ID used to scope the workspace listing, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
   orgId?: string;
   /** Get responses that match search param value */
   search?: string;

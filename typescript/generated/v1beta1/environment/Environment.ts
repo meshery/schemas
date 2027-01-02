@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Get all environments
-         * @description Gets all environments for the organization named by `orgId`. Returns 404 (`OrganizationNotFound`) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. A 403 (`MeshkitError403`) is a permission refusal, never a membership one.
+         * @description Gets all environments for the organization named by `orgId`. Returns 404 (`OrganizationNotFound`) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization, or every organization at once with `orgId=all`. A 403 is never a membership refusal. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError` body answers `orgId=all` from a caller who does not hold View All Organizations.
          */
         get: operations["getEnvironments"];
         put?: never;
@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Get environment by ID
-         * @description Gets an environment by its ID within the organization named by `orgId`. Returns 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, an environment outside that organization answers the same plain-text 404 as an unknown one. A 403 (`MeshkitError403`) is a permission refusal, never a membership one.
+         * @description Gets an environment by its ID within the organization named by `orgId`. Returns 404 (`OrganizationNotFoundError` body) if that organization does not exist or the caller is not a live member of it. Membership may be direct, through a live team, or through the Provider Organization; a holder of View All Organizations (a provider admin) may read any organization. For a live member, an environment outside that organization answers the same plain-text 404 as an unknown one. With `orgId=all` a holder of View All Organizations reads the environment in any organization. A 403 is never a membership refusal. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token; an `AllOrganizationsScopeRefusedError` body answers `orgId=all` from a caller who does not hold View All Organizations.
          */
         get: operations["getEnvironmentById"];
         /** Update an environment */
@@ -288,8 +288,8 @@ export interface components {
                 "text/plain": string;
             };
         };
-        /** @description Forbidden */
-        MeshkitError403: {
+        /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
+        PermissionOrAllOrganizationsScopeRefused: {
             headers: {
                 [name: string]: unknown;
             };
@@ -331,6 +331,9 @@ export interface components {
                         /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                         upgradeRoles: string[];
                     };
+                } | {
+                    /** @description The sentence the caller is shown. */
+                    message: string;
                 };
             };
         };
@@ -371,7 +374,7 @@ export interface components {
         page: string;
         /** @description Get responses by pagesize */
         pagesize: string;
-        /** @description User's organization ID */
+        /** @description Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
         orgIdQuery: string;
     };
     requestBodies: {
@@ -408,7 +411,7 @@ export interface operations {
                 page?: string;
                 /** @description Get responses by pagesize */
                 pagesize?: string;
-                /** @description User's organization ID */
+                /** @description Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
                 orgId: string;
             };
             header?: never;
@@ -491,7 +494,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -534,6 +537,9 @@ export interface operations {
                             /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                             upgradeRoles: string[];
                         };
+                    } | {
+                        /** @description The sentence the caller is shown. */
+                        message: string;
                     };
                 };
             };
@@ -675,7 +681,7 @@ export interface operations {
     getEnvironmentById: {
         parameters: {
             query: {
-                /** @description User's organization ID */
+                /** @description Organization ID, or `all` for every organization. Only a holder of View All Organizations may send `all`; anyone else is answered 403. */
                 orgId: string;
             };
             header?: never;
@@ -770,7 +776,7 @@ export interface operations {
                     "text/plain": string;
                 };
             };
-            /** @description Forbidden */
+            /** @description Forbidden. A `MeshkitError` body means the credential may not make this call, such as a keychain-scoped token whose keys do not admit it. An `AllOrganizationsScopeRefusedError` body means the request's `orgId` is `all`, the scope of every organization, and the caller does not hold View All Organizations. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -813,6 +819,9 @@ export interface operations {
                             /** @description The organization roles whose members may change the plan, for example `Organization Admin`. A caller in none of them asks a person who is. */
                             upgradeRoles: string[];
                         };
+                    } | {
+                        /** @description The sentence the caller is shown. */
+                        message: string;
                     };
                 };
             };

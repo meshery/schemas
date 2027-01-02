@@ -242,6 +242,12 @@ const (
 // AcceptedTermsAt defines model for AcceptedTermsAt.
 type AcceptedTermsAt = string
 
+// AllOrganizationsScopeRefusedError Forbidden. The request named the "all" organization scope, which only a holder of View All Organizations may use. Nothing was read.
+type AllOrganizationsScopeRefusedError struct {
+	// Message The sentence the caller is shown.
+	Message string `json:"message" yaml:"message"`
+}
+
 // AvatarUrl Link for profile picture
 type AvatarUrl = string
 
@@ -1169,6 +1175,11 @@ type OrganizationOrResourceNotFound = OrganizationNotFoundError
 
 // OrganizationSelectionRequired The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument).
 type OrganizationSelectionRequired = OrganizationSelectionRequiredError
+
+// PermissionOrAllOrganizationsScopeRefused defines model for PermissionOrAllOrganizationsScopeRefused.
+type PermissionOrAllOrganizationsScopeRefused struct {
+	union json.RawMessage
+}
 
 // Getter for additional properties for ComponentStyles. Returns the specified
 // element and whether it was found
@@ -3298,6 +3309,68 @@ func (t RelationshipStyles) MarshalJSON() ([]byte, error) {
 }
 
 func (t *RelationshipStyles) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsMeshkitError returns the union data inside the PermissionOrAllOrganizationsScopeRefused as a MeshkitError
+func (t PermissionOrAllOrganizationsScopeRefused) AsMeshkitError() (MeshkitError, error) {
+	var body MeshkitError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMeshkitError overwrites any union data inside the PermissionOrAllOrganizationsScopeRefused as the provided MeshkitError
+func (t *PermissionOrAllOrganizationsScopeRefused) FromMeshkitError(v MeshkitError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMeshkitError performs a merge with any union data inside the PermissionOrAllOrganizationsScopeRefused, using the provided MeshkitError
+func (t *PermissionOrAllOrganizationsScopeRefused) MergeMeshkitError(v MeshkitError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAllOrganizationsScopeRefusedError returns the union data inside the PermissionOrAllOrganizationsScopeRefused as a AllOrganizationsScopeRefusedError
+func (t PermissionOrAllOrganizationsScopeRefused) AsAllOrganizationsScopeRefusedError() (AllOrganizationsScopeRefusedError, error) {
+	var body AllOrganizationsScopeRefusedError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAllOrganizationsScopeRefusedError overwrites any union data inside the PermissionOrAllOrganizationsScopeRefused as the provided AllOrganizationsScopeRefusedError
+func (t *PermissionOrAllOrganizationsScopeRefused) FromAllOrganizationsScopeRefusedError(v AllOrganizationsScopeRefusedError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAllOrganizationsScopeRefusedError performs a merge with any union data inside the PermissionOrAllOrganizationsScopeRefused, using the provided AllOrganizationsScopeRefusedError
+func (t *PermissionOrAllOrganizationsScopeRefused) MergeAllOrganizationsScopeRefusedError(v AllOrganizationsScopeRefusedError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PermissionOrAllOrganizationsScopeRefused) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PermissionOrAllOrganizationsScopeRefused) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

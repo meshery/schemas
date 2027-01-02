@@ -632,6 +632,11 @@ export interface components {
             /** @description The sentence the caller is shown, "Organization not found". */
             message: string;
         };
+        /** @description Forbidden. The request named the "all" organization scope, which only a holder of View All Organizations may use. Nothing was read. */
+        AllOrganizationsScopeRefusedError: {
+            /** @description The sentence the caller is shown. */
+            message: string;
+        };
         /** @description The call needs an acting organization, the caller named none, and more than one of the caller's live organizations qualifies. Nothing was done by this request. Repeat it naming one of `choices` as `X-Current-Orgid` (the `organizationId` tool argument). */
         OrganizationSelectionRequiredError: {
             /**
