@@ -1675,7 +1675,7 @@ paths:
         `LinkedInCredential` and sets the connection's status to
         `disconnected`. The connection and its links to profiles stay, so
         connecting again restores them. The server first writes the grants the
-        connection held to `metadata.lastGrants`, so a client can name them again once a posting sign-in fills the connection; a reconnect that names no grants asks for `posting`. A connection that held none keeps none. Removing the stored token does not
+        connection held, together with any already in `metadata.lastGrants` (the union, so a second disconnect before a client widens the connection again forgets none), to `metadata.lastGrants`, so a client can name them again once a posting sign-in fills the connection; a reconnect that names no grants asks for `posting`. A connection that held none keeps the `lastGrants` it already has. Removing the stored token does not
         wait on LinkedIn: when LinkedIn cannot be reached or refuses the
         revocation the credential is deleted anyway and the call still
         answers `200`. Disconnecting a connection that is already
@@ -4397,7 +4397,7 @@ components:
         `credentialFingerprint` is server-written too and names the sign-in the
         connection holds. `disconnectLinkedIn` removes `expiresAt`, `scopes`,
         `credentialFingerprint`, `grants`, `needsReconnect` and
-        `reconnectReason`, and sets `lastGrants` to the grants it removed. Never carries the access token or the refresh
+        `reconnectReason`, and sets `lastGrants` to the union of the grants it removed and the `lastGrants` it already had. Never carries the access token or the refresh
         token.
       properties:
         userId:
@@ -4476,7 +4476,7 @@ components:
           uniqueItems: true
           description: >-
             The grants the connection held when `disconnectLinkedIn` ended its
-            sign-in, written by the server and absent otherwise: never set by a
+            sign-in, together with any it already listed (the union), written by the server and absent otherwise: never set by a
             client, absent on a connection that held no grants, and removed
             only when a sign-in stores a token whose `grants` hold every one of
             them, or when the sign-in that stores it names `grants` itself (the

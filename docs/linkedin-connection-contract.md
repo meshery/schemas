@@ -46,7 +46,7 @@ for `posting` alone, the Community Management application for `ownFigures` or
 sign-in is for, to reconnect it or widen its grants.
 
 `metadata.lastGrants` is written by `disconnectLinkedIn` with the grants it
-removes. A reconnect that names no `grants` asks for `posting`, not for these: they are the list a client names after the posting sign-in to widen the connection again, so figures come back with a second sign-in and posting is never lost. Only the
+removes together with any it already lists, so a second disconnect before the client widens the connection again forgets none. A reconnect that names no `grants` asks for `posting`, not for these: they are the list a client names after the posting sign-in to widen the connection again, so figures come back with a second sign-in and posting is never lost. Only the
 server writes it: a client never sets it, it is absent on a connection that held
 no grants, and it is removed only when a sign-in stores a token whose `grants` hold every
 one of them, or when the sign-in that stores it names `grants` itself (the
@@ -172,8 +172,8 @@ single-use state bound to user, organization and host; sealed same-site
   give a connection that kind and sub-type or change the kind, sub-type or
   `credentialId` of one that has them, so only this flow gives one a credential
   or changes it, apart from that placeholder.
-- `disconnectLinkedIn` revokes the token at LinkedIn, writes the grants it removes to
-  `metadata.lastGrants`, deletes the credential and
+- `disconnectLinkedIn` revokes the token at LinkedIn, writes the grants it removes, together with any already in
+  `metadata.lastGrants`, to `metadata.lastGrants`, deletes the credential and
   sets `disconnected`; the connection and its profile links stay so connecting
   again restores them. It deletes the credential even when LinkedIn cannot be
   reached, and answers `404` for any connection that is not the caller's own

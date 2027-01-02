@@ -604,11 +604,11 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 		},
 		"disconnect records the grants it removes": {
 			[]string{"paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post"},
-			[]string{"first writes the grants the connection held to `metadata.lastGrants`", "a reconnect that names no grants asks for `posting`"},
+			[]string{"together with any already in `metadata.lastGrants` (the union, so a second disconnect before a client widens the connection again forgets none)", "A connection that held none keeps the `lastGrants` it already has", "a reconnect that names no grants asks for `posting`"},
 		},
 		"lastGrants outlives a posting-only reconnect": {
 			[]string{"components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants"},
-			[]string{"removed only when a sign-in stores a token whose `grants` hold every one of them, or when the sign-in that stores it names `grants` itself", "A posting-only reconnect that names none keeps them"},
+			[]string{"removed only when a sign-in stores a token whose `grants` hold every one of them, or when the sign-in that stores it names `grants` itself", "A posting-only reconnect that names none keeps them", "together with any it already listed (the union)"},
 		},
 		"start points at the callback's identity rules": {
 			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
