@@ -86,7 +86,7 @@ export interface components {
     schemas: {
         /**
          * MesheryView
-         * @description A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views
+         * @description A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.layer5.io/kanvas/operator/views/
          * @example {
          *       "id": "00000000-0000-0000-0000-000000000000",
          *       "name": "My Kubernetes View",

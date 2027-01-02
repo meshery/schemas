@@ -41,7 +41,7 @@ const TeamSchema: Record<string, unknown> = {
   "tags": [
     {
       "name": "teams",
-      "description": "A Team is a group of one or more users. Teams are used for assigning permissions in organizations and workspaces. Learn more at https://docs.meshery.io/concepts/logical/teams"
+      "description": "A Team is a group of one or more users. Teams are used for assigning permissions in organizations and workspaces. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/"
     }
   ],
   "components": {
@@ -328,7 +328,7 @@ const TeamSchema: Record<string, unknown> = {
       "Team": {
         "$id": "https://schemas.meshery.io/team.yaml",
         "$schema": "http://json-schema.org/draft-07/schema#",
-        "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams",
+        "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/",
         "additionalProperties": false,
         "type": "object",
         "required": [
@@ -500,7 +500,7 @@ const TeamSchema: Record<string, unknown> = {
               "x-go-type": "Team",
               "$id": "https://schemas.meshery.io/team.yaml",
               "$schema": "http://json-schema.org/draft-07/schema#",
-              "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams",
+              "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/",
               "additionalProperties": false,
               "type": "object",
               "required": [
@@ -1048,7 +1048,7 @@ const TeamSchema: Record<string, unknown> = {
                         "x-go-type": "Team",
                         "$id": "https://schemas.meshery.io/team.yaml",
                         "$schema": "http://json-schema.org/draft-07/schema#",
-                        "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams",
+                        "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/",
                         "additionalProperties": false,
                         "type": "object",
                         "required": [
@@ -1369,7 +1369,7 @@ const TeamSchema: Record<string, unknown> = {
                 "schema": {
                   "$id": "https://schemas.meshery.io/team.yaml",
                   "$schema": "http://json-schema.org/draft-07/schema#",
-                  "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams",
+                  "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/",
                   "additionalProperties": false,
                   "type": "object",
                   "required": [
@@ -1692,7 +1692,7 @@ const TeamSchema: Record<string, unknown> = {
                 "schema": {
                   "$id": "https://schemas.meshery.io/team.yaml",
                   "$schema": "http://json-schema.org/draft-07/schema#",
-                  "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams",
+                  "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/",
                   "additionalProperties": false,
                   "type": "object",
                   "required": [
@@ -2037,7 +2037,7 @@ const TeamSchema: Record<string, unknown> = {
                 "schema": {
                   "$id": "https://schemas.meshery.io/team.yaml",
                   "$schema": "http://json-schema.org/draft-07/schema#",
-                  "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.meshery.io/concepts/logical/teams",
+                  "description": "A Team is a group of one or more users. Teams are often used as a grouping mechanism for assigning permissions, whether in the context of an organization, a workspace, or some other domain within Meshery. Learn more at https://docs.layer5.io/cloud/concepts/identity-and-security/teams/",
                   "additionalProperties": false,
                   "type": "object",
                   "required": [

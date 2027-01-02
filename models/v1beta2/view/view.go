@@ -39,7 +39,7 @@ type ContentSharePayload struct {
 // endpoint.
 type ContentSharePayloadContentType string
 
-// MesheryView A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.meshery.io/concepts/logical/views
+// MesheryView A saved view with filters and metadata that defines a customized perspective of Meshery resources. Learn more at https://docs.layer5.io/kanvas/operator/views/
 type MesheryView struct {
 	// Id A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas.
 	ID core.Uuid `db:"id" json:"id" yaml:"id"`
