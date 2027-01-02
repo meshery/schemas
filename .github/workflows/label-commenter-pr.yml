@@ -53,6 +53,7 @@ jobs:
           HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           SENDER: ${{ github.event.workflow_run.actor.login }}
+          RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
         run: |
           set -euo pipefail
           if ! number=$(jq -er '.number | select(type == "number" and . > 0 and . == floor)' "$HANDOFF"); then
@@ -75,9 +76,25 @@ jobs:
             echo "::notice::PR #$number no longer has the label '$label'; nothing to comment."
             exit 0
           fi
-          jq -n --argjson pr "$pr" --argjson label "$label_json" --arg sender "$SENDER" \
-            '{action: "labeled", number: $pr.number, label: $label, pull_request: $pr, sender: {login: $sender}}' \
-            > "$EVENT_PATH"
+          # A fork's copy of the trigger can run on any pull_request event, such
+          # as closed, and name a label already on its pull request; the config's
+          # action: open would then reopen a closed pull request. So the label
+          # must have been added just before the trigger run was created, which
+          # is at the labeled event even when a fork's run waits for approval.
+          if ! gh api --paginate "repos/$REPO/issues/$number/events?per_page=100" \
+            | jq -se --arg label "$label" --arg run "$RUN_CREATED_AT" '
+                ($run | fromdateiso8601) as $t
+                | any(add[]; .event == "labeled" and .label.name == $label
+                    and (.created_at | fromdateiso8601) as $at
+                    | $at >= $t - 600 and $at <= $t + 60)' >/dev/null; then
+            echo "::error::PR #$number got no '$label' labeled event near this trigger run ($RUN_CREATED_AT)."
+            exit 1
+          fi
+          # The pull request goes in on standard input: as one argument, a long
+          # description can pass Linux's 128 KiB limit for a single argument.
+          jq --argjson label "$label_json" --arg sender "$SENDER" \
+            '{action: "labeled", number: .number, label: $label, pull_request: ., sender: {login: $sender}}' \
+            <<<"$pr" > "$EVENT_PATH"
           echo "Commenting for label '$label' on PR #$number."
           echo "path=$EVENT_PATH" >> "$GITHUB_OUTPUT"
 
