@@ -66,9 +66,9 @@ connection's organization. The summary is not a request body, so `readOnly`
 is safe there. `ConnectionPage` items are the full `Connection`, so they
 carry it too.
 
-`MesheryPatternPage`, catalog pattern items, and `GithubImportResponse`
-patterns are `MesheryPattern`, so each of those reads carries
-`organizationId`. Create paths that return a design (save, file or URL
+`MesheryPatternPage` items, catalog pattern items, and `GithubImportResponse`
+patterns all carry `organizationId`. See [Design catalog authors](design-catalog-author-contract.md)
+for the catalog response shape. Create paths that return a design (save, file or URL
 import, GitHub import) assign the organization the same way. The design
 document (`design.yaml` / `PatternFile`) is not a `meshery_patterns` row and
 does not gain the field.

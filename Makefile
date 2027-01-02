@@ -125,6 +125,7 @@ test-rtk: bundle-openapi
 	node --test tests/readonly-request-body.test.js
 	node --test tests/environment-connections-response.test.js
 	node --test tests/event-mutation-providers.test.js
+	node --test tests/catalog-design-response.test.js
 	node --test tests/view-filters-types.test.js
 	node --test tests/validate-schemas-bundle-openapi.test.js
 
