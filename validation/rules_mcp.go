@@ -446,9 +446,6 @@ func projectionProblems(projection, response *openapi3.Schema, at string) []stri
 		return projectionProblems(projection.Items.Value, response.Items.Value, at+"[]")
 	}
 	projected := schemaPropertyNames(projection)
-	if len(projected) == 0 {
-		return nil
-	}
 	carried := schemaPropertyNames(response)
 	for _, name := range sortedMapKeys(projected) {
 		if !carried[name] {
