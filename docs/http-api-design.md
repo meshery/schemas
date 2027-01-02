@@ -360,6 +360,13 @@ authorize the App, which the server stores on the caller's GitHub connection
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.
 
+## Connection registration conflicts
+
+`registerConnection` answers `409` with a MeshKit error when a Kubernetes or Meshery connection is deleted
+after a re-register read it and before it wrote. The delete stands (Meshery Cloud: `meshery_cloud-4116`); a
+Kubernetes credential saved by an earlier step may remain. Registering again revives the connection into the
+acting organization.
+
 ## Google Drive account connections
 
 `v1beta3/connection` declares the Cloud browser flow that connects a Google
