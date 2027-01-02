@@ -1036,7 +1036,7 @@ type LinkedInConnectionMetadata struct {
 	// Grants The grants the stored token holds: those requested whose every permission LinkedIn granted. A figures or pages read needs its grant here, never a guess from `scopes`.
 	Grants *[]LinkedInGrant `json:"grants,omitempty" yaml:"grants,omitempty"`
 
-	// LastGrants The grants the connection held when `disconnectLinkedIn` ended its sign-in, written by the server and absent otherwise: never set by a client, absent on a connection that held no grants, and removed when a sign-in stores a token (`grants` then holds them). A reconnect that names no `grants` requests `posting`, not these: they are the grants a client names after the posting sign-in to widen the connection again.
+	// LastGrants The grants the connection held when `disconnectLinkedIn` ended its sign-in, written by the server and absent otherwise: never set by a client, absent on a connection that held no grants, and removed only when a sign-in stores a token whose `grants` hold every one of them, or when the sign-in that stores it names `grants` itself (the person chose that set). A posting-only reconnect that names none keeps them. A reconnect that names no `grants` requests `posting`, not these: they are the grants a client names after the posting sign-in to widen the connection again.
 	LastGrants *[]LinkedInGrant `json:"lastGrants,omitempty" yaml:"lastGrants,omitempty"`
 
 	// MemberName The member's name as LinkedIn gave it to the newest sign-in. It follows a pages-only sign-in by another member, so it is not the name a figures sign-in is compared with: that is `postingMemberName`.

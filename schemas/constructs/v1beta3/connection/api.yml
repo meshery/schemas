@@ -1471,14 +1471,13 @@ paths:
         `connectionId` names the caller's own `linkedin` connection of
         sub-type `oauth` that this authorization is for: a reconnect, or a
         widening of its grants. The server seals it in the state, and the
-        callback stores the new credential on that connection when the
-        connection holds no credential and the sign-in is a posting sign-in whose name passes the name check, or a credential from the same application for the same member, or when the credential came from the
-        other LinkedIn application, which names the member differently, and
-        the new sign-in is a posting sign-in whose verified email equals the
-        stored one (a sign-in through the
-        Community Management application, which carries no email, is stored
-        only on the named connection that already holds a credential carrying an email digest, and keeps that digest). Any other
-        sign-in is refused with `account-identity` (see
+        callback stores the new credential on that connection only when the
+        sign-in passes the identity rules of `handleLinkedInCallback`: which
+        sign-in fills a connection with no credential, the same member within
+        one application, the name check for a sign-in whose grants include
+        `posting` or `ownFigures`, the pages-only exception, and the verified
+        email that joins the two applications. Any other sign-in is refused
+        with `account-identity` (see
         `handleLinkedInCallback`). A
         `connectionId` that is not the caller's own
         `oauth` `linkedin` connection is reported as
@@ -4478,8 +4477,11 @@ components:
           description: >-
             The grants the connection held when `disconnectLinkedIn` ended its
             sign-in, written by the server and absent otherwise: never set by a
-            client, absent on a connection that held no grants, and removed when
-            a sign-in stores a token (`grants` then holds them). A reconnect that names no `grants` requests `posting`, not these: they are the grants a client names after the posting sign-in to widen the connection again.
+            client, absent on a connection that held no grants, and removed
+            only when a sign-in stores a token whose `grants` hold every one of
+            them, or when the sign-in that stores it names `grants` itself (the
+            person chose that set). A posting-only reconnect that names none
+            keeps them. A reconnect that names no `grants` requests `posting`, not these: they are the grants a client names after the posting sign-in to widen the connection again.
           items:
             $ref: "#/components/schemas/LinkedInGrant"
         needsReconnect:

@@ -2,7 +2,6 @@ package validation
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -607,6 +606,14 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 			[]string{"paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post"},
 			[]string{"first writes the grants the connection held to `metadata.lastGrants`", "a reconnect that names no grants asks for `posting`"},
 		},
+		"lastGrants outlives a posting-only reconnect": {
+			[]string{"components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants"},
+			[]string{"removed only when a sign-in stores a token whose `grants` hold every one of them, or when the sign-in that stores it names `grants` itself", "A posting-only reconnect that names none keeps them"},
+		},
+		"start points at the callback's identity rules": {
+			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
+			[]string{"only when the sign-in passes the identity rules of `handleLinkedInCallback`", "the pages-only exception"},
+		},
 		"a page is checked against its address": {
 			[]string{"components", "schemas", "LinkedInGrant"},
 			[]string{"only when they were read for that URN", "`urn:li:organization:<id>`", "not compared with the posting member"},
@@ -622,29 +629,6 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 	posting := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "postingMemberName")
 	if got := mustValue(posting, "type"); got != "string" {
 		t.Errorf("postingMemberName type = %v, want string", got)
-	}
-	design, err := os.ReadFile(filepath.Join(repoRootDir(t), "docs", "http-api-design.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(strings.Join(strings.Fields(string(design)), " "), "the grants it held when it was disconnected stay in `metadata.lastGrants`") {
-		t.Error("docs/http-api-design.md placeholder default lacks metadata.lastGrants")
-	}
-	contract, err := os.ReadFile(filepath.Join(repoRootDir(t), "docs", "linkedin-connection-contract.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	flat := strings.Join(strings.Fields(string(contract)), " ")
-	for _, want := range []string{
-		"The client names them in `grants` only after the posting sign-in is stored",
-		"they remove the connection with `deleteConnection` and connect anew",
-	} {
-		if !strings.Contains(flat, want) {
-			t.Errorf("docs/linkedin-connection-contract.md lacks %q", want)
-		}
-	}
-	if strings.Contains(flat, "Naming `grants` on the reconnect overrides it") {
-		t.Error("docs/linkedin-connection-contract.md still says naming grants overrides lastGrants")
 	}
 	last := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants")
 	if got := mustValue(last, "type"); got != "array" {

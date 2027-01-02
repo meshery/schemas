@@ -48,8 +48,9 @@ sign-in is for, to reconnect it or widen its grants.
 `metadata.lastGrants` is written by `disconnectLinkedIn` with the grants it
 removes. A reconnect that names no `grants` asks for `posting`, not for these: they are the list a client names after the posting sign-in to widen the connection again, so figures come back with a second sign-in and posting is never lost. Only the
 server writes it: a client never sets it, it is absent on a connection that held
-no grants, and a sign-in that stores a token removes it (`grants` then holds
-them). The client names them in `grants` only after the posting sign-in is stored: naming `ownFigures` or `pages` on a connection that holds no credential is refused before any redirect.
+no grants, and it is removed only when a sign-in stores a token whose `grants` hold every
+one of them, or when the sign-in that stores it names `grants` itself (the
+person chose that set). A posting-only reconnect that names none keeps them. The client names them in `grants` only after the posting sign-in is stored: naming `ownFigures` or `pages` on a connection that holds no credential is refused before any redirect.
 
 `metadata.grants` lists the grants the stored token holds: the requested ones
 whose every permission LinkedIn granted. Read it, never `scopes`, to decide
