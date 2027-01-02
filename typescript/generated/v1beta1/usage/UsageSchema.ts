@@ -668,7 +668,7 @@ const UsageSchema: Record<string, unknown> = {
           "Usage"
         ],
         "summary": "Read link click totals",
-        "description": "Returns the stored link click counts summed over a range of UTC days: the overall number of clicks and of distinct computers (install ids), and the same two figures for each link. Provider administrators only: a caller who is not a provider administrator gets a 404 exactly like an unknown route, so the route's existence is not disclosed. The overall `computers` figure counts each install once across the whole range and every link (COUNT(DISTINCT install_id)); it is not the sum of the per-link figures, because one computer that opened two links is in both. The read never returns an install id, an organization or an account. See docs/usage-link-clicks-contract.md.",
+        "description": "Returns the stored link click counts summed over a range of UTC days: the overall number of clicks and of distinct computers (install ids), and the same two figures for each link. Provider administrators only: a caller who is not a provider administrator gets a 404 exactly like an unknown route, so the route's existence is not disclosed. The overall `computers` figure counts each install once across the whole range and every link (COUNT(DISTINCT install_id)); it is not the sum of the per-link figures, because one computer that opened two links is in both. The read never returns an install id, an organization or an account. It also carries `failureContextMisfits`, the count of failure reports first stored in the range whose context names a field that does not fit their surface (see docs/diagnostics-support-contract.md). See docs/usage-link-clicks-contract.md.",
         "operationId": "getLinkClickTotals",
         "security": [
           {
@@ -704,14 +704,15 @@ const UsageSchema: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Link click counts summed over a range of UTC days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.",
+                  "description": "Link click counts summed over a range of UTC days, and the count of failure reports whose context does not fit their surface over the same days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.",
                   "additionalProperties": false,
                   "required": [
                     "from",
                     "to",
                     "clicks",
                     "computers",
-                    "links"
+                    "links",
+                    "failureContextMisfits"
                   ],
                   "properties": {
                     "from": {
@@ -771,6 +772,67 @@ const UsageSchema: Record<string, unknown> = {
                             "title": "Computers",
                             "minimum": 0,
                             "description": "Distinct installs that clicked this link in the range."
+                          }
+                        }
+                      }
+                    },
+                    "failureContextMisfits": {
+                      "type": "array",
+                      "title": "Failure Context Misfits",
+                      "description": "One entry per surface and context field with at least one failure report first stored in the range (by the UTC day it was first stored, never again on a repeat) whose `failure.context` carries that field although it does not fit that `failure.surface`, ordered by `surface` and then by `field`, each in ascending character order. Empty when there are none. A report with two fields that do not fit is in two entries. Which field fits which surface is owned by docs/diagnostics-support-contract.md (Surfaces, context and repeats). Never joined to a link count, and it carries no report content.",
+                      "items": {
+                        "type": "object",
+                        "description": "How many failure reports first stored in the range came from one surface with one context field that does not fit it.",
+                        "additionalProperties": false,
+                        "required": [
+                          "surface",
+                          "field",
+                          "reports"
+                        ],
+                        "properties": {
+                          "surface": {
+                            "type": "string",
+                            "title": "Surface",
+                            "enum": [
+                              "tray",
+                              "popover",
+                              "console",
+                              "service",
+                              "extension",
+                              "cli"
+                            ],
+                            "x-enum-varnames": [
+                              "FailureContextMisfitTotalSurfaceTray",
+                              "FailureContextMisfitTotalSurfacePopover",
+                              "FailureContextMisfitTotalSurfaceConsole",
+                              "FailureContextMisfitTotalSurfaceService",
+                              "FailureContextMisfitTotalSurfaceExtension",
+                              "FailureContextMisfitTotalSurfaceCli"
+                            ],
+                            "description": "The report's `failure.surface`, as in FailureDiagnostic."
+                          },
+                          "field": {
+                            "type": "string",
+                            "title": "Field",
+                            "enum": [
+                              "driver",
+                              "browserMajor",
+                              "extensionVersion",
+                              "exitCode"
+                            ],
+                            "x-enum-varnames": [
+                              "FailureContextMisfitTotalFieldDriver",
+                              "FailureContextMisfitTotalFieldBrowserMajor",
+                              "FailureContextMisfitTotalFieldExtensionVersion",
+                              "FailureContextMisfitTotalFieldExitCode"
+                            ],
+                            "description": "The `failure.context` field that does not fit the surface. Only these four can fail to fit: `command`, `platform` and `route` fit every surface."
+                          },
+                          "reports": {
+                            "type": "integer",
+                            "title": "Reports",
+                            "minimum": 0,
+                            "description": "Failure reports first stored in the range with this surface and this field, each counted once however often it repeated."
                           }
                         }
                       }
@@ -2135,14 +2197,15 @@ const UsageSchema: Record<string, unknown> = {
       },
       "LinkClickTotals": {
         "type": "object",
-        "description": "Link click counts summed over a range of UTC days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.",
+        "description": "Link click counts summed over a range of UTC days, and the count of failure reports whose context does not fit their surface over the same days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.",
         "additionalProperties": false,
         "required": [
           "from",
           "to",
           "clicks",
           "computers",
-          "links"
+          "links",
+          "failureContextMisfits"
         ],
         "properties": {
           "from": {
@@ -2205,6 +2268,123 @@ const UsageSchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "failureContextMisfits": {
+            "type": "array",
+            "title": "Failure Context Misfits",
+            "description": "One entry per surface and context field with at least one failure report first stored in the range (by the UTC day it was first stored, never again on a repeat) whose `failure.context` carries that field although it does not fit that `failure.surface`, ordered by `surface` and then by `field`, each in ascending character order. Empty when there are none. A report with two fields that do not fit is in two entries. Which field fits which surface is owned by docs/diagnostics-support-contract.md (Surfaces, context and repeats). Never joined to a link count, and it carries no report content.",
+            "items": {
+              "type": "object",
+              "description": "How many failure reports first stored in the range came from one surface with one context field that does not fit it.",
+              "additionalProperties": false,
+              "required": [
+                "surface",
+                "field",
+                "reports"
+              ],
+              "properties": {
+                "surface": {
+                  "type": "string",
+                  "title": "Surface",
+                  "enum": [
+                    "tray",
+                    "popover",
+                    "console",
+                    "service",
+                    "extension",
+                    "cli"
+                  ],
+                  "x-enum-varnames": [
+                    "FailureContextMisfitTotalSurfaceTray",
+                    "FailureContextMisfitTotalSurfacePopover",
+                    "FailureContextMisfitTotalSurfaceConsole",
+                    "FailureContextMisfitTotalSurfaceService",
+                    "FailureContextMisfitTotalSurfaceExtension",
+                    "FailureContextMisfitTotalSurfaceCli"
+                  ],
+                  "description": "The report's `failure.surface`, as in FailureDiagnostic."
+                },
+                "field": {
+                  "type": "string",
+                  "title": "Field",
+                  "enum": [
+                    "driver",
+                    "browserMajor",
+                    "extensionVersion",
+                    "exitCode"
+                  ],
+                  "x-enum-varnames": [
+                    "FailureContextMisfitTotalFieldDriver",
+                    "FailureContextMisfitTotalFieldBrowserMajor",
+                    "FailureContextMisfitTotalFieldExtensionVersion",
+                    "FailureContextMisfitTotalFieldExitCode"
+                  ],
+                  "description": "The `failure.context` field that does not fit the surface. Only these four can fail to fit: `command`, `platform` and `route` fit every surface."
+                },
+                "reports": {
+                  "type": "integer",
+                  "title": "Reports",
+                  "minimum": 0,
+                  "description": "Failure reports first stored in the range with this surface and this field, each counted once however often it repeated."
+                }
+              }
+            }
+          }
+        }
+      },
+      "FailureContextMisfitTotal": {
+        "type": "object",
+        "description": "How many failure reports first stored in the range came from one surface with one context field that does not fit it.",
+        "additionalProperties": false,
+        "required": [
+          "surface",
+          "field",
+          "reports"
+        ],
+        "properties": {
+          "surface": {
+            "type": "string",
+            "title": "Surface",
+            "enum": [
+              "tray",
+              "popover",
+              "console",
+              "service",
+              "extension",
+              "cli"
+            ],
+            "x-enum-varnames": [
+              "FailureContextMisfitTotalSurfaceTray",
+              "FailureContextMisfitTotalSurfacePopover",
+              "FailureContextMisfitTotalSurfaceConsole",
+              "FailureContextMisfitTotalSurfaceService",
+              "FailureContextMisfitTotalSurfaceExtension",
+              "FailureContextMisfitTotalSurfaceCli"
+            ],
+            "description": "The report's `failure.surface`, as in FailureDiagnostic."
+          },
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "enum": [
+              "driver",
+              "browserMajor",
+              "extensionVersion",
+              "exitCode"
+            ],
+            "x-enum-varnames": [
+              "FailureContextMisfitTotalFieldDriver",
+              "FailureContextMisfitTotalFieldBrowserMajor",
+              "FailureContextMisfitTotalFieldExtensionVersion",
+              "FailureContextMisfitTotalFieldExitCode"
+            ],
+            "description": "The `failure.context` field that does not fit the surface. Only these four can fail to fit: `command`, `platform` and `route` fit every surface."
+          },
+          "reports": {
+            "type": "integer",
+            "title": "Reports",
+            "minimum": 0,
+            "description": "Failure reports first stored in the range with this surface and this field, each counted once however often it repeated."
           }
         }
       },

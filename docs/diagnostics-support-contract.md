@@ -134,8 +134,14 @@ header of whole seconds (at least 1), which is declared on the response.
   field that does not fit, never by report content. It includes that count
   in the product management report that carries the link click
   counts ([`usage-link-clicks-contract.md`](usage-link-clicks-contract.md)),
-  so maintainers see exceptions as they arise. That count is a Cloud-side
-  figure; it adds no field to the wire.
+  so maintainers see exceptions as they arise: `getLinkClickTotals` answers
+  it as `LinkClickTotals.failureContextMisfits`, one
+  `FailureContextMisfitTotal` `{surface, field, reports}` per surface and
+  field with a report first stored in the range. `field` is one of the four
+  fields that can fail to fit (`driver`, `browserMajor`, `extensionVersion`,
+  `exitCode`), and `surface` takes the `failure.surface` values, which a
+  validation test keeps equal. The count adds no field to
+  `FailureDiagnostic`.
 - The 16 KB body cap, the closed objects and every earlier field are
   unchanged.
 

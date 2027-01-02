@@ -9,10 +9,46 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for FailureContextMisfitTotalField.
+const (
+	FailureContextMisfitTotalFieldBrowserMajor     FailureContextMisfitTotalField = "browserMajor"
+	FailureContextMisfitTotalFieldDriver           FailureContextMisfitTotalField = "driver"
+	FailureContextMisfitTotalFieldExitCode         FailureContextMisfitTotalField = "exitCode"
+	FailureContextMisfitTotalFieldExtensionVersion FailureContextMisfitTotalField = "extensionVersion"
+)
+
+// Defines values for FailureContextMisfitTotalSurface.
+const (
+	FailureContextMisfitTotalSurfaceCli       FailureContextMisfitTotalSurface = "cli"
+	FailureContextMisfitTotalSurfaceConsole   FailureContextMisfitTotalSurface = "console"
+	FailureContextMisfitTotalSurfaceExtension FailureContextMisfitTotalSurface = "extension"
+	FailureContextMisfitTotalSurfacePopover   FailureContextMisfitTotalSurface = "popover"
+	FailureContextMisfitTotalSurfaceService   FailureContextMisfitTotalSurface = "service"
+	FailureContextMisfitTotalSurfaceTray      FailureContextMisfitTotalSurface = "tray"
+)
+
 // Defines values for LinkClickBatchPayloadClientKind.
 const (
 	BlowhornDesktop LinkClickBatchPayloadClientKind = "blowhorn-desktop"
 )
+
+// FailureContextMisfitTotal How many failure reports first stored in the range came from one surface with one context field that does not fit it.
+type FailureContextMisfitTotal struct {
+	// Field The `failure.context` field that does not fit the surface. Only these four can fail to fit: `command`, `platform` and `route` fit every surface.
+	Field FailureContextMisfitTotalField `json:"field" yaml:"field"`
+
+	// Reports Failure reports first stored in the range with this surface and this field, each counted once however often it repeated.
+	Reports int `json:"reports" yaml:"reports"`
+
+	// Surface The report's `failure.surface`, as in FailureDiagnostic.
+	Surface FailureContextMisfitTotalSurface `json:"surface" yaml:"surface"`
+}
+
+// FailureContextMisfitTotalField The `failure.context` field that does not fit the surface. Only these four can fail to fit: `command`, `platform` and `route` fit every surface.
+type FailureContextMisfitTotalField string
+
+// FailureContextMisfitTotalSurface The report's `failure.surface`, as in FailureDiagnostic.
+type FailureContextMisfitTotalSurface string
 
 // LinkClickBatchPayload One batch of link click counts from one install. Every object in this schema is closed (additionalProperties: false), so a client sending an unknown field gets a 400 rather than a silently widened report.
 type LinkClickBatchPayload struct {
@@ -65,13 +101,16 @@ type LinkClickLinkTotal struct {
 	LinkId string `json:"linkId" yaml:"linkId"`
 }
 
-// LinkClickTotals Link click counts summed over a range of UTC days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.
+// LinkClickTotals Link click counts summed over a range of UTC days, and the count of failure reports whose context does not fit their surface over the same days. A response, not a request body: nothing in it is client-settable, and it carries no install id, organization or account.
 type LinkClickTotals struct {
 	// Clicks Total clicks over the range, across every link and surface.
 	Clicks int `json:"clicks" yaml:"clicks"`
 
 	// Computers Distinct installs that clicked anything in the range, that is COUNT(DISTINCT install_id) over all links. Not the sum of the per-link `computers` figures, which would count an install once per link it opened.
 	Computers int `json:"computers" yaml:"computers"`
+
+	// FailureContextMisfits One entry per surface and context field with at least one failure report first stored in the range (by the UTC day it was first stored, never again on a repeat) whose `failure.context` carries that field although it does not fit that `failure.surface`, ordered by `surface` and then by `field`, each in ascending character order. Empty when there are none. A report with two fields that do not fit is in two entries. Which field fits which surface is owned by docs/diagnostics-support-contract.md (Surfaces, context and repeats). Never joined to a link count, and it carries no report content.
+	FailureContextMisfits []FailureContextMisfitTotal `json:"failureContextMisfits" yaml:"failureContextMisfits"`
 
 	// From The first UTC day the totals cover, inclusive, as resolved by the server.
 	From openapi_types.Date `json:"from" yaml:"from"`
