@@ -1065,6 +1065,7 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		{"getProfiles", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, profiles, "paths", "/api/profiles", "get"), profiles},
 		{"getProfileConnectionMappings", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, profiles, "paths", "/api/profiles/connections", "get"), profiles},
 		{"getWorkspaces", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, workspaces, "paths", "/api/workspaces", "get"), workspaces},
+		{"getWorkspaceById", "#/components/parameters/orgIdQuery", "#/components/parameters/currentOrgId", mustLookup(t, workspaces, "paths", "/api/workspaces/{workspaceId}", "get"), workspaces},
 	}
 	// response resolves a response $ref through the document's own alias, so
 	// "#/components/responses/403" and the core reference it names compare equal.
@@ -1095,7 +1096,7 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 			}
 		}
 		want403 := "../../v1beta2/core/api.yml#/components/responses/403"
-		if tc.operationID == "getWorkspaces" {
+		if tc.operationID == "getWorkspaces" || tc.operationID == "getWorkspaceById" {
 			want403 = "../../v1beta2/core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
 		}
 		if ref := response(tc.doc, tc.op, "403"); ref != want403 {
@@ -1117,7 +1118,6 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		version, operationID string
 		doc, op              any
 	}{
-		{"v1beta3", "getWorkspaceById", workspaces, mustLookup(t, workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
 		{"v1beta1", "getWorkspaces", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces", "get")},
 		{"v1beta1", "getWorkspaceById", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
 	}

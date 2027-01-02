@@ -97,7 +97,8 @@ whose keychain (Profile View) carries View Profiles and View Workspace:
 
 - Each accepts the optional `X-Current-Orgid` and declares the shared `409`
   `OrganizationSelectionRequired`. `getProfiles`,
-  `getProfileConnectionMappings` and `getWorkspaces` also take the `orgId`
+  `getProfileConnectionMappings`, `getWorkspaces` and `getWorkspaceById` also
+  take the `orgId`
   query, so they follow the organization selector in
   [mcp-operation-contract.md](mcp-operation-contract.md#the-organization-selector):
   when both are sent they must name the same organization, and a mismatch
@@ -105,10 +106,11 @@ whose keychain (Profile View) carries View Profiles and View Workspace:
   exist, or that the caller is not a live member of, answers `404`
   (`OrganizationNotFound`).
 - An operation that names a profile or a workspace in its path acts in the
-  organization `X-Current-Orgid` names (or the selected organization). A
+  organization the selector resolves (`X-Current-Orgid`, the `orgId` query of
+  `getWorkspaceById`, or the selected organization). A
   profile or workspace outside it answers the same `404` as one the caller
   cannot see, never a `400`, so a mismatch does not disclose that it exists
-  elsewhere. On `getWorkspaceById`, an organization named by `X-Current-Orgid`
+  elsewhere. On `getWorkspaceById`, an organization so named
   that does not exist, or that the caller is not a live member of, answers
   `404` with the `OrganizationNotFoundError` body; for a live member, a
   workspace outside it answers the same plain-text `404` as an unknown one.

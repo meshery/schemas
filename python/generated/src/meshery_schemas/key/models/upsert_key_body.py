@@ -17,8 +17,7 @@ class UpsertKeyBody:
     """Payload for creating or updating a key.
 
     Attributes:
-        id (UUID | Unset): A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core
-            definition is used across different schemas.
+        id (UUID | Unset): Existing key identifier for updates.
         function (str | Unset): Operation permitted by the key.
         category (str | Unset): Category for the key.
         subcategory (str | Unset): Subcategory for the key.

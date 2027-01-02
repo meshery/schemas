@@ -27,6 +27,8 @@ tags:
 
 components:
   responses:
+    PermissionOrAllOrganizationsScopeRefused:
+      $ref: "../core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
     200:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/200"
     400:
@@ -57,6 +59,16 @@ components:
       schema:
         $ref: ../../v1alpha1/core/api.yml#/components/schemas/organization_id
       required: true
+    orgIdOrAll:
+      name: orgId
+      in: path
+      description: >-
+        Organization ID, or `all` for every organization at once. Only a
+        holder of View All Organizations may send `all`; anyone else is
+        answered 403 with the `AllOrganizationsScopeRefusedError` body.
+      required: true
+      schema:
+        $ref: "../../v1alpha1/core/api.yml#/components/schemas/OrganizationIdOrAll"
     userId:
       name: userId
       in: path
@@ -288,9 +300,14 @@ paths:
         - teams
       operationId: getTeams
       summary: Get all teams for an organization
-      description: Gets all teams within an organization
+      description: >-
+        Gets all teams within an organization. An `orgId` of `all` reads every
+        organization and needs View All Organizations; from anyone else it
+        answers 403 with the `AllOrganizationsScopeRefusedError` body. A 403
+        with a `MeshkitError` body is a permission refusal, such as a
+        keychain-scoped token that may not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
         - $ref: "#/components/parameters/page"
@@ -305,6 +322,8 @@ paths:
                 $ref: "#/components/schemas/TeamPage"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -345,9 +364,14 @@ paths:
         - teams
       operationId: getTeamById
       summary: Get a team by ID
-      description: Gets a team by its ID
+      description: >-
+        Gets a team by its ID. An `orgId` of `all` reads every organization
+        and needs View All Organizations; from anyone else it answers 403 with
+        the `AllOrganizationsScopeRefusedError` body. A 403 with a
+        `MeshkitError` body is a permission refusal, such as a keychain-scoped
+        token that may not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/teamId"
       responses:
         "200":
@@ -361,7 +385,7 @@ paths:
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -517,8 +541,14 @@ paths:
         - teams
       operationId: listUsersNotInTeam
       summary: Get users that are not in a team
+      description: >-
+        An `orgId` of `all` reads every organization and needs View All
+        Organizations; from anyone else it answers 403 with the
+        `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError`
+        body is a permission refusal, such as a keychain-scoped token that may
+        not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/teamId"
         - $ref: "#/components/parameters/search"
         - $ref: "#/components/parameters/order"
@@ -537,7 +567,7 @@ paths:
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":

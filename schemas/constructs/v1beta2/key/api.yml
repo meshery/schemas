@@ -28,9 +28,14 @@ paths:
         - users
       operationId: getUserKeys
       summary: Get User Keys
-      description: Get all keys based on roles assigned to user
+      description: >-
+        Get all keys based on roles assigned to user. An `orgId` of `all`
+        reads every organization and needs View All Organizations; from anyone
+        else it answers 403 with the `AllOrganizationsScopeRefusedError` body.
+        A 403 with a `MeshkitError` body is a permission refusal, such as a
+        keychain-scoped token that may not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/pagesize"
@@ -43,6 +48,8 @@ paths:
                 $ref: "#/components/schemas/KeyPage"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -145,6 +152,8 @@ paths:
 
 components:
   responses:
+    PermissionOrAllOrganizationsScopeRefused:
+      $ref: "../core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
     404:
@@ -162,6 +171,16 @@ components:
       required: true
       schema:
         $ref: ../../v1alpha1/core/api.yml#/components/schemas/uuid
+    orgIdOrAll:
+      name: orgId
+      in: path
+      description: >-
+        Organization ID, or `all` for every organization at once. Only a
+        holder of View All Organizations may send `all`; anyone else is
+        answered 403 with the `AllOrganizationsScopeRefusedError` body.
+      required: true
+      schema:
+        $ref: "../../v1alpha1/core/api.yml#/components/schemas/OrganizationIdOrAll"
     keyId:
       name: keyId
       in: path

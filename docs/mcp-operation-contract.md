@@ -563,7 +563,8 @@ of, the same answer as an unknown one) and the shared `409`.
 
 An operation that also takes an organization in its path or query (`orgId`:
 `getFeaturesByOrganization` in its path; `getConnections`, `getProfiles`,
-`getProfileConnectionMappings` and `getWorkspaces` in its query) must
+`getProfileConnectionMappings`, `getWorkspaces` and `getWorkspaceById` in its
+query) must
 name the same organization as `X-Current-Orgid` when both are sent. A mismatch
 answers `400` and returns nothing; neither value wins, so the header never
 overrides the path or query `orgId`. When the header is omitted, a path or
@@ -581,7 +582,7 @@ organization (a profile, a workspace, a content item, a request) acts in the
 organization the selector resolves, and a resource outside it answers the same
 `404` as an unknown one, never a `400`: a mismatch must not disclose that the
 resource exists in another organization. On `getWorkspaceById`, an
-organization named by `X-Current-Orgid` that does not exist, or that the caller
+organization named by `X-Current-Orgid` or its `orgId` query that does not exist, or that the caller
 is not a live member of, answers `404` with the `OrganizationNotFoundError`
 body (`OrganizationOrResourceNotFound`); for a live member, a workspace outside
 it still answers the same plain-text `404` as an unknown one, and the workspace sub-read `GET` operations keep their uniform `404`
@@ -608,9 +609,12 @@ organization. Separately, `getEnvironments` and `getEnvironmentById` are not
 `x-mcp` operations and do not declare `X-Current-Orgid`; they take the required
 `orgId` query parameter and follow the `OrganizationNotFound` rules in
 [HTTP response codes](http-api-design.md#http-response-codes). The `orgId` of
-`getWorkspaces` and of these environment reads may also be `all`, every
-organization at once, for a holder of View All Organizations; from anyone else
-it answers `403` with the `AllOrganizationsScopeRefusedError` body.
+`getWorkspaces`, `getWorkspaceById` and these environment reads may also be
+`all`, every organization at once, for a holder of View All Organizations; from
+anyone else it answers `403` with the `AllOrganizationsScopeRefusedError` body.
+`getWorkspaceById` also follows the organization selector above: its optional
+`orgId` query must name the same organization as `X-Current-Orgid` when both
+are sent, and a mismatch answers `400`.
 
 ## `Idempotency-Key`
 

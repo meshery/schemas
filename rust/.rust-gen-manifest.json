@@ -7,18 +7,19 @@
   "specs": {
     "v1beta2/key": {
       "spec": "_openapi_build/constructs/v1beta2/key/merged-openapi.json",
-      "sha256": "1ebd54bc480fa0315287e374f82fef0b4af71f57f3abde646e71dfc27a362407"
+      "sha256": "cf188f995c0974f2e019111603a06af0b35347b070381bc8b391f6653fcadd7c"
     }
   },
   "files": {
-    "src/key/mod.rs": "d81dc073738aeacfd06768c69dd543498999eb8768720bbbf6eefc7b5aa558e9",
+    "src/key/mod.rs": "4a455cc4598a9c04a2c8bd589d2f4929b467f5103453f033c921d5177e6cd253",
     "src/key/types/error.rs": "f409112d0062d08bf304780198647c1b6ff48f50e2582cf7dc858202b9acb75f",
-    "src/key/types/mod.rs": "5a71e29995b18f003d5cc7f7cee439c86de4d75994e2866ff24f838f2c120bd7"
+    "src/key/types/mod.rs": "5743b7518a0697734b22b0953155c3a29d9d582114ac59c9bec8c9b0913e997f"
   },
   "dependencies": {
     "v1beta2/key": [
       "chrono = { version = \"0.4\", default-features = false, features = [\"serde\"] }",
       "progenitor-client = \"0.17.0\"",
+      "regress = \"0.12\"",
       "reqwest = { version = \"0.13\", default-features = false, features = [\"json\", \"query\"] }",
       "serde = { version = \"1.0\", features = [\"derive\"] }",
       "uuid = { version = \"1.0\", features = [\"serde\"] }"
