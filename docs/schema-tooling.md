@@ -247,6 +247,26 @@ without a failure, so pin each key a change depends on in a test under
 `validation/`. The repair is the same three steps: the row goes into the sheet,
 never back into the file by hand.
 
+## Pull request bots run without `pull_request_target`
+
+Since 2026-12-02 GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it, and a workflow that listens on it ends in `startup_failure` with no job and no log. This repository has no such policy, so a workflow that must write to a pull request (labels, comments) is split in two:
+
+- A first half on `pull_request` with `permissions: {}` and no checkout. It runs the pull request's own copy of its file, so anything it hands on is untrusted. If the second half needs event data the `workflow_run` payload lacks, such as the label that was added, the first half uploads it as an artifact.
+- A second half on `workflow_run` of the first. GitHub runs only the default branch's copy of it, with a write token. It checks out nothing from the pull request, passes untrusted values to the shell only through `env`, and accepts a pull request number only when that pull request's head is the branch that triggered the run.
+
+| Bot | First half | Second half |
+| --- | --- | --- |
+| Pull request labeler | `labeler-trigger.yml` | `labeler.yml` |
+| Label commenter, pull requests | `label-commenter-trigger.yml` (uploads the label and number) | `label-commenter-pr.yml` |
+
+The label commenter's issue comments stay in `label-commenter.yml` on the `issues` event, which is not blocked. Both paths read `.github/label-commenter-config.yml` from the default branch. `peaceiris/actions-label-commenter` acts only on `issues`, `pull_request` and `pull_request_target` events, so `label-commenter-pr.yml` rebuilds the `pull_request` `labeled` event from the live pull request and runs the action's bundled entry point with it, at the same pinned version as `label-commenter.yml`. Bump both together.
+
+A fork's copy of the first half can run on any `pull_request` event, such as `closed`, and name a label already on its pull request. Because the config's `pr` entries set `action: open`, that would repost the comment and reopen a closed pull request. So `label-commenter-pr.yml` also requires a `labeled` event for that label on the pull request from at most 10 minutes before the first half's run was created, with the pull request not closed after that event, and fails the run otherwise. Labeling an already closed pull request still reopens it.
+
+A `workflow_run` workflow runs only from the default branch, so a change to a second half is first exercised after merge: check its runs on the next pull request event. A pull request from a first-time contributor runs the first half only after a maintainer approves its workflows, so its labels and comments wait until then.
+
+GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so a label added then gets no comment. To get it, resolve the conflict, then remove the label and add it again.
+
 ## Running no-mistakes from a worktree
 
 Run every `no-mistakes` command through the wrapper, with the same arguments:

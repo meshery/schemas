@@ -1,0 +1,42 @@
+# First half of the pull request label commenter. See label-commenter-pr.yml
+# for the second half, and label-commenter.yml for issue labels.
+#
+# Since 2026-12-02 GitHub blocks pull_request_target in public repositories
+# unless an Actions event policy allows it, so every pull request run of the
+# old pull_request_target commenter ended in startup_failure. This workflow
+# runs on pull_request with no permissions and no checkout. It only records
+# which label was added to which pull request, as an artifact that
+# label-commenter-pr.yml reads when this run completes.
+#
+# On a pull request from a fork this file runs as the fork wrote it, so the
+# artifact is untrusted: label-commenter-pr.yml validates it before use.
+name: Label Commenter Trigger
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Record the label event
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LABEL_NAME: ${{ github.event.label.name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/label-commenter-event"
+          jq -n --argjson number "$PR_NUMBER" --arg label "$LABEL_NAME" \
+            '{number: $number, label: $label}' > "$RUNNER_TEMP/label-commenter-event/event.json"
+          echo "Recorded label '$LABEL_NAME' on PR #$PR_NUMBER for the Label Commenter (pull requests) workflow."
+
+      - name: Hand the event to the second half
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: label-commenter-event
+          path: ${{ runner.temp }}/label-commenter-event/event.json
+          retention-days: 1
+          if-no-files-found: error
