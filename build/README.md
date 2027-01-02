@@ -74,6 +74,7 @@ The full pipeline runs the Go schema validator first, then the code-generation s
 | `generate-rtk.js` | Generates RTK Query clients | `bundle-openapi.js` |
 | `generate-typescript.js` | Generates TypeScript types and schema exports | `bundle-openapi.js` |
 | `openapi-compat-report.js` | Reports breaking changes in the Meshery OpenAPI bundle against a base revision (advisory); see [`docs/schema-tooling.md`](../docs/schema-tooling.md#openapi-compatibility-report) | `bundle-openapi.js` |
+| `check-dependents-go-version.js` | Fails when `go.mod`'s go line is newer than the Go a release's bump jobs run for meshery and meshkit; see [`docs/schema-tooling.md`](../docs/schema-tooling.md#go-version-the-go-line-and-the-toolchain-line) | - |
 | `index.js` | CLI entry point for running build scripts | - |
 
 ## TypeScript Build with tsup
@@ -415,6 +416,7 @@ This is the version pinned as `oapiCodegen` in `lib/config.js`, which the Makefi
 | `make test-gofmt` | Run the `lib/gofmt.js` regression tests |
 | `make test-generate-golang` | Run the Go generator regression tests |
 | `make test-no-mistakes-worktree` | Run the `no-mistakes.js` tests |
+| `make check-dependents-go-version` | Compare `go.mod`'s go line with the dependents' go.mod files the release bump jobs use (reads them from GitHub) |
 | `make generate-rtk` | Generate RTK Query clients (auto-runs bundle) |
 | `make generate-ts` | Generate TypeScript types and schema exports |
 | `make setup` | Install all dependencies |

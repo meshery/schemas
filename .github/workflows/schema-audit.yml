@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/schema-audit.yml'
+      - '.github/workflows/notify-dependents.yml'
       - 'Makefile'
       - 'build/**'
       - 'validation/**'
@@ -26,6 +27,7 @@ on:
       - master
     paths:
       - '.github/workflows/schema-audit.yml'
+      - '.github/workflows/notify-dependents.yml'
       - 'Makefile'
       - 'build/**'
       - 'validation/**'
@@ -96,6 +98,11 @@ jobs:
 
       - name: Run workflow tests
         run: make test-workflows
+
+      # A go line newer than a dependent's Go fails that dependent's bump job
+      # only after a release; this reads their go.mod files now instead.
+      - name: Check go line against the dependents' bump jobs
+        run: make check-dependents-go-version
 
       # Installs the pinned oasdiff with `go install`, so it needs the Go setup above.
       - name: Run OpenAPI compatibility report tests
