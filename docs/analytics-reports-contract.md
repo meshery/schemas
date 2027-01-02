@@ -45,8 +45,9 @@ once, so the JSON, CSV and PDF of a request agree.
 CSV is a header, then one line per subject and period: `platform`,
 `displayName`, `periodStart`, `revision`, `closed`, `daysCovered`,
 `daysExpected`, then one column per figure key in the report, sorted by key. A
-figure a period lacks is an empty cell. The `format` query chooses the format;
-`Accept` does not.
+figure a period lacks is an empty cell. A `csv` answer that would be longer than
+its `text/csv` `maxLength` answers 400: ask for a shorter range, one profile, or
+`json` or `pdf`. The `format` query chooses the format; `Accept` does not.
 
 Plan gates: the read needs `BlowhornAnalyticsReports` above 0 (403 with
 `planRequirement`); `workspace` scope also needs `BlowhornAnalyticsRollup` above
