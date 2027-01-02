@@ -81,12 +81,14 @@ jobs:
           # action: open would then reopen a closed pull request. So the label
           # must have been added just before the trigger run was created, which
           # is at the labeled event even when a fork's run waits for approval.
+          # The parentheses around the `as $at` binding matter: jq 1.8 binds it
+          # more tightly than 1.7 did, and without them rejects every event.
           if ! gh api --paginate "repos/$REPO/issues/$number/events?per_page=100" \
             | jq -se --arg label "$label" --arg run "$RUN_CREATED_AT" '
                 ($run | fromdateiso8601) as $t
                 | any(add[]; .event == "labeled" and .label.name == $label
-                    and (.created_at | fromdateiso8601) as $at
-                    | $at >= $t - 600 and $at <= $t + 60)' >/dev/null; then
+                    and ((.created_at | fromdateiso8601) as $at
+                      | $at >= $t - 600 and $at <= $t + 60))' >/dev/null; then
             echo "::error::PR #$number got no '$label' labeled event near this trigger run ($RUN_CREATED_AT)."
             exit 1
           fi
