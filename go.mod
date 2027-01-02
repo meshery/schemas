@@ -1,6 +1,13 @@
 module github.com/meshery/schemas
 
-go 1.27.1
+// The go line is the oldest Go every module that imports schemas must run:
+// notify-dependents bumps meshery/meshery (with server/policies/wasm) and
+// meshery/meshkit on the Go their root go.mod names, with GOTOOLCHAIN=local,
+// so raising it above theirs fails those bumps. Raise it only after they have; the toolchain
+// line picks the Go that builds schemas itself and never reaches consumers.
+go 1.26.4
+
+toolchain go1.27.1
 
 require (
 	github.com/getkin/kin-openapi v0.149.0
