@@ -555,6 +555,7 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"so every Community Management credential carries one",
 		"is refused with `account-identity`. The server keeps only a keyed one-way digest",
 		"is filled again only by a posting sign-in, whatever application its last credential came from",
+		"they remove the connection with `deleteConnection` and connect anew",
 		"The member id of the credential that was removed is not compared, so another member's earlier pages-only sign-in does not lock the owner out",
 		"A sign-in through the Community Management application on such a connection is refused with `account-identity` until a posting sign-in is stored",
 		"the basic profile read for the Community Management application",
@@ -628,6 +629,22 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(strings.Fields(string(design)), " "), "the grants it held when it was disconnected stay in `metadata.lastGrants`") {
 		t.Error("docs/http-api-design.md placeholder default lacks metadata.lastGrants")
+	}
+	contract, err := os.ReadFile(filepath.Join(repoRootDir(t), "docs", "linkedin-connection-contract.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(string(contract)), " ")
+	for _, want := range []string{
+		"The client names them in `grants` only after the posting sign-in is stored",
+		"they remove the connection with `deleteConnection` and connect anew",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("docs/linkedin-connection-contract.md lacks %q", want)
+		}
+	}
+	if strings.Contains(flat, "Naming `grants` on the reconnect overrides it") {
+		t.Error("docs/linkedin-connection-contract.md still says naming grants overrides lastGrants")
 	}
 	last := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants")
 	if got := mustValue(last, "type"); got != "array" {

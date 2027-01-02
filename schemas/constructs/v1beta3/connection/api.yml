@@ -1588,7 +1588,7 @@ paths:
         is refused with `account-identity`. The server keeps only a keyed one-way
         digest of the verified email in the credential's `memberEmailDigest`,
         never the email, and no read returns it. A posting sign-in records it
-        and a Community Management sign-in keeps the one it replaces, so every Community Management credential carries one. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential (after `disconnectLinkedIn`) is filled again only by a posting sign-in, whatever application its last credential came from: the sign-in is stored when its name passes the name check above against the `postingMemberName` the connection recorded (a connection that recorded none takes any posting sign-in), and otherwise nothing is stored and the reason is `account-identity`. The member id of the credential that was removed is not compared, so another member's earlier pages-only sign-in does not lock the owner out. A sign-in through the Community Management application on such a connection is refused with `account-identity` until a posting sign-in is stored; the client then names the grants in `metadata.lastGrants` to widen it again. When the callback replaces a
+        and a Community Management sign-in keeps the one it replaces, so every Community Management credential carries one. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential (after `disconnectLinkedIn`) is filled again only by a posting sign-in, whatever application its last credential came from: the sign-in is stored when its name passes the name check above against the `postingMemberName` the connection recorded (a connection that recorded none takes any posting sign-in), and otherwise nothing is stored and the reason is `account-identity`. A person whose LinkedIn name changed since the posting sign-in is refused this way on every reconnect of a disconnected connection, because the same posting sign-in that records the name anew is the one refused: they remove the connection with `deleteConnection` and connect anew. The member id of the credential that was removed is not compared, so another member's earlier pages-only sign-in does not lock the owner out. A sign-in through the Community Management application on such a connection is refused with `account-identity` until a posting sign-in is stored; the client then names the grants in `metadata.lastGrants` to widen it again. When the callback replaces a
         credential, the server then asks the replaced credential's LinkedIn
         application to revoke its access token, as `disconnectLinkedIn` does,
         without waiting on LinkedIn. The
@@ -4373,7 +4373,7 @@ components:
             A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of
             the lower-cased verified email) that LinkedIn returned with this
             token, never the email. A posting sign-in records it and a Community
-            Management sign-in keeps the one it replaces, or stores none. The
+            Management sign-in keeps the one it replaces. The
             callback compares it with the new sign-in's digest to decide whether
             the other application's credential may be replaced. No read
             returns it. Every Community Management credential carries one, because the callback stores it only on a connection whose credential has one.

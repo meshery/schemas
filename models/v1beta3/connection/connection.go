@@ -1085,7 +1085,7 @@ type LinkedInCredential struct {
 	// RefreshTokenExpiresAt When `refreshToken` stops working, present only with it. No read returns it.
 	RefreshTokenExpiresAt *time.Time `json:"refreshTokenExpiresAt,omitempty" yaml:"refreshTokenExpiresAt,omitempty"`
 
-	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. Every Community Management credential carries one, because the callback stores it only on a connection whose credential has one.
+	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. Every Community Management credential carries one, because the callback stores it only on a connection whose credential has one.
 	MemberEmailDigest *string `json:"memberEmailDigest,omitempty" yaml:"memberEmailDigest,omitempty"`
 }
 
