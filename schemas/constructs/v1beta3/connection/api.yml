@@ -165,7 +165,11 @@ paths:
         or with a credential, is refused with a `409` MeshKit error. See
         "Connecting YouTube from a client with no browser session" in
         `docs/http-api-design.md`. Registering a `youtube` connection of any
-        other sub-type is unchanged.
+        other sub-type is unchanged, except over an own YouTube sign-in's id:
+        that registration, of another sub-type, is refused with a `409`
+        MeshKit error whether the sign-in is live or deleted, so a sign-in
+        leaves the pair only by being deleted. No registration can set, change
+        or drop `metadata.googleAccountKey`; only `handleYouTubeCallback` writes it.
 
 
         A registration of a Kubernetes or Meshery connection that names a
@@ -399,11 +403,17 @@ paths:
         from the `registered` placeholder `registerConnection` accepts.
         The same holds for a `youtube` connection of sub-type `oauth`: its
         server-written metadata keys `accountId`, `accountName`, `scopes`,
-        `consentCheckedAt` and `disconnectedReason`
+        `consentCheckedAt`, `disconnectedReason` and `googleAccountKey`
         (`HeldSignInConnectionMetadata`) and its `status`
         are carried forward, and an edit that would give a connection that
         kind and sub-type, or change the kind, sub-type or `credentialId` of
-        one that has them, is refused with a `409` MeshKit error. Only
+        one that has them, is refused with a `409` MeshKit error. The stored
+        `status`, `credentialId` and server-written metadata are read under the
+        row lock when the edit is written, so an edit built from an older read
+        cannot undo a revoke or a reconnect to another Google account. An edit of
+        a row that is no longer a sign-in when it is written is refused with a
+        `409` MeshKit error and changes nothing; an edit of a connection deleted
+        since it was read answers `404` and does not bring the row back. Only
         `handleYouTubeCallback` gives it a credential, apart from the
         `registered` placeholder `registerConnection` accepts, and only
         `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a

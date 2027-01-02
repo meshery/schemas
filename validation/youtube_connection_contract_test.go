@@ -284,10 +284,15 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"the `201` connection carries `metadata.connectUrl`",
 			"never stores or returns it from a read",
 			"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
+			"except over an own YouTube sign-in's id: that registration, of another sub-type, is refused with a `409` MeshKit error whether the sign-in is live or deleted",
+			"No registration can set, change or drop `metadata.googleAccountKey`",
 		}},
 		{"updateConnection", []string{"paths", "/api/integrations/connections/{connectionId}", "put", "description"}, []string{
-			"`accountId`, `accountName`, `scopes`, `consentCheckedAt` and `disconnectedReason`",
+			"`accountId`, `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason` and `googleAccountKey`",
 			"only `handleYouTubeCallback`, `revokeYouTubeSignIn`, a consent check and a token request that finds the consent gone change its status",
+			"The stored `status`, `credentialId` and server-written metadata are read under the row lock when the edit is written",
+			"An edit of a row that is no longer a sign-in when it is written is refused with a `409` MeshKit error and changes nothing",
+			"an edit of a connection deleted since it was read answers `404` and does not bring the row back",
 		}},
 		{"recordConnectionHeartbeat", []string{"paths", "/api/integrations/connections/{connectionId}/heartbeat", "post", "description"}, []string{
 			"A connection of kind `youtube` and sub-type `oauth` is the same exception",
