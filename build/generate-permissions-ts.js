@@ -43,6 +43,7 @@
 const fs = require("fs");
 const logger = require("./lib/logger");
 const paths = require("./lib/paths");
+const { parseArgs } = require("./lib/permission-args");
 const {
   loadPermissionsSource, loadOAuthScopes, loadOAuthVerifiedClients,
   generateTypeScriptFile,
@@ -53,50 +54,6 @@ const {
 // Default values
 const DEFAULT_SOURCE = "build/permissions.csv";
 const DEFAULT_OUTPUT = "typescript/permissions.ts";
-
-/**
- * Parse command line arguments
- * @returns {Object} Parsed arguments
- */
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const options = {
-    source: DEFAULT_SOURCE,
-    output: DEFAULT_OUTPUT,
-    gid: null,
-    help: false,
-  };
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-
-    switch (arg) {
-      case "--source":
-      case "-s":
-        options.source = args[++i];
-        break;
-      case "--output":
-      case "-o":
-        options.output = args[++i];
-        break;
-      case "--gid":
-        options.gid = args[++i];
-        break;
-      case "--help":
-      case "-h":
-        options.help = true;
-        break;
-      default:
-        // If no flag, treat first positional arg as source
-        if (!arg.startsWith("-") && options.source === DEFAULT_SOURCE) {
-          options.source = arg;
-        }
-        break;
-    }
-  }
-
-  return options;
-}
 
 /**
  * Print help message
@@ -135,7 +92,13 @@ async function main() {
 
   try {
     // Parse command line arguments
-    const options = parseArgs();
+    let options;
+    try {
+      options = parseArgs(process.argv.slice(2), { source: DEFAULT_SOURCE, output: DEFAULT_OUTPUT });
+    } catch (err) {
+      console.error(`${err.message}\nUsage: node build/generate-permissions-ts.js [options] (--help lists them)`);
+      process.exit(1);
+    }
 
     if (options.help) {
       printHelp();
