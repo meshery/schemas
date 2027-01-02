@@ -1,8 +1,16 @@
 # Credential contract
 
-Two rules of `v1beta2/credential`: the conditional write, and what the
-generic credential operations do with a
-[managed credential](#managed-credentials).
+This document covers conditional writes, request limits, and how the generic
+credential operations handle a [managed credential](#managed-credentials).
+
+## Request errors and size
+
+The `saveUserCredential` and `updateUserCredential` operations declare `400`
+responses with both `text/plain` and `application/json` bodies. The JSON body
+uses `MeshkitError`; the existing text body remains supported.
+
+Saving or updating a credential with a request body larger than 4 MiB returns
+`413 Payload Too Large` in v1beta1 and v1beta2. Do not retry the same body.
 
 ## The conditional write
 
