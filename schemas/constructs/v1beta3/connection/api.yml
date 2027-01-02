@@ -169,7 +169,8 @@ paths:
         that registration, of another sub-type, is refused with a `409`
         MeshKit error whether the sign-in is live or deleted, so a sign-in
         leaves the pair only by being deleted. No registration can set, change
-        or drop `secret.googleAccountKey`; only `handleYouTubeCallback` writes it.
+        or drop `metadata.googleAccountKey` or `secret.googleAccountKey`; only
+        `handleYouTubeCallback` writes them.
 
 
         A registration of a Kubernetes or Meshery connection that names a

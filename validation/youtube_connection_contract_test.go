@@ -286,7 +286,7 @@ func TestYouTubeProseContracts(t *testing.T) {
 			"never stores or returns it from a read",
 			"Any other registration naming that kind and sub-type, with another status or with a credential, is refused with a `409` MeshKit error",
 			"except over an own YouTube sign-in's id: that registration, of another sub-type, is refused with a `409` MeshKit error whether the sign-in is live or deleted",
-			"No registration can set, change or drop `secret.googleAccountKey`",
+			"No registration can set, change or drop `metadata.googleAccountKey` or `secret.googleAccountKey`",
 		}},
 		{"updateConnection", []string{"paths", "/api/integrations/connections/{connectionId}", "put", "description"}, []string{
 			"`accountId`, `accountName`, `scopes`, `consentCheckedAt`, `disconnectedReason` and `googleAccountKey`",
