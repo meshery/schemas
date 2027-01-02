@@ -69,7 +69,7 @@ account which figures a profile left unread will lose, and by when; see
 `newTotal` stays the net change. `gainedTotal` and `lostTotal` are the gross
 gains and losses where the platform reports them.
 
-The figures of a GitHub repository, profile and comment, a GitHub release, a Hacker News user, a Slack channel, Bluesky post views and Instagram:
+The figures of a GitHub repository, profile and comment, a GitHub release, a Hacker News user, a Slack channel, Bluesky post views and Instagram, and the figures LinkedIn's API adds:
 
 | Subject | Figures (key, kind) |
 | --- | --- |
@@ -319,6 +319,9 @@ readings:
 | An Instagram account's figures | `instagram` / `page` or `profile` | One `upsertMetricDaily` row a day |
 | An Instagram media's figures | The account's subject | `upsertActivities` with `kind` `post`, then a reading |
 | A Bluesky post's `views` | `bluesky` / `page` or `profile` | `upsertActivities` with `kind` `post`, then a reading |
+| A LinkedIn page's `pageViews`, `uniqueVisitors` and `premiumButtonClicks` | `linkedin` / `page`, `externalRef` `urn:li:organization:<id>` | One `upsertMetricDaily` row a day |
+| A LinkedIn profile's `profileViewsFromPosts`, `sends` and `clicks` | `linkedin` / `profile` | One `upsertMetricDaily` row a day |
+| A LinkedIn page post's `uniqueImpressions` | The page's subject | `upsertActivities` with `kind` `post`, then a reading |
 
 `schemas/constructs/v1beta3/metric_definition/write_examples.json`, embedded in
 the Go module and read with `metric_definition.WriteExamples()`, holds
