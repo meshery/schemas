@@ -281,6 +281,124 @@ func TestSnapshotShareShape(t *testing.T) {
 	walk("SharedSnapshot", reportSchema(t, spec, "SharedSnapshot"))
 }
 
+// Intent (docs/analytics-reports-contract.md, "Names and formats in a shared
+// snapshot"): a shared snapshot names every platform and figure for display
+// and says how each value is formatted, so the recipient's page shows no
+// catalog key and keeps no name table. The worked answer is a LinkedIn page
+// and a YouTube channel, which name `followers` differently.
+func TestSharedSnapshotNamesEachFigure(t *testing.T) {
+	spec := reportsSpec(t, "snapshot_share")
+	shared := reportSchema(t, spec, "SharedSnapshot")
+	raw, err := schemas.Schemas.ReadFile(analyticsHistoryRoot + "/snapshot_share/shared_snapshot_example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decode := func() map[string]any {
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
+	example := decode()
+	if err := shared.VisitJSON(example); err != nil {
+		t.Fatalf("the worked shared snapshot must be a valid SharedSnapshot: %v", err)
+	}
+
+	firstSubject := func(doc map[string]any) map[string]any {
+		return doc["subjects"].([]any)[0].(map[string]any)
+	}
+	firstFigure := func(doc map[string]any) map[string]any {
+		return firstSubject(doc)["figures"].([]any)[0].(map[string]any)
+	}
+	for name, breakIt := range map[string]func(doc map[string]any){
+		"a subject without platformDisplayName": func(doc map[string]any) { delete(firstSubject(doc), "platformDisplayName") },
+		"a subject without figures":             func(doc map[string]any) { delete(firstSubject(doc), "figures") },
+		"a snapshot without totalFigures":       func(doc map[string]any) { delete(doc, "totalFigures") },
+		"a figure without displayName":          func(doc map[string]any) { delete(firstFigure(doc), "displayName") },
+		"a figure without kind":                 func(doc map[string]any) { delete(firstFigure(doc), "kind") },
+		"a figure of a unit the catalog lacks":  func(doc map[string]any) { firstFigure(doc)["unit"] = "text" },
+		"a figure of a kind the catalog lacks":  func(doc map[string]any) { firstFigure(doc)["kind"] = "rate" },
+		"a figure of an unknown scope":          func(doc map[string]any) { firstFigure(doc)["scope"] = "post" },
+	} {
+		doc := decode()
+		breakIt(doc)
+		if err := shared.VisitJSON(doc); err == nil {
+			t.Errorf("%s must be refused", name)
+		}
+	}
+
+	rawCatalog, err := schemas.Schemas.ReadFile(analyticsHistoryRoot + "/metric_definition/catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct{ Platform, SubjectKind, Scope, Key, Kind, Unit, PlatformName string }
+	if err := json.Unmarshal(rawCatalog, &rows); err != nil {
+		t.Fatal(err)
+	}
+	type figure struct{ scope, key, displayName, kind, unit string }
+	catalog := map[string]figure{}
+	for _, r := range rows {
+		catalog[r.Platform+"/"+r.SubjectKind+"/"+r.Scope+"/"+r.Key] = figure{r.Scope, r.Key, r.PlatformName, r.Kind, r.Unit}
+	}
+	figuresOf := func(list any) []figure {
+		var out []figure
+		for _, item := range list.([]any) {
+			f := item.(map[string]any)
+			out = append(out, figure{f["scope"].(string), f["key"].(string), f["displayName"].(string), f["kind"].(string), f["unit"].(string)})
+		}
+		return out
+	}
+	for _, item := range example["subjects"].([]any) {
+		subject := item.(map[string]any)
+		where := subject["platform"].(string) + "/" + subject["kind"].(string)
+		// The legend the contract asks for: each key of values by key, then the
+		// ranking key of the top posts, each as the catalog row of the subject reads.
+		var want []figure
+		var keys []string
+		for key := range subject["values"].(map[string]any) {
+			keys = append(keys, key)
+		}
+		slices.Sort(keys)
+		for _, key := range keys {
+			row, ok := catalog[where+"/account/"+key]
+			if !ok {
+				t.Fatalf("%s: the worked answer carries %s, which the catalog does not list", where, key)
+			}
+			want = append(want, row)
+		}
+		rankedBy := subject["topActivities"].([]any)[0].(map[string]any)["key"].(string)
+		row, ok := catalog[where+"/activity/"+rankedBy]
+		if !ok {
+			t.Fatalf("%s: top posts are ranked by %s, which the catalog does not list", where, rankedBy)
+		}
+		want = append(want, row)
+		if got := figuresOf(subject["figures"]); !slices.Equal(got, want) {
+			t.Errorf("%s figures = %v, want the catalog's %v", where, got, want)
+		}
+	}
+	// `followers` is Followers on LinkedIn and Subscribers on YouTube, so the
+	// total shows both names in the order of subjects; a key that cannot add
+	// (`engagementRate`) is still named.
+	wantTotals := []figure{
+		{"account", "engagementRate", "Engagement rate", "window", "ratio"},
+		{"account", "followers", "Followers / Subscribers", "stock", "count"},
+		{"account", "impressions", "Impressions", "flow", "count"},
+		{"account", "views", "Views", "flow", "count"},
+		{"account", "watchMinutes", "Watch time", "flow", "minutes"},
+	}
+	if got := figuresOf(example["totalFigures"]); !slices.Equal(got, wantTotals) {
+		t.Errorf("totalFigures = %v, want %v", got, wantTotals)
+	}
+	platformNames, _ := loadYAMLMap(t, analyticsHistoryRoot+"/platform/platform.yaml")["x-enumTitles"].(map[string]any)
+	for _, item := range example["subjects"].([]any) {
+		subject := item.(map[string]any)
+		if want := platformNames[subject["platform"].(string)]; want == nil || subject["platformDisplayName"] != want {
+			t.Errorf("%s is written %v, want the Platform title %v", subject["platform"], subject["platformDisplayName"], want)
+		}
+	}
+}
+
 // The unsubscribe link of a report mail needs no session and carries its secret
 // in a header.
 func TestReportScheduleUnsubscribeNeedsNoSessionAndNoQuery(t *testing.T) {

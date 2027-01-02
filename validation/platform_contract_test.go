@@ -1,6 +1,11 @@
 package validation
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	platformv1beta3 "github.com/meshery/schemas/models/v1beta3/platform"
+)
 
 // platformComponentRef is the reference a field that is Platform itself uses.
 const platformComponentRef = "../platform/api.yml#/components/schemas/Platform"
@@ -68,6 +73,36 @@ func TestPlatformEnumsAreCheckedAgainstSharedPlatform(t *testing.T) {
 				t.Errorf("%s value %q is neither a Platform value nor a documented extra; add it to v1beta3/platform first", src.name, v)
 			}
 		}
+	}
+}
+
+// Intent (docs/platform-contract.md, "Titles"): a reader is shown a platform
+// by its `x-enumTitles` entry (SharedSnapshotSubject.platformDisplayName), so
+// no consumer keeps a name table. Every Platform value has one title, the map
+// names nothing else, and the Go Title() says the same.
+func TestPlatformTitlesEveryValue(t *testing.T) {
+	platform := loadYAMLMap(t, "schemas/constructs/v1beta3/platform/platform.yaml")
+	titles, _ := platform["x-enumTitles"].(map[string]any)
+	shared := map[string]bool{}
+	for _, v := range enumStrings(t, platform, "Platform") {
+		shared[v] = true
+		title, _ := titles[v].(string)
+		if strings.TrimSpace(title) == "" {
+			t.Errorf("x-enumTitles has no entry for %q; every platform needs a name a person reads", v)
+			continue
+		}
+		if got := platformv1beta3.Platform(v).Title(); got != title {
+			t.Errorf("Platform(%q).Title() = %q, x-enumTitles says %q; keep models/v1beta3/platform/platform_helper.go in step", v, got, title)
+		}
+	}
+	for v := range titles {
+		if !shared[v] {
+			t.Errorf("x-enumTitles names %q, which is not a Platform value", v)
+		}
+	}
+	// One title a reader would notice if the raw value were shown in its place.
+	if titles["hn"] != "Hacker News" {
+		t.Errorf("hn is written %v, want Hacker News", titles["hn"])
 	}
 }
 

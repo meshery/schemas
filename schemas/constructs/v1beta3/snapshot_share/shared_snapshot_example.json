@@ -1,0 +1,77 @@
+{
+  "grain": "month",
+  "periodStart": "2026-12-01",
+  "periodEnd": "2026-12-31",
+  "expiresAt": "2027-02-01T15:04:05Z",
+  "subjects": [
+    {
+      "platform": "linkedin",
+      "platformDisplayName": "LinkedIn",
+      "kind": "page",
+      "displayName": "Acme Robotics",
+      "daysCovered": 31,
+      "daysExpected": 31,
+      "values": {
+        "engagementRate": 0.047,
+        "followers": 4210,
+        "impressions": 18250
+      },
+      "figures": [
+        {"key": "engagementRate", "scope": "account", "displayName": "Engagement rate", "kind": "window", "unit": "ratio"},
+        {"key": "followers", "scope": "account", "displayName": "Followers", "kind": "stock", "unit": "count"},
+        {"key": "impressions", "scope": "account", "displayName": "Impressions", "kind": "flow", "unit": "count"},
+        {"key": "impressions", "scope": "activity", "displayName": "Impressions", "kind": "cumulative", "unit": "count"}
+      ],
+      "topActivities": [
+        {"platformRef": "urn:li:share:7270000000000000001", "title": "Our new arm lifts 12 kg", "link": "https://www.linkedin.com/feed/update/urn:li:share:7270000000000000001", "key": "impressions", "value": 6400},
+        {"platformRef": "urn:li:share:7270000000000000002", "title": "Hiring two field engineers", "key": "impressions", "value": 2150}
+      ]
+    },
+    {
+      "platform": "youtube",
+      "platformDisplayName": "YouTube",
+      "kind": "page",
+      "displayName": "Acme Robotics",
+      "daysCovered": 29,
+      "daysExpected": 31,
+      "values": {
+        "followers": 1890,
+        "views": 9120,
+        "watchMinutes": 30400
+      },
+      "figures": [
+        {"key": "followers", "scope": "account", "displayName": "Subscribers", "kind": "stock", "unit": "count"},
+        {"key": "views", "scope": "account", "displayName": "Views", "kind": "flow", "unit": "count"},
+        {"key": "watchMinutes", "scope": "account", "displayName": "Watch time", "kind": "flow", "unit": "minutes"},
+        {"key": "views", "scope": "activity", "displayName": "Views", "kind": "cumulative", "unit": "count"}
+      ],
+      "topActivities": [
+        {"platformRef": "dQw4w9WgXcQ", "title": "Arm teardown in 4 minutes", "link": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "key": "views", "value": 5300}
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "grain": "month",
+      "periodStart": "2026-12-01",
+      "subjects": 2,
+      "values": {
+        "followers": 6100,
+        "impressions": 18250,
+        "views": 9120,
+        "watchMinutes": 30400
+      },
+      "unaddable": ["engagementRate"],
+      "daysCovered": 60,
+      "daysExpected": 62,
+      "closed": true
+    }
+  ],
+  "totalFigures": [
+    {"key": "engagementRate", "scope": "account", "displayName": "Engagement rate", "kind": "window", "unit": "ratio"},
+    {"key": "followers", "scope": "account", "displayName": "Followers / Subscribers", "kind": "stock", "unit": "count"},
+    {"key": "impressions", "scope": "account", "displayName": "Impressions", "kind": "flow", "unit": "count"},
+    {"key": "views", "scope": "account", "displayName": "Views", "kind": "flow", "unit": "count"},
+    {"key": "watchMinutes", "scope": "account", "displayName": "Watch time", "kind": "flow", "unit": "minutes"}
+  ]
+}

@@ -37,9 +37,23 @@ or one of the extras below.
 The keys of `RiskDefaults.platforms` and `RiskDefaultsPayload.platforms`
 (`v1beta2/organization`) are also checked to be `Platform` values.
 
+## Titles
+
+`Platform` declares `x-enumTitles`: the name each platform is written with for
+a reader, such as LinkedIn for `linkedin`, Hacker News for `hn` and X for `x`.
+Go reads it as `Platform.Title()` and TypeScript as the generated
+`PlatformTitles` constant. A response that shows a platform to someone without
+a client of ours carries the title itself, as
+`SharedSnapshotSubject.platformDisplayName` does
+([analytics reports contract](analytics-reports-contract.md#names-and-formats-in-a-shared-snapshot)).
+No consumer keeps its own table of platform names.
+`validation/platform_contract_test.go` fails when a value has no title, the
+map names a value that is not a platform, or `Title()` disagrees.
+
 ## Adding a platform
 
-Add it to `Platform` first (value and `x-enum-varnames` entry). The three
+Add it to `Platform` first (value, `x-enum-varnames` entry and `x-enumTitles`
+entry, with the same title in `models/v1beta3/platform/platform_helper.go`). The three
 aliased lists accept it at once; add it to each checked list that should
 accept it. A value added to a checked list alone fails the test.
 Never add a new spelling of an existing platform; use the canonical one.

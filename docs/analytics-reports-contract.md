@@ -141,13 +141,56 @@ The open answer declares `Cache-Control: no-store`, so no cache keeps a snapshot
 
 `openSharedSnapshot` and `unsubscribeReportSchedule` are the two routes that need no session. It answers a
 `SharedSnapshot`, a shape of its own rather than the report document: the
-period, its figures, profile names and top posts. It carries no subject,
+period, its figures, profile names and top posts, each platform and figure
+with the name and format to show it by. It carries no subject,
 profile, organization, snapshot or revision identifier, no credential, run
 record, other period, later day or recipient. A wrong token, an expired share, a revoked share and an unknown id all
 answer the same 404. The route is rate limited by caller address.
 
+### Names and formats in a shared snapshot
+
+The person who opens a share has no account and no catalog, so the answer names
+everything it shows. A page that renders it keeps no name table of its own and
+never shows a catalog key or a raw platform value.
+
+- `subjects[].platformDisplayName` is the platform as it is written for a
+  reader (LinkedIn, Hacker News): the `x-enumTitles` entry of `Platform`
+  ([platform contract](platform-contract.md#titles)).
+- `subjects[].figures` is the legend of the subject's figures, one
+  `SharedSnapshotFigure` (`key`, `scope`, `displayName`, `kind`, `unit`) per key
+  of `values` at scope `account`, then one at scope `activity` for the key its
+  `topActivities` are ranked by. Each is read from the catalog row of the
+  subject's platform and kind: `displayName` is the row's `platformName`, and
+  `kind` and `unit` are the row's own. Entries are ordered by `scope`, then
+  `key`. A key the catalog no longer lists has no entry.
+- `totalFigures` is the same legend for `totals`: one entry per key of its
+  `values` and of its `unaddable`, at scope `account`, ordered by `key`.
+  Platforms name one key differently, so an entry's `displayName` is each
+  distinct name the subjects reporting the key give it, once, in the order of
+  `subjects`, joined by ` / `; its `kind` and `unit` are those of the first
+  such subject. It is empty when `totals` is empty.
+
+`unit` says how to format a value: `count` is a whole number, `ratio` a fraction
+shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration. `kind`
+says how the value reads for the period: `flow` is the amount over it, `stock`
+the level at its end, `cumulative` a running total at its latest reading and
+`window` a figure the platform measured over a span.
+
+For example, a snapshot of a LinkedIn page and a YouTube channel lists
+`followers` as Followers under the first and Subscribers under the second, and
+as "Followers / Subscribers" in `totalFigures`; `engagementRate` of 0.047 has
+unit `ratio` and is shown as 4.7%. The worked answer is
+`schemas/constructs/v1beta3/snapshot_share/shared_snapshot_example.json`, and
+`validation/analytics_reports_contract_test.go` fails when it stops being a
+valid `SharedSnapshot` or its legends stop matching the catalog.
+
+A server fills the legends from `metric_definition.Catalog()` and
+`Platform.Title()` of the Go module; a TypeScript client that needs a platform
+name elsewhere reads `PlatformTitles`.
+
 Each consumer must hold these: compare the token in constant time; never log it;
-return nothing from `openSharedSnapshot` that is not in `SharedSnapshot`.
+return nothing from `openSharedSnapshot` that is not in `SharedSnapshot`; fill
+`platformDisplayName`, `figures` and `totalFigures` by the rules above.
 
 ## Lookback and the unread-profile email
 
