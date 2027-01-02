@@ -1,6 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { withMeshkitErrorTransform } from "./meshkitError";
 import { prepareCloudHeaders } from "./currentOrgHeader";
+import { parseBaseQueryResponse } from "./responseHandler";
 
 // The MeshKit error surface lives in ./meshkitError so it can be unit-tested
 // without loading the React-coupled RTK runtime this module pulls in (see the
@@ -26,6 +27,7 @@ const MESHERY_BASE_URL = process.env.RTK_MESHERY_ENDPOINT_PREFIX ?? "";
 const baseQueryCloud = fetchBaseQuery({
   baseUrl: CLOUD_BASE_URL,
   credentials: "include",
+  responseHandler: parseBaseQueryResponse,
   prepareHeaders: prepareCloudHeaders,
 });
 
@@ -33,7 +35,11 @@ const baseQueryCloud = fetchBaseQuery({
 // error?.meshkit.suggestedRemediation etc.
 const baseQueryCloudWithMeshkit = withMeshkitErrorTransform(baseQueryCloud);
 const baseQueryMesheryWithMeshkit = withMeshkitErrorTransform(
-  fetchBaseQuery({ baseUrl: MESHERY_BASE_URL, credentials: "include" }),
+  fetchBaseQuery({
+    baseUrl: MESHERY_BASE_URL,
+    credentials: "include",
+    responseHandler: parseBaseQueryResponse,
+  }),
 );
 
 // API 1: Cloud Provider API
