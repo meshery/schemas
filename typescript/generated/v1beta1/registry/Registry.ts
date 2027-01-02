@@ -55,7 +55,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List components of a model */
+        /**
+         * List components of a model
+         * @description Returns registered components belonging to the specified model.
+         */
         get: operations["getRegistryComponentsByModel"];
         put?: never;
         post?: never;
@@ -72,7 +75,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get components of a model by component name */
+        /**
+         * Get components of a model by component name
+         * @description Returns registered components matching the specified model and component name.
+         */
         get: operations["getRegistryComponentsByModelAndName"];
         put?: never;
         post?: never;
@@ -89,7 +95,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List relationships of a model */
+        /**
+         * List relationships of a model
+         * @description Returns registered relationships associated with the specified model.
+         */
         get: operations["getRegistryRelationshipsByModel"];
         put?: never;
         post?: never;
@@ -106,7 +115,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get relationships of a model by kind */
+        /**
+         * Get relationships of a model by kind
+         * @description Returns registered relationships matching the specified model and relationship kind.
+         */
         get: operations["getRegistryRelationshipsByModelAndName"];
         put?: never;
         post?: never;
@@ -123,7 +135,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List policies of a model */
+        /**
+         * List policies of a model
+         * @description Returns registered policies belonging to the specified model.
+         */
         get: operations["getRegistryPoliciesByModel"];
         put?: never;
         post?: never;
@@ -140,7 +155,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get policies of a model by name */
+        /**
+         * Get policies of a model by name
+         * @description Returns registered policies matching the specified model and policy name.
+         */
         get: operations["getRegistryPoliciesByModelAndName"];
         put?: never;
         post?: never;
@@ -157,7 +175,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List registry categories */
+        /**
+         * List registry categories
+         * @description Returns a paginated list of categories registered in the registry with optional search, order, and sort filters.
+         */
         get: operations["getRegistryCategories"];
         put?: never;
         post?: never;
@@ -174,7 +195,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get registry categories by name */
+        /**
+         * Get registry categories by name
+         * @description Returns registry category details matching the specified category name.
+         */
         get: operations["getRegistryCategoriesByName"];
         put?: never;
         post?: never;
@@ -191,7 +215,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List registered models in a category */
+        /**
+         * List registered models in a category
+         * @description Returns registered models belonging to the specified category.
+         */
         get: operations["getRegistryModelsByCategory"];
         put?: never;
         post?: never;
@@ -208,7 +235,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get registered models in a category by model name */
+        /**
+         * Get registered models in a category by model name
+         * @description Returns registered models matching the specified category and model name.
+         */
         get: operations["getRegistryModelsByCategoryAndModel"];
         put?: never;
         post?: never;
@@ -225,7 +255,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List components of a model in a category */
+        /**
+         * List components of a model in a category
+         * @description Returns registered components for the specified category and model.
+         */
         get: operations["getRegistryComponentsByCategoryAndModel"];
         put?: never;
         post?: never;
@@ -242,7 +275,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get components of a model in a category by component name */
+        /**
+         * Get components of a model in a category by component name
+         * @description Returns registered components matching the specified category, model, and component name.
+         */
         get: operations["getRegistryComponentsByCategoryAndModelAndName"];
         put?: never;
         post?: never;
@@ -259,7 +295,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List components in a category */
+        /**
+         * List components in a category
+         * @description Returns registered components belonging to the specified category.
+         */
         get: operations["getRegistryComponentsByCategory"];
         put?: never;
         post?: never;
@@ -276,7 +315,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get components in a category by component name */
+        /**
+         * Get components in a category by component name
+         * @description Returns registered components matching the specified category and component name.
+         */
         get: operations["getRegistryComponentsByCategoryAndName"];
         put?: never;
         post?: never;
@@ -317,7 +359,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get registered components by name */
+        /**
+         * Get registered components by name
+         * @description Returns registered components matching the specified component name across models.
+         */
         get: operations["getRegistryComponentsByName"];
         put?: never;
         post?: never;
@@ -334,7 +379,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List registered relationships */
+        /**
+         * List registered relationships
+         * @description Returns a paginated list of relationships registered in the registry with optional search, order, sort, and version filters.
+         */
         get: operations["getRegistryRelationships"];
         put?: never;
         /**

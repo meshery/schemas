@@ -40,6 +40,7 @@ const ModelSchema: Record<string, unknown> = {
           "Models"
         ],
         "summary": "Get mesh model models",
+        "description": "Returns a paginated list of registered models with optional filtering and ordering.",
         "operationId": "getMeshModelModels",
         "parameters": [
           {

@@ -1570,6 +1570,7 @@ const ClaimSchema: Record<string, unknown> = {
           "claims"
         ],
         "summary": "Get a claim by ID",
+        "description": "Retrieves the claim record identified by claimId, including its holder and release status.",
         "operationId": "getClaim",
         "parameters": [
           {

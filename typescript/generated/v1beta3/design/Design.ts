@@ -55,11 +55,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get design by ID */
+        /**
+         * Get design by ID
+         * @description Retrieves the design definition identified by designId.
+         */
         get: operations["getPattern"];
         put?: never;
         post?: never;
-        /** Delete design by ID */
+        /**
+         * Delete design by ID
+         * @description Deletes the design identified by designId.
+         */
         delete: operations["deletePattern"];
         options?: never;
         head?: never;
@@ -224,7 +230,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import Design */
+        /**
+         * Import Design
+         * @description Imports a design from a base64-encoded file payload or a remote URL.
+         */
         post: operations["importDesign"];
         delete?: never;
         options?: never;
@@ -299,10 +308,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get catalog content */
+        /**
+         * Get catalog content
+         * @description Returns a paginated list of published catalog content for the specified type with optional filters.
+         */
         get: operations["getCatalogContent"];
         put?: never;
-        /** Publish catalog content */
+        /**
+         * Publish catalog content
+         * @description Submits a request to publish content of the specified type to the catalog.
+         */
         post: operations["publishCatalogContent"];
         delete?: never;
         options?: never;
@@ -319,7 +334,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unpublish catalog content */
+        /**
+         * Unpublish catalog content
+         * @description Unpublishes previously published content of the specified type from the catalog.
+         */
         post: operations["unPublishCatalogContent"];
         delete?: never;
         options?: never;
@@ -334,7 +352,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get catalog content classes */
+        /**
+         * Get catalog content classes
+         * @description Returns the paginated list of available catalog content classification tiers.
+         */
         get: operations["getCatalogContentClasses"];
         put?: never;
         post?: never;
@@ -353,7 +374,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a catalog request */
+        /**
+         * Approve a catalog request
+         * @description Approves a pending catalog publication request.
+         */
         post: operations["approveCatalogRequest"];
         delete?: never;
         options?: never;
@@ -370,7 +394,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deny a catalog request */
+        /**
+         * Deny a catalog request
+         * @description Denies a pending catalog publication request.
+         */
         post: operations["denyCatalogRequest"];
         delete?: never;
         options?: never;
@@ -409,7 +436,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get resource access actors by type */
+        /**
+         * Get resource access actors by type
+         * @description Returns the list of users or teams granted access to the specified resource.
+         */
         get: operations["getResourceAccessActorsByType"];
         put?: never;
         post?: never;
@@ -453,7 +483,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get catalog requests */
+        /**
+         * Get catalog requests
+         * @description Returns a paginated list of catalog publication requests with optional filtering.
+         */
         get: operations["getCatalogRequest"];
         put?: never;
         post?: never;

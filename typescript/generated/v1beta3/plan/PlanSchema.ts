@@ -37,6 +37,7 @@ const PlanSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getPlans",
+        "description": "Returns a paginated list of subscription plans supported by the platform.",
         "tags": [
           "Plans"
         ],

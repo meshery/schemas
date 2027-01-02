@@ -5443,6 +5443,7 @@ const MediaAssetSchema: Record<string, unknown> = {
           "mediaAssets"
         ],
         "summary": "Get a media asset by ID",
+        "description": "Retrieves metadata for the media asset identified by mediaAssetId.",
         "operationId": "getMediaAsset",
         "x-mcp": {
           "expose": true,

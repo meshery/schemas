@@ -3908,6 +3908,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByModel",
         "summary": "List components of a model",
+        "description": "Returns registered components belonging to the specified model.",
         "security": [],
         "parameters": [
           {
@@ -6893,6 +6894,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByModelAndName",
         "summary": "Get components of a model by component name",
+        "description": "Returns registered components matching the specified model and component name.",
         "security": [],
         "parameters": [
           {
@@ -9888,6 +9890,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryRelationshipsByModel",
         "summary": "List relationships of a model",
+        "description": "Returns registered relationships associated with the specified model.",
         "security": [],
         "parameters": [
           {
@@ -17408,6 +17411,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryRelationshipsByModelAndName",
         "summary": "Get relationships of a model by kind",
+        "description": "Returns registered relationships matching the specified model and relationship kind.",
         "security": [],
         "parameters": [
           {
@@ -24938,6 +24942,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryPoliciesByModel",
         "summary": "List policies of a model",
+        "description": "Returns registered policies belonging to the specified model.",
         "security": [],
         "parameters": [
           {
@@ -25077,6 +25082,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryPoliciesByModelAndName",
         "summary": "Get policies of a model by name",
+        "description": "Returns registered policies matching the specified model and policy name.",
         "security": [],
         "parameters": [
           {
@@ -25226,6 +25232,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryCategories",
         "summary": "List registry categories",
+        "description": "Returns a paginated list of categories registered in the registry with optional search, order, and sort filters.",
         "security": [],
         "parameters": [
           {
@@ -25415,6 +25422,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryCategoriesByName",
         "summary": "Get registry categories by name",
+        "description": "Returns registry category details matching the specified category name.",
         "security": [],
         "parameters": [
           {
@@ -25614,6 +25622,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryModelsByCategory",
         "summary": "List registered models in a category",
+        "description": "Returns registered models belonging to the specified category.",
         "security": [],
         "parameters": [
           {
@@ -27511,6 +27520,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryModelsByCategoryAndModel",
         "summary": "Get registered models in a category by model name",
+        "description": "Returns registered models matching the specified category and model name.",
         "security": [],
         "parameters": [
           {
@@ -29418,6 +29428,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByCategoryAndModel",
         "summary": "List components of a model in a category",
+        "description": "Returns registered components for the specified category and model.",
         "security": [],
         "parameters": [
           {
@@ -32413,6 +32424,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByCategoryAndModelAndName",
         "summary": "Get components of a model in a category by component name",
+        "description": "Returns registered components matching the specified category, model, and component name.",
         "security": [],
         "parameters": [
           {
@@ -35418,6 +35430,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByCategory",
         "summary": "List components in a category",
+        "description": "Returns registered components belonging to the specified category.",
         "security": [],
         "parameters": [
           {
@@ -38403,6 +38416,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByCategoryAndName",
         "summary": "Get components in a category by component name",
+        "description": "Returns registered components matching the specified category and component name.",
         "security": [],
         "parameters": [
           {
@@ -45490,6 +45504,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryComponentsByName",
         "summary": "Get registered components by name",
+        "description": "Returns registered components matching the specified component name across models.",
         "security": [],
         "parameters": [
           {
@@ -48475,6 +48490,7 @@ const RegistrySchema: Record<string, unknown> = {
         ],
         "operationId": "getRegistryRelationships",
         "summary": "List registered relationships",
+        "description": "Returns a paginated list of relationships registered in the registry with optional search, order, sort, and version filters.",
         "security": [],
         "parameters": [
           {

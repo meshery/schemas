@@ -71,7 +71,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel an existing subscription. The subscription will remain active until the end of the billing period and then it will be canceled. */
+        /**
+         * Cancel an existing subscription. The subscription will remain active until the end of the billing period and then it will be canceled.
+         * @description Cancels an active subscription at the end of the current billing period.
+         */
         post: operations["cancelSubscription"];
         delete?: never;
         options?: never;
@@ -88,7 +91,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a new subscription for an organization */
+        /**
+         * Create a new subscription for an organization
+         * @description Creates a new billing subscription for an organization with the selected plan and quantity.
+         */
         post: operations["createSubscription"];
         delete?: never;
         options?: never;
@@ -105,7 +111,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upgrade or downgrade an existing subscription by changing one of the plans in the subscription */
+        /**
+         * Upgrade or downgrade an existing subscription by changing one of the plans in the subscription
+         * @description Upgrades or downgrades an existing subscription to a different plan.
+         */
         post: operations["upgradeSubscription"];
         delete?: never;
         options?: never;
@@ -122,7 +131,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview the invoice for upgrading or downgrading an existing subscription by changing one of the plans in the subscription */
+        /**
+         * Preview the invoice for upgrading or downgrading an existing subscription by changing one of the plans in the subscription
+         * @description Returns an invoice preview for a proposed subscription plan upgrade or downgrade.
+         */
         post: operations["previewSubscriptionUpgrade"];
         delete?: never;
         options?: never;
@@ -139,7 +151,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Handle webhook events from payment processors */
+        /**
+         * Handle webhook events from payment processors
+         * @description Processes incoming webhook notifications from payment processors for subscription lifecycle events.
+         */
         post: operations["handleSubscriptionWebhook"];
         delete?: never;
         options?: never;

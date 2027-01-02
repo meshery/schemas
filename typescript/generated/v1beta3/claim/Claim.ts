@@ -60,7 +60,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a claim by ID */
+        /**
+         * Get a claim by ID
+         * @description Retrieves the claim record identified by claimId, including its holder and release status.
+         */
         get: operations["getClaim"];
         put?: never;
         post?: never;

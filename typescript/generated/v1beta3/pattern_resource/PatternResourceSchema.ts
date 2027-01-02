@@ -728,6 +728,7 @@ const PatternResourceSchema: Record<string, unknown> = {
           "patternResources"
         ],
         "summary": "Get pattern resource by ID",
+        "description": "Retrieves a pattern resource record by its unique identifier.",
         "operationId": "getPatternResource",
         "parameters": [
           {

@@ -11,11 +11,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a badge by its ID */
+        /**
+         * Get a badge by its ID
+         * @description Retrieves the badge identified by badgeId.
+         */
         get: operations["getBadgeById"];
         put?: never;
         post?: never;
-        /** Delete a badge by its ID */
+        /**
+         * Delete a badge by its ID
+         * @description Deletes the badge identified by badgeId from the organization.
+         */
         delete: operations["deleteBadgeById"];
         options?: never;
         head?: never;
@@ -31,7 +37,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a new badge or update an existing badge */
+        /**
+         * Create a new badge or update an existing badge
+         * @description Creates a new badge or updates an existing organization badge.
+         */
         post: operations["createOrUpdateBadge"];
         delete?: never;
         options?: never;
@@ -46,7 +55,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get available badges */
+        /**
+         * Get available badges
+         * @description Returns a map of available badges keyed by label in the identity system.
+         */
         get: operations["getAvailableBadges"];
         put?: never;
         post?: never;
@@ -64,7 +76,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Assign badges to a user */
+        /**
+         * Assign badges to a user
+         * @description Assigns or updates the badges associated with a user.
+         */
         put: operations["assignBadges"];
         post?: never;
         delete?: never;

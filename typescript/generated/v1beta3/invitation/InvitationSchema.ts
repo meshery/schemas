@@ -37,6 +37,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getInvitation",
+        "description": "Retrieves the organization invitation identified by invitationId.",
         "tags": [
           "Invitation"
         ],
@@ -455,6 +456,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "deleteInvitation",
+        "description": "Deletes or revokes the organization invitation identified by invitationId.",
         "tags": [
           "Invitation"
         ],
@@ -1052,6 +1054,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "updateInvitation",
+        "description": "Updates the configuration of an existing organization invitation.",
         "tags": [
           "Invitation"
         ],
@@ -2071,6 +2074,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getInvitations",
+        "description": "Returns a paginated list of invitations for the organization.",
         "tags": [
           "Invitation"
         ],
@@ -2548,6 +2552,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "createInvitation",
+        "description": "Creates an organization invitation that either adds users to the inviting organization or creates a child organization, and can be used by multiple users when its quota permits.",
         "tags": [
           "Invitation"
         ],
@@ -3441,6 +3446,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "acceptInvitation",
+        "description": "Accepts the organization invitation identified by invitationId.",
         "tags": [
           "Invitation"
         ],
@@ -4173,6 +4179,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "handleUserInvite",
+        "description": "Sends organization invitations to one or more users by email.",
         "tags": [
           "Invitation"
         ],
@@ -4365,6 +4372,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "signupRequest",
+        "description": "Submits a new user signup request for administrator review.",
         "tags": [
           "Invitation"
         ],
@@ -4534,6 +4542,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getSignupRequests",
+        "description": "Returns a paginated list of user signup requests.",
         "tags": [
           "Invitation"
         ],
@@ -4891,6 +4900,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "approveSignupRequest",
+        "description": "Approves a pending user signup request.",
         "tags": [
           "Invitation"
         ],
@@ -5158,6 +5168,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "denySignupRequest",
+        "description": "Denies a pending user signup request.",
         "tags": [
           "Invitation"
         ],
@@ -5425,6 +5436,7 @@ const InvitationSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getSignupRequestNotification",
+        "description": "Returns the most recent pending signup request in signupData along with a preProcessed flag.",
         "tags": [
           "Invitation"
         ],

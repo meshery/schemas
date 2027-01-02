@@ -5876,6 +5876,7 @@ const EventSchema: Record<string, unknown> = {
         ],
         "operationId": "getEventTypes",
         "summary": "Get event types",
+        "description": "Returns the list of event types available for filtering and categorizing events.",
         "parameters": [
           {
             "name": "page",

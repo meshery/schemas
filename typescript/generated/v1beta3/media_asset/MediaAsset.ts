@@ -280,7 +280,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a media asset by ID */
+        /**
+         * Get a media asset by ID
+         * @description Retrieves metadata for the media asset identified by mediaAssetId.
+         */
         get: operations["getMediaAsset"];
         /**
          * Change how long a media asset is kept

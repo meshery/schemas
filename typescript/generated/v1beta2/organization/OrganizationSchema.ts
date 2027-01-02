@@ -9153,6 +9153,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Add user to organization",
+        "description": "Adds the specified user to the organization identified by orgId.",
         "operationId": "addUserToOrg",
         "parameters": [
           {
@@ -9371,6 +9372,7 @@ const OrganizationSchema: Record<string, unknown> = {
           }
         ],
         "summary": "Remove user from organization",
+        "description": "Removes the specified user from the organization identified by orgId.",
         "operationId": "deleteUserFromOrg",
         "parameters": [
           {

@@ -77,7 +77,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a user to academy content */
+        /**
+         * Register a user to academy content
+         * @description Registers the authenticated user for the specified academy curriculum or challenge.
+         */
         post: operations["registerToAcademyContent"];
         delete?: never;
         options?: never;
@@ -94,7 +97,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Withdraw a user from academy content */
+        /**
+         * Withdraw a user from academy content
+         * @description Withdraws the authenticated user from an active academy curriculum registration.
+         */
         post: operations["withdrawFromAcademyContent"];
         delete?: never;
         options?: never;
@@ -367,7 +373,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Update the current item in the progress tracker */
+        /**
+         * Update the current item in the progress tracker
+         * @description Updates the learner's current item position in the academy registration progress tracker.
+         */
         post: operations["updateCurrentItemInProgressTracker"];
         delete?: never;
         options?: never;
@@ -444,7 +453,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit a quiz for evaluation */
+        /**
+         * Submit a quiz for evaluation
+         * @description Submits a learner's quiz test session answers for grading and records the result.
+         */
         post: operations["submitQuiz"];
         delete?: never;
         options?: never;

@@ -40,6 +40,7 @@ const SupportSchema: Record<string, unknown> = {
           "Support"
         ],
         "summary": "Submit a support request",
+        "description": "Submits a new support request on behalf of the authenticated user.",
         "operationId": "submitSupportRequest",
         "requestBody": {
           "required": true,

@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit a support request */
+        /**
+         * Submit a support request
+         * @description Submits a new support request on behalf of the authenticated user.
+         */
         post: operations["submitSupportRequest"];
         delete?: never;
         options?: never;

@@ -11,12 +11,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get an invitation by ID */
+        /**
+         * Get an invitation by ID
+         * @description Retrieves the organization invitation identified by invitationId.
+         */
         get: operations["getInvitation"];
-        /** Update an existing invitation */
+        /**
+         * Update an existing invitation
+         * @description Updates the configuration of an existing organization invitation.
+         */
         put: operations["updateInvitation"];
         post?: never;
-        /** Delete an invitation by ID */
+        /**
+         * Delete an invitation by ID
+         * @description Deletes or revokes the organization invitation identified by invitationId.
+         */
         delete: operations["deleteInvitation"];
         options?: never;
         head?: never;
@@ -30,10 +39,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a paginated list of invitations for the organization */
+        /**
+         * Get a paginated list of invitations for the organization
+         * @description Returns a paginated list of invitations for the organization.
+         */
         get: operations["getInvitations"];
         put?: never;
-        /** Create a new invitation for the organization */
+        /**
+         * Create a new invitation for the organization
+         * @description Creates an organization invitation that either adds users to the inviting organization or creates a child organization, and can be used by multiple users when its quota permits.
+         */
         post: operations["createInvitation"];
         delete?: never;
         options?: never;
@@ -50,7 +65,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept an invitation by ID */
+        /**
+         * Accept an invitation by ID
+         * @description Accepts the organization invitation identified by invitationId.
+         */
         post: operations["acceptInvitation"];
         delete?: never;
         options?: never;
@@ -67,7 +85,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Invite users to an organization */
+        /**
+         * Invite users to an organization
+         * @description Sends organization invitations to one or more users by email.
+         */
         post: operations["handleUserInvite"];
         delete?: never;
         options?: never;
@@ -82,10 +103,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get signup requests */
+        /**
+         * Get signup requests
+         * @description Returns a paginated list of user signup requests.
+         */
         get: operations["getSignupRequests"];
         put?: never;
-        /** Create a signup request */
+        /**
+         * Create a signup request
+         * @description Submits a new user signup request for administrator review.
+         */
         post: operations["signupRequest"];
         delete?: never;
         options?: never;
@@ -102,7 +129,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a signup request */
+        /**
+         * Approve a signup request
+         * @description Approves a pending user signup request.
+         */
         post: operations["approveSignupRequest"];
         delete?: never;
         options?: never;
@@ -119,7 +149,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deny a signup request */
+        /**
+         * Deny a signup request
+         * @description Denies a pending user signup request.
+         */
         post: operations["denySignupRequest"];
         delete?: never;
         options?: never;
@@ -134,7 +167,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get signup request notification summary */
+        /**
+         * Get signup request notification summary
+         * @description Returns the most recent pending signup request in signupData along with a preProcessed flag.
+         */
         get: operations["getSignupRequestNotification"];
         put?: never;
         post?: never;

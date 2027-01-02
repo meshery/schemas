@@ -11,12 +11,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the identity-providers environment */
+        /**
+         * Get the identity-providers environment
+         * @description Retrieves the dedicated identity-providers environment for the specified organization.
+         */
         get: operations["getIdentityProvidersEnvironment"];
         put?: never;
-        /** Create the identity-providers environment */
+        /**
+         * Create the identity-providers environment
+         * @description Creates the dedicated identity-providers environment for the specified organization.
+         */
         post: operations["createIdentityProvidersEnvironment"];
-        /** Delete the identity-providers environment */
+        /**
+         * Delete the identity-providers environment
+         * @description Deletes the dedicated identity-providers environment for the specified organization.
+         */
         delete: operations["deleteIdentityProvidersEnvironment"];
         options?: never;
         head?: never;
@@ -30,10 +39,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List identity provider connections */
+        /**
+         * List identity provider connections
+         * @description Returns all identity provider connections configured in the organization's identity-providers environment.
+         */
         get: operations["listIdentityProviderConnections"];
         put?: never;
-        /** Create an identity provider connection */
+        /**
+         * Create an identity provider connection
+         * @description Creates a new identity provider connection in the organization's identity-providers environment.
+         */
         post: operations["createIdentityProviderConnection"];
         delete?: never;
         options?: never;
@@ -48,12 +63,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get an identity provider connection */
+        /**
+         * Get an identity provider connection
+         * @description Retrieves a specific identity provider connection by providerId.
+         */
         get: operations["getIdentityProviderConnection"];
-        /** Update an identity provider connection */
+        /**
+         * Update an identity provider connection
+         * @description Updates configuration details for an existing identity provider connection.
+         */
         put: operations["updateIdentityProviderConnection"];
         post?: never;
-        /** Delete an identity provider connection */
+        /**
+         * Delete an identity provider connection
+         * @description Deletes the identity provider connection identified by providerId.
+         */
         delete: operations["deleteIdentityProviderConnection"];
         options?: never;
         head?: never;

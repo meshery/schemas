@@ -229,7 +229,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get event types */
+        /**
+         * Get event types
+         * @description Returns the list of event types available for filtering and categorizing events.
+         */
         get: operations["getEventTypes"];
         put?: never;
         post?: never;

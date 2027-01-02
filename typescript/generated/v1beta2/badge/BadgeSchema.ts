@@ -40,6 +40,7 @@ const BadgeSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "deleteBadgeById",
+        "description": "Deletes the badge identified by badgeId from the organization.",
         "tags": [
           "Badge"
         ],
@@ -206,6 +207,7 @@ const BadgeSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getBadgeById",
+        "description": "Retrieves the badge identified by badgeId.",
         "tags": [
           "Badge"
         ],
@@ -502,6 +504,7 @@ const BadgeSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "createOrUpdateBadge",
+        "description": "Creates a new badge or updates an existing organization badge.",
         "tags": [
           "Badge"
         ],
@@ -881,6 +884,7 @@ const BadgeSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "getAvailableBadges",
+        "description": "Returns a map of available badges keyed by label in the identity system.",
         "tags": [
           "Badge"
         ],
@@ -1078,6 +1082,7 @@ const BadgeSchema: Record<string, unknown> = {
           "cloud"
         ],
         "operationId": "assignBadges",
+        "description": "Assigns or updates the badges associated with a user.",
         "tags": [
           "Badge"
         ],

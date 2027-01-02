@@ -2271,6 +2271,7 @@ const ContentItemSchema: Record<string, unknown> = {
           "contentItems"
         ],
         "summary": "Get a content item by ID",
+        "description": "Retrieves a single content item by its unique identifier, including its optional typed data field.",
         "operationId": "getContentItem",
         "x-mcp": {
           "expose": true,

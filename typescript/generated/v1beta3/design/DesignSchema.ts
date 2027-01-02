@@ -3062,6 +3062,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Get design by ID",
+        "description": "Retrieves the design definition identified by designId.",
         "operationId": "getPattern",
         "parameters": [
           {
@@ -4280,6 +4281,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Delete design by ID",
+        "description": "Deletes the design identified by designId.",
         "operationId": "deletePattern",
         "parameters": [
           {
@@ -21733,6 +21735,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Import Design",
+        "description": "Imports a design from a base64-encoded file payload or a remote URL.",
         "operationId": "importDesign",
         "requestBody": {
           "required": true,
@@ -26552,6 +26555,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Get catalog content",
+        "description": "Returns a paginated list of published catalog content for the specified type with optional filters.",
         "operationId": "getCatalogContent",
         "security": [],
         "parameters": [
@@ -28020,6 +28024,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Publish catalog content",
+        "description": "Submits a request to publish content of the specified type to the catalog.",
         "operationId": "publishCatalogContent",
         "parameters": [
           {
@@ -29102,6 +29107,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Unpublish catalog content",
+        "description": "Unpublishes previously published content of the specified type from the catalog.",
         "operationId": "unPublishCatalogContent",
         "parameters": [
           {
@@ -30184,6 +30190,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Get catalog content classes",
+        "description": "Returns the paginated list of available catalog content classification tiers.",
         "operationId": "getCatalogContentClasses",
         "parameters": [
           {
@@ -30264,6 +30271,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Approve a catalog request",
+        "description": "Approves a pending catalog publication request.",
         "operationId": "approveCatalogRequest",
         "requestBody": {
           "required": true,
@@ -30437,6 +30445,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Deny a catalog request",
+        "description": "Denies a pending catalog publication request.",
         "operationId": "denyCatalogRequest",
         "requestBody": {
           "required": true,
@@ -31177,6 +31186,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Get resource access actors by type",
+        "description": "Returns the list of users or teams granted access to the specified resource.",
         "operationId": "getResourceAccessActorsByType",
         "parameters": [
           {
@@ -31589,6 +31599,7 @@ const DesignSchema: Record<string, unknown> = {
           "designs"
         ],
         "summary": "Get catalog requests",
+        "description": "Returns a paginated list of catalog publication requests with optional filtering.",
         "operationId": "getCatalogRequest",
         "parameters": [
           {
