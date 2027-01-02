@@ -13,7 +13,9 @@ document is updated.
   `SupportCaseRequest`, `SupportCaseState` and `POST /api/support/cases`,
   and the case's package upload and status read,
   `PUT /api/support/cases/{caseId}/package` and
-  `GET /api/support/cases/{caseId}` (see Support cases below).
+  `GET /api/support/cases/{caseId}` (see Support cases below), and
+  `PlatformDriftCapture`, the `drift.json` member of a platform-drift
+  package (see Platform-drift packages below).
 - `schemas/constructs/v1beta1/diagnostics/api.yml` - `FailureDiagnostic`,
   `POST /api/diagnostics/failures`.
 
@@ -281,3 +283,59 @@ are what those handlers write.
 Pinned by `validation/support_case_contract_test.go`, which runs the
 engine's upload request and Cloud's answers through kin-openapi's request
 and response validation.
+
+### Platform-drift packages
+
+A case with `kind` `platform-drift` uploads a package holding `drift.json`
+and the scrubbed `dom-snapshot.html` it describes. `PlatformDriftCapture`
+in the support construct is the schema of `drift.json`. No operation
+carries it: the Blowhorn engine writes it into the package, and Cloud is
+to check the archive member against it when the package arrives.
+Generated clients get the Go type `support.PlatformDriftCapture` and the
+matching TypeScript type.
+
+- It is defined first in the Blowhorn engine's own schemas
+  (`schemas/components/schemas/files/PlatformDriftCapture.yaml`) and is
+  published here so the engine and Cloud can read one contract. It matches
+  that schema field for field: the same properties, required fields, enum
+  values, patterns and bounds. The engine's `const` values (`schema`,
+  `domSnapshot.file`) are one-value enums here, because OpenAPI 3.0 has no
+  `const`; they accept and refuse the same documents.
+- Required: `schema` (`blowhorn.platform-drift/v1`), `fingerprint`,
+  `capturedAt`, `platform`, `action`, `cause`, `selectorFileSha256`,
+  `engineVersion`, `page` and `ladderTrace`. `command`, `page.urlBefore`,
+  `page.urlAfter` and `page.navigationStatus` are optional: the engine
+  leaves them out when it could not read them.
+- `action` is one of `login_check`, `navigate`, `compose`, `submit`,
+  `post_submit`, `read_back`, `read` or `other`. `cause` is one of
+  `clicked_unread`, `locator_miss`, `ambiguous_locator`, `unexpected_url`,
+  `read_back_miss`, `login_wall` or `other`. `driver` is `extension`,
+  `cdp` or `unknown`.
+- `selectorFileSha256` is 64 lowercase hex characters or `unavailable`,
+  for a platform the engine has no selector file for. `fingerprint` is
+  the value the case sends as `driftFingerprint`.
+- `page.title` is at most 512 characters; `domSnapshot.bytes` at most
+  524288 (512 KiB). Every object is closed, so a document that names
+  `actionStage`, `outcome`, `client.version` or `page.httpStatus`, the
+  names an earlier hand-written Cloud check read, is refused.
+- `capturedAt` is bounded only by length and the counts `rawBytes`,
+  `replacedCount`, `matchedRung`, `totalRungs`, `position`, `matched` and
+  `checked` have a minimum but no maximum, as in the engine's schema. So a
+  document can pass the schema with a `capturedAt` that is not an RFC 3339
+  timestamp, or a count too large for the generated Go `int`. A consumer
+  parses `capturedAt` itself and refuses one it cannot read, and treats a
+  document that fails to decode into `support.PlatformDriftCapture` as
+  refused. Tightening either means changing this schema and the engine's
+  copy together.
+- Neither consumer reads this schema yet. Cloud still runs its own
+  hand-written check of `drift.json` until it moves to this schema, and the
+  engine still generates its type from its own copy until it switches to
+  the published one. Until the engine switches, a change (a new cause,
+  say) lands here and in the engine's copy together. Once both read this
+  schema, a new value is added here first and both pick it up from the
+  next release.
+
+Pinned by `validation/platform_drift_capture_contract_test.go`, which
+checks the field lists and enums, validates a capture as the engine writes
+it and the variants above with kin-openapi, refuses the older shape, and
+decodes the capture into the generated Go type and back unchanged.
