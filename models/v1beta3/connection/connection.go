@@ -836,7 +836,8 @@ type HeldSignInCallbackLanding struct {
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
-	// listed extra, so a new platform is added here first.
+	// listed extra, so a new platform is added here first. `x-enumTitles` holds
+	// the name each platform is written with for a reader.
 	Kind *platformv1beta3.Platform `json:"kind,omitempty" yaml:"kind,omitempty"`
 
 	// ConnectionID The stored connection id. Present only with `signInConnected=1`.
@@ -907,7 +908,8 @@ type HeldSignInState struct {
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
-	// listed extra, so a new platform is added here first.
+	// listed extra, so a new platform is added here first. `x-enumTitles` holds
+	// the name each platform is written with for a reader.
 	Kind platformv1beta3.Platform `json:"kind" yaml:"kind"`
 
 	// Status The connection's status, `connected` or `disconnected`.

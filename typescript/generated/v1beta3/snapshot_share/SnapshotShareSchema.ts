@@ -2056,7 +2056,7 @@ const SnapshotShareSchema: Record<string, unknown> = {
         "summary": "Open a shared snapshot",
         "operationId": "openSharedSnapshot",
         "security": [],
-        "description": "Answers the snapshot a share names, to whoever holds the mailed link:\nno session or account is needed, so the link's secret, sent in the\n`X-Snapshot-Share-Token` header, is the only credential. The answer is a\n`SharedSnapshot`: the snapshot's period, its figures, the profile names\nand the top posts, and nothing else. It carries no credential, run\nrecord, other period, later day, organization or recipient. A token that\ndoes not match, a share past `expiresAt`, a revoked share and an unknown\nid all answer the same 404, so the answer never says which. Each answered\nrequest sets `lastOpenedAt`. The route is rate limited by caller address\nand answers 429 past the limit.\n",
+        "description": "Answers the snapshot a share names, to whoever holds the mailed link:\nno session or account is needed, so the link's secret, sent in the\n`X-Snapshot-Share-Token` header, is the only credential. The answer is a\n`SharedSnapshot`: the snapshot's period, its figures, the profile names\nand the top posts, and nothing else. Each platform and figure comes with\nthe name to show for it and how to format it (`platformDisplayName`,\n`figures`, `totalFigures`), so a page needs no name table of its own.\nIt carries no credential, run\nrecord, other period, later day, organization or recipient. A token that\ndoes not match, a share past `expiresAt`, a revoked share and an unknown\nid all answer the same 404, so the answer never says which. Each answered\nrequest sets `lastOpenedAt`. The route is rate limited by caller address\nand answers 429 past the limit.\n",
         "parameters": [
           {
             "name": "snapshotShareId",
@@ -2105,14 +2105,15 @@ const SnapshotShareSchema: Record<string, unknown> = {
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient.",
+                  "description": "What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. Every platform and figure is named for display and every figure says how it is formatted, so a reader never sees a catalog key. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient.",
                   "required": [
                     "grain",
                     "periodStart",
                     "periodEnd",
                     "expiresAt",
                     "subjects",
-                    "totals"
+                    "totals",
+                    "totalFigures"
                   ],
                   "properties": {
                     "grain": {
@@ -2165,11 +2166,13 @@ const SnapshotShareSchema: Record<string, unknown> = {
                         "description": "One subject's figures for the shared period.",
                         "required": [
                           "platform",
+                          "platformDisplayName",
                           "kind",
                           "displayName",
                           "daysCovered",
                           "daysExpected",
-                          "values"
+                          "values",
+                          "figures"
                         ],
                         "properties": {
                           "platform": {
@@ -2200,6 +2203,23 @@ const SnapshotShareSchema: Record<string, unknown> = {
                               "meshery"
                             ],
                             "x-ts-const": "Platforms",
+                            "x-enumTitles": {
+                              "linkedin": "LinkedIn",
+                              "x": "X",
+                              "reddit": "Reddit",
+                              "hn": "Hacker News",
+                              "slack": "Slack",
+                              "bluesky": "Bluesky",
+                              "github": "GitHub",
+                              "blog": "Blog",
+                              "youtube": "YouTube",
+                              "tiktok": "TikTok",
+                              "instagram": "Instagram",
+                              "facebook": "Facebook",
+                              "whatsapp": "WhatsApp",
+                              "layer5": "Layer5",
+                              "meshery": "Meshery"
+                            },
                             "x-enum-varnames": [
                               "PlatformLinkedin",
                               "PlatformX",
@@ -2217,6 +2237,12 @@ const SnapshotShareSchema: Record<string, unknown> = {
                               "PlatformLayer5",
                               "PlatformMeshery"
                             ]
+                          },
+                          "platformDisplayName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`."
                           },
                           "kind": {
                             "x-go-type": "metric_definitionv1beta3.MetricSubjectKind",
@@ -2264,6 +2290,93 @@ const SnapshotShareSchema: Record<string, unknown> = {
                               "name": "core"
                             },
                             "description": "The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero."
+                          },
+                          "figures": {
+                            "type": "array",
+                            "maxItems": 101,
+                            "description": "How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry.",
+                            "items": {
+                              "x-go-type": "SharedSnapshotFigure",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "description": "How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.",
+                              "required": [
+                                "key",
+                                "scope",
+                                "displayName",
+                                "kind",
+                                "unit"
+                              ],
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`."
+                                },
+                                "scope": {
+                                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionScope",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                                    "name": "metric_definitionv1beta3"
+                                  },
+                                  "description": "`account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.",
+                                  "type": "string",
+                                  "enum": [
+                                    "account",
+                                    "activity"
+                                  ]
+                                },
+                                "displayName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512,
+                                  "description": "The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate."
+                                },
+                                "kind": {
+                                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionKind",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                                    "name": "metric_definitionv1beta3"
+                                  },
+                                  "description": "How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.",
+                                  "type": "string",
+                                  "enum": [
+                                    "flow",
+                                    "stock",
+                                    "cumulative",
+                                    "window"
+                                  ],
+                                  "x-enum-varnames": [
+                                    "MetricKindFlow",
+                                    "MetricKindStock",
+                                    "MetricKindCumulative",
+                                    "MetricKindWindow"
+                                  ]
+                                },
+                                "unit": {
+                                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionUnit",
+                                  "x-go-type-import": {
+                                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                                    "name": "metric_definitionv1beta3"
+                                  },
+                                  "description": "How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.",
+                                  "type": "string",
+                                  "enum": [
+                                    "count",
+                                    "ratio",
+                                    "minutes",
+                                    "seconds"
+                                  ],
+                                  "x-enum-varnames": [
+                                    "MetricUnitCount",
+                                    "MetricUnitRatio",
+                                    "MetricUnitMinutes",
+                                    "MetricUnitSeconds"
+                                  ]
+                                }
+                              }
+                            }
                           },
                           "topActivities": {
                             "type": "array",
@@ -2406,6 +2519,93 @@ const SnapshotShareSchema: Record<string, unknown> = {
                           "closed": {
                             "type": "boolean",
                             "description": "True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change."
+                          }
+                        }
+                      }
+                    },
+                    "totalFigures": {
+                      "type": "array",
+                      "maxItems": 200,
+                      "description": "How to name and format the figures of `totals`: one entry per key of its `values` and of its `unaddable`, each of scope `account`, ordered by `key`. Subjects of different platforms can name one key differently (`followers` is Followers on LinkedIn and Subscribers on YouTube), so an entry's `displayName` is each distinct name the subjects reporting the key give it, once, in the order of `subjects`, joined by ` / `. Its `kind` and `unit` are those of the first such subject. A key no subject's `figures` names has no entry. Empty when `totals` is empty.",
+                      "items": {
+                        "x-go-type": "SharedSnapshotFigure",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.",
+                        "required": [
+                          "key",
+                          "scope",
+                          "displayName",
+                          "kind",
+                          "unit"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`."
+                          },
+                          "scope": {
+                            "x-go-type": "metric_definitionv1beta3.MetricDefinitionScope",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                              "name": "metric_definitionv1beta3"
+                            },
+                            "description": "`account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.",
+                            "type": "string",
+                            "enum": [
+                              "account",
+                              "activity"
+                            ]
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512,
+                            "description": "The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate."
+                          },
+                          "kind": {
+                            "x-go-type": "metric_definitionv1beta3.MetricDefinitionKind",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                              "name": "metric_definitionv1beta3"
+                            },
+                            "description": "How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.",
+                            "type": "string",
+                            "enum": [
+                              "flow",
+                              "stock",
+                              "cumulative",
+                              "window"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricKindFlow",
+                              "MetricKindStock",
+                              "MetricKindCumulative",
+                              "MetricKindWindow"
+                            ]
+                          },
+                          "unit": {
+                            "x-go-type": "metric_definitionv1beta3.MetricDefinitionUnit",
+                            "x-go-type-import": {
+                              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                              "name": "metric_definitionv1beta3"
+                            },
+                            "description": "How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.",
+                            "type": "string",
+                            "enum": [
+                              "count",
+                              "ratio",
+                              "minutes",
+                              "seconds"
+                            ],
+                            "x-enum-varnames": [
+                              "MetricUnitCount",
+                              "MetricUnitRatio",
+                              "MetricUnitMinutes",
+                              "MetricUnitSeconds"
+                            ]
                           }
                         }
                       }
@@ -3537,14 +3737,15 @@ const SnapshotShareSchema: Record<string, unknown> = {
       "SharedSnapshot": {
         "type": "object",
         "additionalProperties": false,
-        "description": "What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient.",
+        "description": "What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. Every platform and figure is named for display and every figure says how it is formatted, so a reader never sees a catalog key. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient.",
         "required": [
           "grain",
           "periodStart",
           "periodEnd",
           "expiresAt",
           "subjects",
-          "totals"
+          "totals",
+          "totalFigures"
         ],
         "properties": {
           "grain": {
@@ -3597,11 +3798,13 @@ const SnapshotShareSchema: Record<string, unknown> = {
               "description": "One subject's figures for the shared period.",
               "required": [
                 "platform",
+                "platformDisplayName",
                 "kind",
                 "displayName",
                 "daysCovered",
                 "daysExpected",
-                "values"
+                "values",
+                "figures"
               ],
               "properties": {
                 "platform": {
@@ -3632,6 +3835,23 @@ const SnapshotShareSchema: Record<string, unknown> = {
                     "meshery"
                   ],
                   "x-ts-const": "Platforms",
+                  "x-enumTitles": {
+                    "linkedin": "LinkedIn",
+                    "x": "X",
+                    "reddit": "Reddit",
+                    "hn": "Hacker News",
+                    "slack": "Slack",
+                    "bluesky": "Bluesky",
+                    "github": "GitHub",
+                    "blog": "Blog",
+                    "youtube": "YouTube",
+                    "tiktok": "TikTok",
+                    "instagram": "Instagram",
+                    "facebook": "Facebook",
+                    "whatsapp": "WhatsApp",
+                    "layer5": "Layer5",
+                    "meshery": "Meshery"
+                  },
                   "x-enum-varnames": [
                     "PlatformLinkedin",
                     "PlatformX",
@@ -3649,6 +3869,12 @@ const SnapshotShareSchema: Record<string, unknown> = {
                     "PlatformLayer5",
                     "PlatformMeshery"
                   ]
+                },
+                "platformDisplayName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`."
                 },
                 "kind": {
                   "x-go-type": "metric_definitionv1beta3.MetricSubjectKind",
@@ -3696,6 +3922,93 @@ const SnapshotShareSchema: Record<string, unknown> = {
                     "name": "core"
                   },
                   "description": "The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero."
+                },
+                "figures": {
+                  "type": "array",
+                  "maxItems": 101,
+                  "description": "How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry.",
+                  "items": {
+                    "x-go-type": "SharedSnapshotFigure",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.",
+                    "required": [
+                      "key",
+                      "scope",
+                      "displayName",
+                      "kind",
+                      "unit"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`."
+                      },
+                      "scope": {
+                        "x-go-type": "metric_definitionv1beta3.MetricDefinitionScope",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                          "name": "metric_definitionv1beta3"
+                        },
+                        "description": "`account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.",
+                        "type": "string",
+                        "enum": [
+                          "account",
+                          "activity"
+                        ]
+                      },
+                      "displayName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512,
+                        "description": "The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate."
+                      },
+                      "kind": {
+                        "x-go-type": "metric_definitionv1beta3.MetricDefinitionKind",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                          "name": "metric_definitionv1beta3"
+                        },
+                        "description": "How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.",
+                        "type": "string",
+                        "enum": [
+                          "flow",
+                          "stock",
+                          "cumulative",
+                          "window"
+                        ],
+                        "x-enum-varnames": [
+                          "MetricKindFlow",
+                          "MetricKindStock",
+                          "MetricKindCumulative",
+                          "MetricKindWindow"
+                        ]
+                      },
+                      "unit": {
+                        "x-go-type": "metric_definitionv1beta3.MetricDefinitionUnit",
+                        "x-go-type-import": {
+                          "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                          "name": "metric_definitionv1beta3"
+                        },
+                        "description": "How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.",
+                        "type": "string",
+                        "enum": [
+                          "count",
+                          "ratio",
+                          "minutes",
+                          "seconds"
+                        ],
+                        "x-enum-varnames": [
+                          "MetricUnitCount",
+                          "MetricUnitRatio",
+                          "MetricUnitMinutes",
+                          "MetricUnitSeconds"
+                        ]
+                      }
+                    }
+                  }
                 },
                 "topActivities": {
                   "type": "array",
@@ -3841,6 +4154,174 @@ const SnapshotShareSchema: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "totalFigures": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "How to name and format the figures of `totals`: one entry per key of its `values` and of its `unaddable`, each of scope `account`, ordered by `key`. Subjects of different platforms can name one key differently (`followers` is Followers on LinkedIn and Subscribers on YouTube), so an entry's `displayName` is each distinct name the subjects reporting the key give it, once, in the order of `subjects`, joined by ` / `. Its `kind` and `unit` are those of the first such subject. A key no subject's `figures` names has no entry. Empty when `totals` is empty.",
+            "items": {
+              "x-go-type": "SharedSnapshotFigure",
+              "type": "object",
+              "additionalProperties": false,
+              "description": "How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.",
+              "required": [
+                "key",
+                "scope",
+                "displayName",
+                "kind",
+                "unit"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`."
+                },
+                "scope": {
+                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionScope",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "`account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.",
+                  "type": "string",
+                  "enum": [
+                    "account",
+                    "activity"
+                  ]
+                },
+                "displayName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate."
+                },
+                "kind": {
+                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionKind",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.",
+                  "type": "string",
+                  "enum": [
+                    "flow",
+                    "stock",
+                    "cumulative",
+                    "window"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricKindFlow",
+                    "MetricKindStock",
+                    "MetricKindCumulative",
+                    "MetricKindWindow"
+                  ]
+                },
+                "unit": {
+                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionUnit",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.",
+                  "type": "string",
+                  "enum": [
+                    "count",
+                    "ratio",
+                    "minutes",
+                    "seconds"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricUnitCount",
+                    "MetricUnitRatio",
+                    "MetricUnitMinutes",
+                    "MetricUnitSeconds"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "SharedSnapshotFigure": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.",
+        "required": [
+          "key",
+          "scope",
+          "displayName",
+          "kind",
+          "unit"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`."
+          },
+          "scope": {
+            "x-go-type": "metric_definitionv1beta3.MetricDefinitionScope",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "`account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.",
+            "type": "string",
+            "enum": [
+              "account",
+              "activity"
+            ]
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate."
+          },
+          "kind": {
+            "x-go-type": "metric_definitionv1beta3.MetricDefinitionKind",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.",
+            "type": "string",
+            "enum": [
+              "flow",
+              "stock",
+              "cumulative",
+              "window"
+            ],
+            "x-enum-varnames": [
+              "MetricKindFlow",
+              "MetricKindStock",
+              "MetricKindCumulative",
+              "MetricKindWindow"
+            ]
+          },
+          "unit": {
+            "x-go-type": "metric_definitionv1beta3.MetricDefinitionUnit",
+            "x-go-type-import": {
+              "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+              "name": "metric_definitionv1beta3"
+            },
+            "description": "How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.",
+            "type": "string",
+            "enum": [
+              "count",
+              "ratio",
+              "minutes",
+              "seconds"
+            ],
+            "x-enum-varnames": [
+              "MetricUnitCount",
+              "MetricUnitRatio",
+              "MetricUnitMinutes",
+              "MetricUnitSeconds"
+            ]
           }
         }
       },
@@ -3850,11 +4331,13 @@ const SnapshotShareSchema: Record<string, unknown> = {
         "description": "One subject's figures for the shared period.",
         "required": [
           "platform",
+          "platformDisplayName",
           "kind",
           "displayName",
           "daysCovered",
           "daysExpected",
-          "values"
+          "values",
+          "figures"
         ],
         "properties": {
           "platform": {
@@ -3885,6 +4368,23 @@ const SnapshotShareSchema: Record<string, unknown> = {
               "meshery"
             ],
             "x-ts-const": "Platforms",
+            "x-enumTitles": {
+              "linkedin": "LinkedIn",
+              "x": "X",
+              "reddit": "Reddit",
+              "hn": "Hacker News",
+              "slack": "Slack",
+              "bluesky": "Bluesky",
+              "github": "GitHub",
+              "blog": "Blog",
+              "youtube": "YouTube",
+              "tiktok": "TikTok",
+              "instagram": "Instagram",
+              "facebook": "Facebook",
+              "whatsapp": "WhatsApp",
+              "layer5": "Layer5",
+              "meshery": "Meshery"
+            },
             "x-enum-varnames": [
               "PlatformLinkedin",
               "PlatformX",
@@ -3902,6 +4402,12 @@ const SnapshotShareSchema: Record<string, unknown> = {
               "PlatformLayer5",
               "PlatformMeshery"
             ]
+          },
+          "platformDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`."
           },
           "kind": {
             "x-go-type": "metric_definitionv1beta3.MetricSubjectKind",
@@ -3949,6 +4455,93 @@ const SnapshotShareSchema: Record<string, unknown> = {
               "name": "core"
             },
             "description": "The frozen figures, keyed by the catalog's `key`. A figure not reported is absent, never zero."
+          },
+          "figures": {
+            "type": "array",
+            "maxItems": 101,
+            "description": "How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry.",
+            "items": {
+              "x-go-type": "SharedSnapshotFigure",
+              "type": "object",
+              "additionalProperties": false,
+              "description": "How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.",
+              "required": [
+                "key",
+                "scope",
+                "displayName",
+                "kind",
+                "unit"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`."
+                },
+                "scope": {
+                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionScope",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "`account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.",
+                  "type": "string",
+                  "enum": [
+                    "account",
+                    "activity"
+                  ]
+                },
+                "displayName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "description": "The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate."
+                },
+                "kind": {
+                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionKind",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.",
+                  "type": "string",
+                  "enum": [
+                    "flow",
+                    "stock",
+                    "cumulative",
+                    "window"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricKindFlow",
+                    "MetricKindStock",
+                    "MetricKindCumulative",
+                    "MetricKindWindow"
+                  ]
+                },
+                "unit": {
+                  "x-go-type": "metric_definitionv1beta3.MetricDefinitionUnit",
+                  "x-go-type-import": {
+                    "path": "github.com/meshery/schemas/models/v1beta3/metric_definition",
+                    "name": "metric_definitionv1beta3"
+                  },
+                  "description": "How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.",
+                  "type": "string",
+                  "enum": [
+                    "count",
+                    "ratio",
+                    "minutes",
+                    "seconds"
+                  ],
+                  "x-enum-varnames": [
+                    "MetricUnitCount",
+                    "MetricUnitRatio",
+                    "MetricUnitMinutes",
+                    "MetricUnitSeconds"
+                  ]
+                }
+              }
+            }
           },
           "topActivities": {
             "type": "array",

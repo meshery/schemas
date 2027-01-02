@@ -62,7 +62,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Platform Schema",
-              "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first.\n",
+              "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first. `x-enumTitles` holds\nthe name each platform is written with for a reader.\n",
               "type": "string",
               "enum": [
                 "linkedin",
@@ -82,6 +82,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                 "meshery"
               ],
               "x-ts-const": "Platforms",
+              "x-enumTitles": {
+                "linkedin": "LinkedIn",
+                "x": "X",
+                "reddit": "Reddit",
+                "hn": "Hacker News",
+                "slack": "Slack",
+                "bluesky": "Bluesky",
+                "github": "GitHub",
+                "blog": "Blog",
+                "youtube": "YouTube",
+                "tiktok": "TikTok",
+                "instagram": "Instagram",
+                "facebook": "Facebook",
+                "whatsapp": "WhatsApp",
+                "layer5": "Layer5",
+                "meshery": "Meshery"
+              },
               "x-enum-varnames": [
                 "PlatformLinkedin",
                 "PlatformX",
@@ -236,6 +253,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                               "meshery"
                             ],
                             "x-ts-const": "Platforms",
+                            "x-enumTitles": {
+                              "linkedin": "LinkedIn",
+                              "x": "X",
+                              "reddit": "Reddit",
+                              "hn": "Hacker News",
+                              "slack": "Slack",
+                              "bluesky": "Bluesky",
+                              "github": "GitHub",
+                              "blog": "Blog",
+                              "youtube": "YouTube",
+                              "tiktok": "TikTok",
+                              "instagram": "Instagram",
+                              "facebook": "Facebook",
+                              "whatsapp": "WhatsApp",
+                              "layer5": "Layer5",
+                              "meshery": "Meshery"
+                            },
                             "x-enum-varnames": [
                               "PlatformLinkedin",
                               "PlatformX",
@@ -271,16 +305,16 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                             "x-order": 2
                           },
                           "scope": {
-                            "type": "string",
-                            "enum": [
-                              "account",
-                              "activity"
-                            ],
                             "description": "`account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`).",
                             "x-oapi-codegen-extra-tags": {
                               "db": "scope"
                             },
-                            "x-order": 3
+                            "x-order": 3,
+                            "type": "string",
+                            "enum": [
+                              "account",
+                              "activity"
+                            ]
                           },
                           "key": {
                             "type": "string",
@@ -294,6 +328,11 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                             "x-order": 4
                           },
                           "kind": {
+                            "description": "How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "kind"
+                            },
+                            "x-order": 5,
                             "type": "string",
                             "enum": [
                               "flow",
@@ -306,14 +345,14 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                               "MetricKindStock",
                               "MetricKindCumulative",
                               "MetricKindWindow"
-                            ],
-                            "description": "How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "kind"
-                            },
-                            "x-order": 5
+                            ]
                           },
                           "unit": {
+                            "description": "Unit of the value. A `ratio` is a fraction (0.05 is 5%).",
+                            "x-oapi-codegen-extra-tags": {
+                              "db": "unit"
+                            },
+                            "x-order": 6,
                             "type": "string",
                             "enum": [
                               "count",
@@ -326,12 +365,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                               "MetricUnitRatio",
                               "MetricUnitMinutes",
                               "MetricUnitSeconds"
-                            ],
-                            "description": "Unit of the value. A `ratio` is a fraction (0.05 is 5%).",
-                            "x-oapi-codegen-extra-tags": {
-                              "db": "unit"
-                            },
-                            "x-order": 6
+                            ]
                           },
                           "platformName": {
                             "type": "string",
@@ -1088,7 +1122,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
           },
           "$schema": "http://json-schema.org/draft-07/schema#",
           "title": "Platform Schema",
-          "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first.\n",
+          "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first. `x-enumTitles` holds\nthe name each platform is written with for a reader.\n",
           "type": "string",
           "enum": [
             "linkedin",
@@ -1108,6 +1142,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "meshery"
           ],
           "x-ts-const": "Platforms",
+          "x-enumTitles": {
+            "linkedin": "LinkedIn",
+            "x": "X",
+            "reddit": "Reddit",
+            "hn": "Hacker News",
+            "slack": "Slack",
+            "bluesky": "Bluesky",
+            "github": "GitHub",
+            "blog": "Blog",
+            "youtube": "YouTube",
+            "tiktok": "TikTok",
+            "instagram": "Instagram",
+            "facebook": "Facebook",
+            "whatsapp": "WhatsApp",
+            "layer5": "Layer5",
+            "meshery": "Meshery"
+          },
           "x-enum-varnames": [
             "PlatformLinkedin",
             "PlatformX",
@@ -1245,6 +1296,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "meshery"
             ],
             "x-ts-const": "Platforms",
+            "x-enumTitles": {
+              "linkedin": "LinkedIn",
+              "x": "X",
+              "reddit": "Reddit",
+              "hn": "Hacker News",
+              "slack": "Slack",
+              "bluesky": "Bluesky",
+              "github": "GitHub",
+              "blog": "Blog",
+              "youtube": "YouTube",
+              "tiktok": "TikTok",
+              "instagram": "Instagram",
+              "facebook": "Facebook",
+              "whatsapp": "WhatsApp",
+              "layer5": "Layer5",
+              "meshery": "Meshery"
+            },
             "x-enum-varnames": [
               "PlatformLinkedin",
               "PlatformX",
@@ -1280,16 +1348,16 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "x-order": 2
           },
           "scope": {
-            "type": "string",
-            "enum": [
-              "account",
-              "activity"
-            ],
             "description": "`account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`).",
             "x-oapi-codegen-extra-tags": {
               "db": "scope"
             },
-            "x-order": 3
+            "x-order": 3,
+            "type": "string",
+            "enum": [
+              "account",
+              "activity"
+            ]
           },
           "key": {
             "type": "string",
@@ -1303,6 +1371,11 @@ const MetricDefinitionSchema: Record<string, unknown> = {
             "x-order": 4
           },
           "kind": {
+            "description": "How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
+            "x-oapi-codegen-extra-tags": {
+              "db": "kind"
+            },
+            "x-order": 5,
             "type": "string",
             "enum": [
               "flow",
@@ -1315,14 +1388,14 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "MetricKindStock",
               "MetricKindCumulative",
               "MetricKindWindow"
-            ],
-            "description": "How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
-            "x-oapi-codegen-extra-tags": {
-              "db": "kind"
-            },
-            "x-order": 5
+            ]
           },
           "unit": {
+            "description": "Unit of the value. A `ratio` is a fraction (0.05 is 5%).",
+            "x-oapi-codegen-extra-tags": {
+              "db": "unit"
+            },
+            "x-order": 6,
             "type": "string",
             "enum": [
               "count",
@@ -1335,12 +1408,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
               "MetricUnitRatio",
               "MetricUnitMinutes",
               "MetricUnitSeconds"
-            ],
-            "description": "Unit of the value. A `ratio` is a fraction (0.05 is 5%).",
-            "x-oapi-codegen-extra-tags": {
-              "db": "unit"
-            },
-            "x-order": 6
+            ]
           },
           "platformName": {
             "type": "string",
@@ -1452,6 +1520,23 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                     "meshery"
                   ],
                   "x-ts-const": "Platforms",
+                  "x-enumTitles": {
+                    "linkedin": "LinkedIn",
+                    "x": "X",
+                    "reddit": "Reddit",
+                    "hn": "Hacker News",
+                    "slack": "Slack",
+                    "bluesky": "Bluesky",
+                    "github": "GitHub",
+                    "blog": "Blog",
+                    "youtube": "YouTube",
+                    "tiktok": "TikTok",
+                    "instagram": "Instagram",
+                    "facebook": "Facebook",
+                    "whatsapp": "WhatsApp",
+                    "layer5": "Layer5",
+                    "meshery": "Meshery"
+                  },
                   "x-enum-varnames": [
                     "PlatformLinkedin",
                     "PlatformX",
@@ -1487,16 +1572,16 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                   "x-order": 2
                 },
                 "scope": {
-                  "type": "string",
-                  "enum": [
-                    "account",
-                    "activity"
-                  ],
                   "description": "`account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`).",
                   "x-oapi-codegen-extra-tags": {
                     "db": "scope"
                   },
-                  "x-order": 3
+                  "x-order": 3,
+                  "type": "string",
+                  "enum": [
+                    "account",
+                    "activity"
+                  ]
                 },
                 "key": {
                   "type": "string",
@@ -1510,6 +1595,11 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                   "x-order": 4
                 },
                 "kind": {
+                  "description": "How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "kind"
+                  },
+                  "x-order": 5,
                   "type": "string",
                   "enum": [
                     "flow",
@@ -1522,14 +1612,14 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                     "MetricKindStock",
                     "MetricKindCumulative",
                     "MetricKindWindow"
-                  ],
-                  "description": "How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "kind"
-                  },
-                  "x-order": 5
+                  ]
                 },
                 "unit": {
+                  "description": "Unit of the value. A `ratio` is a fraction (0.05 is 5%).",
+                  "x-oapi-codegen-extra-tags": {
+                    "db": "unit"
+                  },
+                  "x-order": 6,
                   "type": "string",
                   "enum": [
                     "count",
@@ -1542,12 +1632,7 @@ const MetricDefinitionSchema: Record<string, unknown> = {
                     "MetricUnitRatio",
                     "MetricUnitMinutes",
                     "MetricUnitSeconds"
-                  ],
-                  "description": "Unit of the value. A `ratio` is a fraction (0.05 is 5%).",
-                  "x-oapi-codegen-extra-tags": {
-                    "db": "unit"
-                  },
-                  "x-order": 6
+                  ]
                 },
                 "platformName": {
                   "type": "string",
@@ -1615,6 +1700,46 @@ const MetricDefinitionSchema: Record<string, unknown> = {
         "x-enum-varnames": [
           "MetricSubjectKindPage",
           "MetricSubjectKindProfile"
+        ]
+      },
+      "MetricDefinitionScope": {
+        "type": "string",
+        "description": "Whether a figure is of the subject itself (`account`) or of one of its posts (`activity`).",
+        "enum": [
+          "account",
+          "activity"
+        ]
+      },
+      "MetricDefinitionKind": {
+        "type": "string",
+        "description": "How a figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.",
+        "enum": [
+          "flow",
+          "stock",
+          "cumulative",
+          "window"
+        ],
+        "x-enum-varnames": [
+          "MetricKindFlow",
+          "MetricKindStock",
+          "MetricKindCumulative",
+          "MetricKindWindow"
+        ]
+      },
+      "MetricDefinitionUnit": {
+        "type": "string",
+        "description": "Unit of a figure's value. A `ratio` is a fraction (0.05 is 5%).",
+        "enum": [
+          "count",
+          "ratio",
+          "minutes",
+          "seconds"
+        ],
+        "x-enum-varnames": [
+          "MetricUnitCount",
+          "MetricUnitRatio",
+          "MetricUnitMinutes",
+          "MetricUnitSeconds"
         ]
       },
       "MetricShape": {

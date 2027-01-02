@@ -137,6 +137,21 @@ export interface components {
          */
         MetricSubjectKind: "page" | "profile";
         /**
+         * @description Whether a figure is of the subject itself (`account`) or of one of its posts (`activity`).
+         * @enum {string}
+         */
+        MetricDefinitionScope: "account" | "activity";
+        /**
+         * @description How a figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.
+         * @enum {string}
+         */
+        MetricDefinitionKind: "flow" | "stock" | "cumulative" | "window";
+        /**
+         * @description Unit of a figure's value. A `ratio` is a fraction (0.05 is 5%).
+         * @enum {string}
+         */
+        MetricDefinitionUnit: "count" | "ratio" | "minutes" | "seconds";
+        /**
          * @description What a figure's value is: a `number` kept in a row's `values`, or a `topList` kept in its `topLists`.
          * @enum {string}
          */

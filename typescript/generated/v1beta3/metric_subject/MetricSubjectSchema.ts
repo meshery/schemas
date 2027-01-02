@@ -62,7 +62,7 @@ const MetricSubjectSchema: Record<string, unknown> = {
               },
               "$schema": "http://json-schema.org/draft-07/schema#",
               "title": "Platform Schema",
-              "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first.\n",
+              "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first. `x-enumTitles` holds\nthe name each platform is written with for a reader.\n",
               "type": "string",
               "enum": [
                 "linkedin",
@@ -82,6 +82,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                 "meshery"
               ],
               "x-ts-const": "Platforms",
+              "x-enumTitles": {
+                "linkedin": "LinkedIn",
+                "x": "X",
+                "reddit": "Reddit",
+                "hn": "Hacker News",
+                "slack": "Slack",
+                "bluesky": "Bluesky",
+                "github": "GitHub",
+                "blog": "Blog",
+                "youtube": "YouTube",
+                "tiktok": "TikTok",
+                "instagram": "Instagram",
+                "facebook": "Facebook",
+                "whatsapp": "WhatsApp",
+                "layer5": "Layer5",
+                "meshery": "Meshery"
+              },
               "x-enum-varnames": [
                 "PlatformLinkedin",
                 "PlatformX",
@@ -270,6 +287,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                               "meshery"
                             ],
                             "x-ts-const": "Platforms",
+                            "x-enumTitles": {
+                              "linkedin": "LinkedIn",
+                              "x": "X",
+                              "reddit": "Reddit",
+                              "hn": "Hacker News",
+                              "slack": "Slack",
+                              "bluesky": "Bluesky",
+                              "github": "GitHub",
+                              "blog": "Blog",
+                              "youtube": "YouTube",
+                              "tiktok": "TikTok",
+                              "instagram": "Instagram",
+                              "facebook": "Facebook",
+                              "whatsapp": "WhatsApp",
+                              "layer5": "Layer5",
+                              "meshery": "Meshery"
+                            },
                             "x-enum-varnames": [
                               "PlatformLinkedin",
                               "PlatformX",
@@ -807,6 +841,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                             "meshery"
                           ],
                           "x-ts-const": "Platforms",
+                          "x-enumTitles": {
+                            "linkedin": "LinkedIn",
+                            "x": "X",
+                            "reddit": "Reddit",
+                            "hn": "Hacker News",
+                            "slack": "Slack",
+                            "bluesky": "Bluesky",
+                            "github": "GitHub",
+                            "blog": "Blog",
+                            "youtube": "YouTube",
+                            "tiktok": "TikTok",
+                            "instagram": "Instagram",
+                            "facebook": "Facebook",
+                            "whatsapp": "WhatsApp",
+                            "layer5": "Layer5",
+                            "meshery": "Meshery"
+                          },
                           "x-enum-varnames": [
                             "PlatformLinkedin",
                             "PlatformX",
@@ -980,6 +1031,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                               "meshery"
                             ],
                             "x-ts-const": "Platforms",
+                            "x-enumTitles": {
+                              "linkedin": "LinkedIn",
+                              "x": "X",
+                              "reddit": "Reddit",
+                              "hn": "Hacker News",
+                              "slack": "Slack",
+                              "bluesky": "Bluesky",
+                              "github": "GitHub",
+                              "blog": "Blog",
+                              "youtube": "YouTube",
+                              "tiktok": "TikTok",
+                              "instagram": "Instagram",
+                              "facebook": "Facebook",
+                              "whatsapp": "WhatsApp",
+                              "layer5": "Layer5",
+                              "meshery": "Meshery"
+                            },
                             "x-enum-varnames": [
                               "PlatformLinkedin",
                               "PlatformX",
@@ -2178,7 +2246,7 @@ const MetricSubjectSchema: Record<string, unknown> = {
           },
           "$schema": "http://json-schema.org/draft-07/schema#",
           "title": "Platform Schema",
-          "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first.\n",
+          "description": "The canonical name of a platform that content is published to, read\nfrom or scheduled on, lower case, spelled one way. The\ndestination connection kind, the entitlement platforms and the mention alias\nplatform are this value itself. Every\nother platform list names a subset of these values plus only the extras\nits own description names: `twitter` on a content item is read as `x`,\n`hacker-news` on an event is `hn`, a schedule's `all`\nmeans every platform, and a social link's `company` and `personal` are\nwebsites, not platforms. validation/platform_contract_test.go fails when\nany of those lists gains a value that is neither a Platform value nor a\nlisted extra, so a new platform is added here first. `x-enumTitles` holds\nthe name each platform is written with for a reader.\n",
           "type": "string",
           "enum": [
             "linkedin",
@@ -2198,6 +2266,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
             "meshery"
           ],
           "x-ts-const": "Platforms",
+          "x-enumTitles": {
+            "linkedin": "LinkedIn",
+            "x": "X",
+            "reddit": "Reddit",
+            "hn": "Hacker News",
+            "slack": "Slack",
+            "bluesky": "Bluesky",
+            "github": "GitHub",
+            "blog": "Blog",
+            "youtube": "YouTube",
+            "tiktok": "TikTok",
+            "instagram": "Instagram",
+            "facebook": "Facebook",
+            "whatsapp": "WhatsApp",
+            "layer5": "Layer5",
+            "meshery": "Meshery"
+          },
           "x-enum-varnames": [
             "PlatformLinkedin",
             "PlatformX",
@@ -2384,6 +2469,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
               "meshery"
             ],
             "x-ts-const": "Platforms",
+            "x-enumTitles": {
+              "linkedin": "LinkedIn",
+              "x": "X",
+              "reddit": "Reddit",
+              "hn": "Hacker News",
+              "slack": "Slack",
+              "bluesky": "Bluesky",
+              "github": "GitHub",
+              "blog": "Blog",
+              "youtube": "YouTube",
+              "tiktok": "TikTok",
+              "instagram": "Instagram",
+              "facebook": "Facebook",
+              "whatsapp": "WhatsApp",
+              "layer5": "Layer5",
+              "meshery": "Meshery"
+            },
             "x-enum-varnames": [
               "PlatformLinkedin",
               "PlatformX",
@@ -2521,6 +2623,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
               "meshery"
             ],
             "x-ts-const": "Platforms",
+            "x-enumTitles": {
+              "linkedin": "LinkedIn",
+              "x": "X",
+              "reddit": "Reddit",
+              "hn": "Hacker News",
+              "slack": "Slack",
+              "bluesky": "Bluesky",
+              "github": "GitHub",
+              "blog": "Blog",
+              "youtube": "YouTube",
+              "tiktok": "TikTok",
+              "instagram": "Instagram",
+              "facebook": "Facebook",
+              "whatsapp": "WhatsApp",
+              "layer5": "Layer5",
+              "meshery": "Meshery"
+            },
             "x-enum-varnames": [
               "PlatformLinkedin",
               "PlatformX",
@@ -2648,6 +2767,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                     "meshery"
                   ],
                   "x-ts-const": "Platforms",
+                  "x-enumTitles": {
+                    "linkedin": "LinkedIn",
+                    "x": "X",
+                    "reddit": "Reddit",
+                    "hn": "Hacker News",
+                    "slack": "Slack",
+                    "bluesky": "Bluesky",
+                    "github": "GitHub",
+                    "blog": "Blog",
+                    "youtube": "YouTube",
+                    "tiktok": "TikTok",
+                    "instagram": "Instagram",
+                    "facebook": "Facebook",
+                    "whatsapp": "WhatsApp",
+                    "layer5": "Layer5",
+                    "meshery": "Meshery"
+                  },
                   "x-enum-varnames": [
                     "PlatformLinkedin",
                     "PlatformX",
@@ -2813,6 +2949,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                     "meshery"
                   ],
                   "x-ts-const": "Platforms",
+                  "x-enumTitles": {
+                    "linkedin": "LinkedIn",
+                    "x": "X",
+                    "reddit": "Reddit",
+                    "hn": "Hacker News",
+                    "slack": "Slack",
+                    "bluesky": "Bluesky",
+                    "github": "GitHub",
+                    "blog": "Blog",
+                    "youtube": "YouTube",
+                    "tiktok": "TikTok",
+                    "instagram": "Instagram",
+                    "facebook": "Facebook",
+                    "whatsapp": "WhatsApp",
+                    "layer5": "Layer5",
+                    "meshery": "Meshery"
+                  },
                   "x-enum-varnames": [
                     "PlatformLinkedin",
                     "PlatformX",
@@ -3001,6 +3154,23 @@ const MetricSubjectSchema: Record<string, unknown> = {
                     "meshery"
                   ],
                   "x-ts-const": "Platforms",
+                  "x-enumTitles": {
+                    "linkedin": "LinkedIn",
+                    "x": "X",
+                    "reddit": "Reddit",
+                    "hn": "Hacker News",
+                    "slack": "Slack",
+                    "bluesky": "Bluesky",
+                    "github": "GitHub",
+                    "blog": "Blog",
+                    "youtube": "YouTube",
+                    "tiktok": "TikTok",
+                    "instagram": "Instagram",
+                    "facebook": "Facebook",
+                    "whatsapp": "WhatsApp",
+                    "layer5": "Layer5",
+                    "meshery": "Meshery"
+                  },
                   "x-enum-varnames": [
                     "PlatformLinkedin",
                     "PlatformX",

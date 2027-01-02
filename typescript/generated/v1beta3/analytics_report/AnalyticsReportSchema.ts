@@ -294,6 +294,23 @@ const AnalyticsReportSchema: Record<string, unknown> = {
                               "meshery"
                             ],
                             "x-ts-const": "Platforms",
+                            "x-enumTitles": {
+                              "linkedin": "LinkedIn",
+                              "x": "X",
+                              "reddit": "Reddit",
+                              "hn": "Hacker News",
+                              "slack": "Slack",
+                              "bluesky": "Bluesky",
+                              "github": "GitHub",
+                              "blog": "Blog",
+                              "youtube": "YouTube",
+                              "tiktok": "TikTok",
+                              "instagram": "Instagram",
+                              "facebook": "Facebook",
+                              "whatsapp": "WhatsApp",
+                              "layer5": "Layer5",
+                              "meshery": "Meshery"
+                            },
                             "x-enum-varnames": [
                               "PlatformLinkedin",
                               "PlatformX",
@@ -1822,6 +1839,23 @@ const AnalyticsReportSchema: Record<string, unknown> = {
                     "meshery"
                   ],
                   "x-ts-const": "Platforms",
+                  "x-enumTitles": {
+                    "linkedin": "LinkedIn",
+                    "x": "X",
+                    "reddit": "Reddit",
+                    "hn": "Hacker News",
+                    "slack": "Slack",
+                    "bluesky": "Bluesky",
+                    "github": "GitHub",
+                    "blog": "Blog",
+                    "youtube": "YouTube",
+                    "tiktok": "TikTok",
+                    "instagram": "Instagram",
+                    "facebook": "Facebook",
+                    "whatsapp": "WhatsApp",
+                    "layer5": "Layer5",
+                    "meshery": "Meshery"
+                  },
                   "x-enum-varnames": [
                     "PlatformLinkedin",
                     "PlatformX",
@@ -2264,6 +2298,23 @@ const AnalyticsReportSchema: Record<string, unknown> = {
               "meshery"
             ],
             "x-ts-const": "Platforms",
+            "x-enumTitles": {
+              "linkedin": "LinkedIn",
+              "x": "X",
+              "reddit": "Reddit",
+              "hn": "Hacker News",
+              "slack": "Slack",
+              "bluesky": "Bluesky",
+              "github": "GitHub",
+              "blog": "Blog",
+              "youtube": "YouTube",
+              "tiktok": "TikTok",
+              "instagram": "Instagram",
+              "facebook": "Facebook",
+              "whatsapp": "WhatsApp",
+              "layer5": "Layer5",
+              "meshery": "Meshery"
+            },
             "x-enum-varnames": [
               "PlatformLinkedin",
               "PlatformX",

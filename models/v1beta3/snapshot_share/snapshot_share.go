@@ -23,7 +23,7 @@ const (
 	True SnapshotShareRevokePayloadRevoked = true
 )
 
-// SharedSnapshot What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient.
+// SharedSnapshot What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. Every platform and figure is named for display and every figure says how it is formatted, so a reader never sees a catalog key. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient.
 type SharedSnapshot struct {
 	ExpiresAt core.Time `json:"expiresAt" yaml:"expiresAt"`
 
@@ -42,12 +42,33 @@ type SharedSnapshot struct {
 	// Subjects One row per subject, ordered by `platform`, then `displayName`.
 	Subjects []SharedSnapshotSubject `json:"subjects" yaml:"subjects"`
 
+	// TotalFigures How to name and format the figures of `totals`: one entry per key of its `values` and of its `unaddable`, each of scope `account`, ordered by `key`. Subjects of different platforms can name one key differently (`followers` is Followers on LinkedIn and Subscribers on YouTube), so an entry's `displayName` is each distinct name the subjects reporting the key give it, once, in the order of `subjects`, joined by ` / `. Its `kind` and `unit` are those of the first such subject. A key no subject's `figures` names has no entry. Empty when `totals` is empty.
+	TotalFigures []SharedSnapshotFigure `json:"totalFigures" yaml:"totalFigures"`
+
 	// Totals The period's figures summed across `subjects`, by the rules of `listMetricTotals`; empty when no subject contributed.
 	Totals []metric_totalv1beta3.MetricTotal `json:"totals" yaml:"totals"`
 }
 
 // SharedSnapshotGrain Length of the shared period.
 type SharedSnapshotGrain string
+
+// SharedSnapshotFigure How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key.
+type SharedSnapshotFigure struct {
+	// DisplayName The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate.
+	DisplayName string `json:"displayName" yaml:"displayName"`
+
+	// Key The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`.
+	Key string `json:"key" yaml:"key"`
+
+	// Kind How a figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.
+	Kind metric_definitionv1beta3.MetricDefinitionKind `json:"kind" yaml:"kind"`
+
+	// Scope Whether a figure is of the subject itself (`account`) or of one of its posts (`activity`).
+	Scope metric_definitionv1beta3.MetricDefinitionScope `json:"scope" yaml:"scope"`
+
+	// Unit Unit of a figure's value. A `ratio` is a fraction (0.05 is 5%).
+	Unit metric_definitionv1beta3.MetricDefinitionUnit `json:"unit" yaml:"unit"`
+}
 
 // SharedSnapshotSubject One subject's figures for the shared period.
 type SharedSnapshotSubject struct {
@@ -59,6 +80,9 @@ type SharedSnapshotSubject struct {
 
 	// DisplayName The subject's name when the snapshot was taken.
 	DisplayName string `json:"displayName" yaml:"displayName"`
+
+	// Figures How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry.
+	Figures []SharedSnapshotFigure `json:"figures" yaml:"figures"`
 
 	// Kind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
 	Kind metric_definitionv1beta3.MetricSubjectKind `json:"kind" yaml:"kind"`
@@ -73,8 +97,12 @@ type SharedSnapshotSubject struct {
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
-	// listed extra, so a new platform is added here first.
+	// listed extra, so a new platform is added here first. `x-enumTitles` holds
+	// the name each platform is written with for a reader.
 	Platform platformv1beta3.Platform `json:"platform" yaml:"platform"`
+
+	// PlatformDisplayName The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`.
+	PlatformDisplayName string `json:"platformDisplayName" yaml:"platformDisplayName"`
 
 	// TopActivities The subject's most active posts of the period, largest `value` first.
 	TopActivities *[]analytics_reportv1beta3.AnalyticsReportActivity `json:"topActivities,omitempty" yaml:"topActivities,omitempty"`

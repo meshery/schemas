@@ -14,18 +14,18 @@ const (
 	MetricCollectorService MetricCollector = "service"
 )
 
-// Defines values for MetricDefinitionScope.
-const (
-	MetricDefinitionScopeAccount  MetricDefinitionScope = "account"
-	MetricDefinitionScopeActivity MetricDefinitionScope = "activity"
-)
-
 // Defines values for MetricDefinitionKind.
 const (
 	MetricKindCumulative MetricDefinitionKind = "cumulative"
 	MetricKindFlow       MetricDefinitionKind = "flow"
 	MetricKindStock      MetricDefinitionKind = "stock"
 	MetricKindWindow     MetricDefinitionKind = "window"
+)
+
+// Defines values for MetricDefinitionScope.
+const (
+	MetricDefinitionScopeAccount  MetricDefinitionScope = "account"
+	MetricDefinitionScopeActivity MetricDefinitionScope = "activity"
 )
 
 // Defines values for MetricDefinitionUnit.
@@ -104,22 +104,23 @@ type MetricDefinition struct {
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
-	// listed extra, so a new platform is added here first.
+	// listed extra, so a new platform is added here first. `x-enumTitles` holds
+	// the name each platform is written with for a reader.
 	Platform platformv1beta3.Platform `db:"platform" json:"platform" yaml:"platform"`
 
 	// SubjectKind Whether a subject is a page (a page, channel, workspace or repository) or a person's profile.
 	SubjectKind MetricSubjectKind `db:"subject_kind" json:"subjectKind" yaml:"subjectKind"`
 
-	// Scope `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`).
+	// Scope Whether a figure is of the subject itself (`account`) or of one of its posts (`activity`).
 	Scope MetricDefinitionScope `db:"scope" json:"scope" yaml:"scope"`
 
 	// Key The figure's name in a `values` document.
 	Key string `db:"key" json:"key" yaml:"key"`
 
-	// Kind How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.
+	// Kind How a figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.
 	Kind MetricDefinitionKind `db:"kind" json:"kind" yaml:"kind"`
 
-	// Unit Unit of the value. A `ratio` is a fraction (0.05 is 5%).
+	// Unit Unit of a figure's value. A `ratio` is a fraction (0.05 is 5%).
 	Unit MetricDefinitionUnit `db:"unit" json:"unit" yaml:"unit"`
 
 	// PlatformName The platform's own name for the figure, for display.
@@ -135,14 +136,8 @@ type MetricDefinition struct {
 	LookbackDays int `db:"lookback_days" json:"lookbackDays" yaml:"lookbackDays"`
 }
 
-// MetricDefinitionScope `account` for a figure of the subject itself (`metric_daily`, `metric_rollups`), `activity` for a figure of one post (`activity_readings`).
-type MetricDefinitionScope string
-
-// MetricDefinitionKind How the figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.
+// MetricDefinitionKind How a figure combines. `flow` is a day's amount and adds across days; `stock` is a level at a moment and never adds across days; `cumulative` is a running total, where the latest reading wins; `window` covers a period as the platform measured it (a distinct count, a rate, a 30 day total) and never adds.
 type MetricDefinitionKind string
-
-// MetricDefinitionUnit Unit of the value. A `ratio` is a fraction (0.05 is 5%).
-type MetricDefinitionUnit string
 
 // MetricDefinitionPage One cursor page of catalog rows.
 type MetricDefinitionPage struct {
@@ -152,6 +147,12 @@ type MetricDefinitionPage struct {
 	// NextCursor Send it back as `cursor`, with the same filters, for the next page; null on the last page.
 	NextCursor *string `json:"nextCursor" yaml:"nextCursor"`
 }
+
+// MetricDefinitionScope Whether a figure is of the subject itself (`account`) or of one of its posts (`activity`).
+type MetricDefinitionScope string
+
+// MetricDefinitionUnit Unit of a figure's value. A `ratio` is a fraction (0.05 is 5%).
+type MetricDefinitionUnit string
 
 // MetricReadWith The kind of credential a row's latest read used, on a platform that can be read with more than one: the platform's app installed on the account, or a personal access token. It names a kind of credential, never a token or any part of one.
 type MetricReadWith string
@@ -208,7 +209,8 @@ type Limit = int
 // means every platform, and a social link's `company` and `personal` are
 // websites, not platforms. validation/platform_contract_test.go fails when
 // any of those lists gains a value that is neither a Platform value nor a
-// listed extra, so a new platform is added here first.
+// listed extra, so a new platform is added here first. `x-enumTitles` holds
+// the name each platform is written with for a reader.
 type Platform = platformv1beta3.Platform
 
 // Scope defines model for scope.

@@ -34855,6 +34855,8 @@ export type OpenSharedSnapshotApiResponse = /** status 200 The shared snapshot *
       | "whatsapp"
       | "layer5"
       | "meshery";
+    /** The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`. */
+    platformDisplayName: string;
     /** Whether the subject is a page or a profile. */
     kind: "page" | "profile";
     /** The subject's name when the snapshot was taken. */
@@ -34867,6 +34869,19 @@ export type OpenSharedSnapshotApiResponse = /** status 200 The shared snapshot *
     values: {
       [key: string]: number;
     };
+    /** How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry. */
+    figures: {
+      /** The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+      key: string;
+      /** `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries. */
+      scope: "account" | "activity";
+      /** The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+      displayName: string;
+      /** How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span. */
+      kind: "flow" | "stock" | "cumulative" | "window";
+      /** How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration. */
+      unit: "count" | "ratio" | "minutes" | "seconds";
+    }[];
     /** The subject's most active posts of the period, largest `value` first. */
     topActivities?: {
       /** The post's identifier on its platform (`activity.platformRef`). */
@@ -34901,6 +34916,19 @@ export type OpenSharedSnapshotApiResponse = /** status 200 The shared snapshot *
     daysExpected: number;
     /** True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
     closed: boolean;
+  }[];
+  /** How to name and format the figures of `totals`: one entry per key of its `values` and of its `unaddable`, each of scope `account`, ordered by `key`. Subjects of different platforms can name one key differently (`followers` is Followers on LinkedIn and Subscribers on YouTube), so an entry's `displayName` is each distinct name the subjects reporting the key give it, once, in the order of `subjects`, joined by ` / `. Its `kind` and `unit` are those of the first such subject. A key no subject's `figures` names has no entry. Empty when `totals` is empty. */
+  totalFigures: {
+    /** The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+    key: string;
+    /** `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries. */
+    scope: "account" | "activity";
+    /** The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+    displayName: string;
+    /** How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span. */
+    kind: "flow" | "stock" | "cumulative" | "window";
+    /** How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration. */
+    unit: "count" | "ratio" | "minutes" | "seconds";
   }[];
 };
 export type OpenSharedSnapshotApiArg = {

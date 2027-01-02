@@ -82,7 +82,10 @@ export interface paths {
          *     no session or account is needed, so the link's secret, sent in the
          *     `X-Snapshot-Share-Token` header, is the only credential. The answer is a
          *     `SharedSnapshot`: the snapshot's period, its figures, the profile names
-         *     and the top posts, and nothing else. It carries no credential, run
+         *     and the top posts, and nothing else. Each platform and figure comes with
+         *     the name to show for it and how to format it (`platformDisplayName`,
+         *     `figures`, `totalFigures`), so a page needs no name table of its own.
+         *     It carries no credential, run
          *     record, other period, later day, organization or recipient. A token that
          *     does not match, a share past `expiresAt`, a revoked share and an unknown
          *     id all answer the same 404, so the answer never says which. Each answered
@@ -236,7 +239,7 @@ export interface components {
             /** @description Send it back as `cursor`, with the same filters, for the next page; null on the last page. */
             nextCursor: string | null;
         };
-        /** @description What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient. */
+        /** @description What a person holding a share's link sees of one snapshot: its period, its figures, the profile names and the top posts, and nothing else. Every platform and figure is named for display and every figure says how it is formatted, so a reader never sees a catalog key. It is its own shape, not the report document: it carries no subject, profile, organization, snapshot or revision identifier, and no credential, run record, other period, later day or recipient. */
         SharedSnapshot: {
             /**
              * @description Length of the shared period.
@@ -268,6 +271,8 @@ export interface components {
                  * @enum {string}
                  */
                 platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
+                /** @description The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`. */
+                platformDisplayName: string;
                 /**
                  * @description Whether the subject is a page or a profile.
                  * @enum {string}
@@ -283,6 +288,28 @@ export interface components {
                 values: {
                     [key: string]: number;
                 };
+                /** @description How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry. */
+                figures: {
+                    /** @description The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+                    key: string;
+                    /**
+                     * @description `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.
+                     * @enum {string}
+                     */
+                    scope: "account" | "activity";
+                    /** @description The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+                    displayName: string;
+                    /**
+                     * @description How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.
+                     * @enum {string}
+                     */
+                    kind: "flow" | "stock" | "cumulative" | "window";
+                    /**
+                     * @description How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.
+                     * @enum {string}
+                     */
+                    unit: "count" | "ratio" | "minutes" | "seconds";
+                }[];
                 /** @description The subject's most active posts of the period, largest `value` first. */
                 topActivities?: {
                     /** @description The post's identifier on its platform (`activity.platformRef`). */
@@ -327,6 +354,50 @@ export interface components {
                 /** @description True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
                 closed: boolean;
             }[];
+            /** @description How to name and format the figures of `totals`: one entry per key of its `values` and of its `unaddable`, each of scope `account`, ordered by `key`. Subjects of different platforms can name one key differently (`followers` is Followers on LinkedIn and Subscribers on YouTube), so an entry's `displayName` is each distinct name the subjects reporting the key give it, once, in the order of `subjects`, joined by ` / `. Its `kind` and `unit` are those of the first such subject. A key no subject's `figures` names has no entry. Empty when `totals` is empty. */
+            totalFigures: {
+                /** @description The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+                key: string;
+                /**
+                 * @description `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.
+                 * @enum {string}
+                 */
+                scope: "account" | "activity";
+                /** @description The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+                displayName: string;
+                /**
+                 * @description How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.
+                 * @enum {string}
+                 */
+                kind: "flow" | "stock" | "cumulative" | "window";
+                /**
+                 * @description How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.
+                 * @enum {string}
+                 */
+                unit: "count" | "ratio" | "minutes" | "seconds";
+            }[];
+        };
+        /** @description How to show one figure of a shared snapshot: its name and how its value is formatted, read from the figure catalog (`metric_definition`) so the reader never sees the catalog key. */
+        SharedSnapshotFigure: {
+            /** @description The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+            key: string;
+            /**
+             * @description `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.
+             * @enum {string}
+             */
+            scope: "account" | "activity";
+            /** @description The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+            displayName: string;
+            /**
+             * @description How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.
+             * @enum {string}
+             */
+            kind: "flow" | "stock" | "cumulative" | "window";
+            /**
+             * @description How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.
+             * @enum {string}
+             */
+            unit: "count" | "ratio" | "minutes" | "seconds";
         };
         /** @description One subject's figures for the shared period. */
         SharedSnapshotSubject: {
@@ -336,6 +407,8 @@ export interface components {
              * @enum {string}
              */
             platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
+            /** @description The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`. */
+            platformDisplayName: string;
             /**
              * @description Whether the subject is a page or a profile.
              * @enum {string}
@@ -351,6 +424,28 @@ export interface components {
             values: {
                 [key: string]: number;
             };
+            /** @description How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry. */
+            figures: {
+                /** @description The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+                key: string;
+                /**
+                 * @description `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.
+                 * @enum {string}
+                 */
+                scope: "account" | "activity";
+                /** @description The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+                displayName: string;
+                /**
+                 * @description How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.
+                 * @enum {string}
+                 */
+                kind: "flow" | "stock" | "cumulative" | "window";
+                /**
+                 * @description How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.
+                 * @enum {string}
+                 */
+                unit: "count" | "ratio" | "minutes" | "seconds";
+            }[];
             /** @description The subject's most active posts of the period, largest `value` first. */
             topActivities?: {
                 /** @description The post's identifier on its platform (`activity.platformRef`). */
@@ -1517,6 +1612,8 @@ export interface operations {
                              * @enum {string}
                              */
                             platform: "linkedin" | "x" | "reddit" | "hn" | "slack" | "bluesky" | "github" | "blog" | "youtube" | "tiktok" | "instagram" | "facebook" | "whatsapp" | "layer5" | "meshery";
+                            /** @description The platform's name as it is written for a reader, such as LinkedIn or Hacker News: the `x-enumTitles` entry of `Platform`. */
+                            platformDisplayName: string;
                             /**
                              * @description Whether the subject is a page or a profile.
                              * @enum {string}
@@ -1532,6 +1629,28 @@ export interface operations {
                             values: {
                                 [key: string]: number;
                             };
+                            /** @description How to name and format the subject's figures: one entry of scope `account` per key of `values`, then one of scope `activity` for the key `topActivities` is ranked by, each read from the catalog row of the subject's platform and kind. Ordered by `scope`, then `key`. A key the catalog no longer lists has no entry. */
+                            figures: {
+                                /** @description The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+                                key: string;
+                                /**
+                                 * @description `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.
+                                 * @enum {string}
+                                 */
+                                scope: "account" | "activity";
+                                /** @description The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+                                displayName: string;
+                                /**
+                                 * @description How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.
+                                 * @enum {string}
+                                 */
+                                kind: "flow" | "stock" | "cumulative" | "window";
+                                /**
+                                 * @description How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.
+                                 * @enum {string}
+                                 */
+                                unit: "count" | "ratio" | "minutes" | "seconds";
+                            }[];
                             /** @description The subject's most active posts of the period, largest `value` first. */
                             topActivities?: {
                                 /** @description The post's identifier on its platform (`activity.platformRef`). */
@@ -1575,6 +1694,28 @@ export interface operations {
                             daysExpected: number;
                             /** @description True when every contributing rollup revision is closed; false while any is open. A closed rollup can still receive a new revision, so a closed total can change. */
                             closed: boolean;
+                        }[];
+                        /** @description How to name and format the figures of `totals`: one entry per key of its `values` and of its `unaddable`, each of scope `account`, ordered by `key`. Subjects of different platforms can name one key differently (`followers` is Followers on LinkedIn and Subscribers on YouTube), so an entry's `displayName` is each distinct name the subjects reporting the key give it, once, in the order of `subjects`, joined by ` / `. Its `kind` and `unit` are those of the first such subject. A key no subject's `figures` names has no entry. Empty when `totals` is empty. */
+                        totalFigures: {
+                            /** @description The catalog key the entry describes: a key of `values` when `scope` is `account`, the `key` of `topActivities` when it is `activity`. */
+                            key: string;
+                            /**
+                             * @description `account` for a figure of the subject, `activity` for the figure its top posts are ranked by. One key can be both, as two entries.
+                             * @enum {string}
+                             */
+                            scope: "account" | "activity";
+                            /** @description The name to show for the figure: the catalog row's `platformName` for the subject's platform and kind, such as Followers or Engagement rate. */
+                            displayName: string;
+                            /**
+                             * @description How the figure combines, so how its value reads for the period: `flow` is the amount over the period, `stock` the level at its end, `cumulative` a running total at its latest reading, `window` a figure the platform measured over a span.
+                             * @enum {string}
+                             */
+                            kind: "flow" | "stock" | "cumulative" | "window";
+                            /**
+                             * @description How to format the value: `count` is a whole number, `ratio` a fraction shown as a percentage (0.05 is 5%), `minutes` and `seconds` a duration.
+                             * @enum {string}
+                             */
+                            unit: "count" | "ratio" | "minutes" | "seconds";
                         }[];
                     };
                 };

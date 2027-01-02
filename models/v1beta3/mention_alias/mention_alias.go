@@ -37,7 +37,8 @@ type MentionAlias struct {
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
-	// listed extra, so a new platform is added here first.
+	// listed extra, so a new platform is added here first. `x-enumTitles` holds
+	// the name each platform is written with for a reader.
 	Platform platformv1beta3.Platform `db:"platform" json:"platform" yaml:"platform"`
 
 	// Handle The entity's form on `platform`, stored as confirmed: `@kate_ops` on X, `@kate.example.org` on Bluesky, `u/kate` or `r/kate` on Reddit, a member ID such as `U012AB3CD` on Slack, or a plain-text name on LinkedIn. An empty string is a confirmed answer, not a missing one: it means the entity is sent as its name in plain text on that platform. The server checks length and surrounding whitespace only; whether a value is a valid handle on its platform is the client's check.
@@ -82,7 +83,8 @@ type MentionAliasPayload struct {
 	// means every platform, and a social link's `company` and `personal` are
 	// websites, not platforms. validation/platform_contract_test.go fails when
 	// any of those lists gains a value that is neither a Platform value nor a
-	// listed extra, so a new platform is added here first.
+	// listed extra, so a new platform is added here first. `x-enumTitles` holds
+	// the name each platform is written with for a reader.
 	Platform platformv1beta3.Platform `json:"platform" yaml:"platform"`
 }
 

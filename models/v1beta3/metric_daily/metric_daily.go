@@ -117,7 +117,8 @@ type Limit = int
 // means every platform, and a social link's `company` and `personal` are
 // websites, not platforms. validation/platform_contract_test.go fails when
 // any of those lists gains a value that is neither a Platform value nor a
-// listed extra, so a new platform is added here first.
+// listed extra, so a new platform is added here first. `x-enumTitles` holds
+// the name each platform is written with for a reader.
 type Platform = platformv1beta3.Platform
 
 // Since defines model for since.

@@ -17,7 +17,8 @@
  * means every platform, and a social link's `company` and `personal` are
  * websites, not platforms. validation/platform_contract_test.go fails when
  * any of those lists gains a value that is neither a Platform value nor a
- * listed extra, so a new platform is added here first.
+ * listed extra, so a new platform is added here first. `x-enumTitles` holds
+ * the name each platform is written with for a reader.
  * 
  *
  * Source: v1beta3/platform components.schemas.Platform
@@ -42,3 +43,22 @@ export const Platforms = {
 
 export type Platform =
   (typeof Platforms)[keyof typeof Platforms];
+
+/** Name to show a person for each Platform. Source: v1beta3/platform components.schemas.Platform x-enumTitles */
+export const PlatformTitles: Readonly<Record<Platform, string>> = {
+  linkedin: "LinkedIn",
+  x: "X",
+  reddit: "Reddit",
+  hn: "Hacker News",
+  slack: "Slack",
+  bluesky: "Bluesky",
+  github: "GitHub",
+  blog: "Blog",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  whatsapp: "WhatsApp",
+  layer5: "Layer5",
+  meshery: "Meshery",
+};
