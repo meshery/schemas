@@ -33,11 +33,12 @@ function parseCSV(content, options = {}) {
 /**
  * Extract Google Sheet ID from various URL formats
  * @param {string} url - Google Sheets URL
- * @returns {string|null} Sheet ID or null if not a valid Google Sheets URL
+ * @returns {string|null} Sheet ID, or null if the URL carries none (including
+ *   published links, /spreadsheets/d/e/<pubId>/pub, which are not sheet IDs)
  */
 function extractGoogleSheetId(url) {
-  const match = url.match(
-    /docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/,
+  const match = parseGoogleSheetsUrl(url)?.pathname.match(
+    /^\/spreadsheets\/d\/(?!e\/)([a-zA-Z0-9_-]+)(?:\/|$)/,
   );
   return match ? match[1] : null;
 }
@@ -48,7 +49,7 @@ function extractGoogleSheetId(url) {
  * @returns {string|null} GID or null if not present
  */
 function extractGoogleSheetGid(url) {
-  const match = url.match(/[?&]gid=(\d+)/);
+  const match = url.match(/[?&#]gid=(\d+)/);
   return match ? match[1] : null;
 }
 
@@ -75,13 +76,22 @@ function isUrl(str) {
   return str.startsWith("http://") || str.startsWith("https://");
 }
 
+function parseGoogleSheetsUrl(str) {
+  if (!isUrl(str)) return null;
+  const url = new URL(str);
+  return url.hostname === "docs.google.com" &&
+    /^\/spreadsheets(?:\/|$)/.test(url.pathname)
+    ? url
+    : null;
+}
+
 /**
  * Check if a string is a Google Sheets URL
  * @param {string} str - String to check
  * @returns {boolean} True if string is a Google Sheets URL
  */
 function isGoogleSheetsUrl(str) {
-  return str.includes("docs.google.com/spreadsheets");
+  return parseGoogleSheetsUrl(str) !== null;
 }
 
 /**
@@ -189,8 +199,25 @@ async function downloadGoogleSheet(urlOrId, options = {}) {
  * @returns {Promise<string>} CSV content
  */
 async function loadCSV(source, options = {}) {
-  if (isGoogleSheetsUrl(source)) {
-    return downloadGoogleSheet(source, options);
+  const sheet = parseGoogleSheetsUrl(source);
+  if (sheet) {
+    if (
+      !/^\/spreadsheets\/d\/e\/[a-zA-Z0-9_-]+\/pub$/.test(sheet.pathname) ||
+      sheet.searchParams.get("output") !== "csv"
+    ) {
+      return downloadGoogleSheet(source, options);
+    }
+
+    // A published link already selects its tab, so a different --gid cannot
+    // be applied to it. Fail loudly rather than read the wrong tab.
+    const urlGid = sheet.searchParams.get("gid");
+    if (options.gid != null && String(options.gid) !== urlGid) {
+      throw new Error(
+        `gid ${options.gid} does not match the published Google Sheets URL` +
+          `${urlGid ? ` (gid=${urlGid})` : ""}. In Publish to web, select the individual tab you want, ` +
+          "choose CSV, publish it, and pass the resulting URL.",
+      );
+    }
   }
 
   if (isUrl(source)) {
