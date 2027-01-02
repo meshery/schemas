@@ -261,9 +261,10 @@ Since 2026-12-02 GitHub blocks `pull_request_target` in public repositories unle
 
 The label commenter's issue comments stay in `label-commenter.yml` on the `issues` event, which is not blocked. Both paths read `.github/label-commenter-config.yml` from the default branch. `peaceiris/actions-label-commenter` acts only on `issues`, `pull_request` and `pull_request_target` events, so `label-commenter-pr.yml` rebuilds the `pull_request` `labeled` event from the live pull request and runs the action's bundled entry point with it, at the same pinned version as `label-commenter.yml`. Bump both together.
 
-A fork's copy of the first half can run on any `pull_request` event, such as `closed`, and name a label already on its pull request. Because the config's `pr` entries set `action: open`, that would repost the comment and reopen a closed pull request. So `label-commenter-pr.yml` also requires a `labeled` event for that label on the pull request from at most 10 minutes before the first half's run was created, and fails the run otherwise.
+A fork's copy of the first half can run on any `pull_request` event, such as `closed`, and name a label already on its pull request. Because the config's `pr` entries set `action: open`, that would repost the comment and reopen a closed pull request. So `label-commenter-pr.yml` also requires a `labeled` event for that label on the pull request from 10 minutes before to 1 minute after the first half's run was created, and fails the run otherwise.
 
 A `workflow_run` workflow runs only from the default branch, so a change to a second half is first exercised after merge: check its runs on the next pull request event. A pull request from a first-time contributor runs the first half only after a maintainer approves its workflows, so its labels and comments wait until then.
+
 GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so a label added then gets no comment. To get it, resolve the conflict, then remove the label and add it again.
 
 ## Running no-mistakes from a worktree
