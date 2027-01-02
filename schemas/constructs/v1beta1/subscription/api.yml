@@ -361,7 +361,7 @@ components:
             json: "plan,omitempty"
 
         quantity:
-          decscription: "number of units subscribed (eg number of users)"
+          description: "number of units subscribed (eg number of users)"
           type: "integer"
           x-oapi-codegen-extra-tags:
             db: "quantity"

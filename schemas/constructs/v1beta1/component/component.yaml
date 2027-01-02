@@ -96,7 +96,7 @@ properties:
   capabilities:
     x-order: 9
     type: array
-    description: Meshery manages components in accordance with their specific capabilities. This field explicitly identifies those capabilities largely by what actions a given component supports; e.g. metric-scrape, sub-interface, and so on. This field is extensible. ComponentDefinitions may define a broad array of capabilities, which are in-turn dynamically interpretted by Meshery for full lifecycle management.
+    description: Meshery manages components in accordance with their specific capabilities. This field explicitly identifies those capabilities largely by what actions a given component supports; e.g. metric-scrape, sub-interface, and so on. This field is extensible. ComponentDefinitions may define a broad array of capabilities, which are in-turn dynamically interpreted by Meshery for full lifecycle management.
     items:
       $ref: ../capability/api.yml#/components/schemas/Capability
       x-go-type: capabilityv1beta1.Capability
