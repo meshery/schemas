@@ -575,6 +575,7 @@ paths:
       security:
         - jwt: []
       summary: Add user to organization
+      description: Adds the specified user to the organization identified by orgId.
       operationId: addUserToOrg
       parameters:
         - $ref: "#/components/parameters/orgId"
@@ -604,6 +605,7 @@ paths:
       security:
         - jwt: []
       summary: Remove user from organization
+      description: Removes the specified user from the organization identified by orgId.
       operationId: deleteUserFromOrg
       parameters:
         - $ref: "#/components/parameters/orgId"

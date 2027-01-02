@@ -562,6 +562,7 @@ paths:
       - events
       operationId: getEventTypes
       summary: Get event types
+      description: Returns the list of event types available for filtering and categorizing events.
       parameters:
       - $ref: '#/components/parameters/page'
       - $ref: '#/components/parameters/pageSize'

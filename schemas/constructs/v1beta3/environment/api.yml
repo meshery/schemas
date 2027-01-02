@@ -410,6 +410,7 @@ paths:
         - environments
       operationId: updateEnvironment
       summary: Update an environment
+      description: Updates the name, description, or metadata of an existing environment.
       parameters:
         - $ref: "#/components/parameters/environmentId"
       requestBody:
@@ -435,6 +436,7 @@ paths:
         - environments
       operationId: deleteEnvironment
       summary: Delete an environment
+      description: Deletes the environment identified by environmentId.
       parameters:
         - $ref: "#/components/parameters/environmentId"
       responses:
@@ -456,6 +458,7 @@ paths:
         - environments
       operationId: getEnvironmentConnections
       summary: Get environment connections
+      description: Returns a paginated list of connections associated with the specified environment.
       parameters:
         - $ref: "#/components/parameters/environmentId"
         - $ref: "#/components/parameters/search"

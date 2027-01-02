@@ -134,6 +134,7 @@ paths:
       tags:
         - filters
       summary: Get filter by ID
+      description: Retrieves the filter definition identified by filterId.
       operationId: getFilter
       parameters:
         - $ref: "#/components/parameters/filterId"
@@ -193,6 +194,7 @@ paths:
       tags:
         - filters
       summary: Delete filter by ID
+      description: Deletes the filter identified by filterId.
       operationId: deleteFilter
       parameters:
         - $ref: "#/components/parameters/filterId"
