@@ -825,6 +825,7 @@ components:
             case sends as `driftFingerprint`.
         capturedAt:
           type: string
+          format: date-time
           minLength: 1
           maxLength: 64
           description: RFC 3339 UTC timestamp of when the drift was captured.
@@ -994,10 +995,12 @@ components:
         matchedRung:
           type: integer
           minimum: 1
+          maximum: 2147483647
           description: 1-based index of the rung that matched; absent when none did.
         totalRungs:
           type: integer
           minimum: 1
+          maximum: 2147483647
           description: Number of rungs in the ladder.
         fellBack:
           type: boolean
@@ -1022,6 +1025,7 @@ components:
         position:
           type: integer
           minimum: 1
+          maximum: 2147483647
           description: 1-based position of the rung that missed.
         strategyKind:
           type: string
@@ -1047,10 +1051,12 @@ components:
         matched:
           type: integer
           minimum: 0
+          maximum: 2147483647
           description: DOM matches before guard checks, when counted.
         checked:
           type: integer
           minimum: 0
+          maximum: 2147483647
           description: Matches checked against guards.
         failedGuards:
           type: array
@@ -1090,6 +1096,7 @@ components:
         rawBytes:
           type: integer
           minimum: 0
+          maximum: 2147483647
           description: Uncompressed size in bytes of the page HTML before scrubbing.
         htmlSha256:
           type: string
@@ -1108,4 +1115,5 @@ components:
         replacedCount:
           type: integer
           minimum: 0
+          maximum: 2147483647
           description: Count of distinct personal or text tokens replaced while scrubbing.

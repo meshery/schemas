@@ -167,7 +167,7 @@ type PlatformDriftCapture struct {
 	BrowserMajor *int `json:"browserMajor,omitempty" yaml:"browserMajor,omitempty"`
 
 	// CapturedAt RFC 3339 UTC timestamp of when the drift was captured.
-	CapturedAt string `json:"capturedAt" yaml:"capturedAt"`
+	CapturedAt time.Time `json:"capturedAt" yaml:"capturedAt"`
 
 	// Cause Category of the drift's cause.
 	Cause PlatformDriftCaptureCause `json:"cause" yaml:"cause"`

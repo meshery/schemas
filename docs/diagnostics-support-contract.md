@@ -298,7 +298,8 @@ matching TypeScript type.
   (`schemas/components/schemas/files/PlatformDriftCapture.yaml`) and is
   published here so the engine and Cloud can read one contract. It matches
   that schema field for field: the same properties, required fields, enum
-  values, patterns and bounds. The engine's `const` values (`schema`,
+  values and patterns, and the same bounds except the two limits named
+  below, which only this schema has. The engine's `const` values (`schema`,
   `domSnapshot.file`) are one-value enums here, because OpenAPI 3.0 has no
   `const`; they accept and refuse the same documents.
 - Required: `schema` (`blowhorn.platform-drift/v1`), `fingerprint`,
@@ -318,15 +319,15 @@ matching TypeScript type.
   524288 (512 KiB). Every object is closed, so a document that names
   `actionStage`, `outcome`, `client.version` or `page.httpStatus`, the
   names an earlier hand-written Cloud check read, is refused.
-- `capturedAt` is bounded only by length and the counts `rawBytes`,
-  `replacedCount`, `matchedRung`, `totalRungs`, `position`, `matched` and
-  `checked` have a minimum but no maximum, as in the engine's schema. So a
-  document can pass the schema with a `capturedAt` that is not an RFC 3339
-  timestamp, or a count too large for the generated Go `int`. A consumer
-  parses `capturedAt` itself and refuses one it cannot read, and treats a
-  document that fails to decode into `support.PlatformDriftCapture` as
-  refused. Tightening either means changing this schema and the engine's
-  copy together.
+- `capturedAt` is an RFC 3339 timestamp (`format: date-time`), so a value
+  such as `not-a-timestamp` is refused, and the Go type's `CapturedAt` is a
+  `time.Time`. The counts `rawBytes`, `replacedCount`, `matchedRung`,
+  `totalRungs`, `position`, `matched` and `checked` are each at most
+  2147483647, so a count that passes the schema always fits the generated
+  Go `int`, on a 32-bit platform too. The engine's own copy has neither
+  limit; every capture the engine writes is inside both, because it stamps
+  `capturedAt` from its clock and counts rungs, matches and bytes of one
+  page.
 - Neither consumer reads this schema yet. Cloud still runs its own
   hand-written check of `drift.json` until it moves to this schema, and the
   engine still generates its type from its own copy until it switches to

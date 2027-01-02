@@ -343,7 +343,10 @@ export interface components {
             schema: "blowhorn.platform-drift/v1";
             /** @description Deterministic lowercase hex SHA-256 fingerprint of the drift, used for 24-hour local and Cloud issue deduplication. It is the value a case sends as `driftFingerprint`. */
             fingerprint: string;
-            /** @description RFC 3339 UTC timestamp of when the drift was captured. */
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC timestamp of when the drift was captured.
+             */
             capturedAt: string;
             /** @description Platform identifier, for example `reddit`, `linkedin`, `x`, `bluesky`, `threads` or `instagram`. */
             platform: string;
