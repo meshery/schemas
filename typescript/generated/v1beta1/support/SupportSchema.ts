@@ -4955,6 +4955,7 @@ const SupportSchema: Record<string, unknown> = {
           },
           "capturedAt": {
             "type": "string",
+            "format": "date-time",
             "minLength": 1,
             "maxLength": 64,
             "description": "RFC 3339 UTC timestamp of when the drift was captured."
@@ -5133,11 +5134,13 @@ const SupportSchema: Record<string, unknown> = {
                 "matchedRung": {
                   "type": "integer",
                   "minimum": 1,
+                  "maximum": 2147483647,
                   "description": "1-based index of the rung that matched; absent when none did."
                 },
                 "totalRungs": {
                   "type": "integer",
                   "minimum": 1,
+                  "maximum": 2147483647,
                   "description": "Number of rungs in the ladder."
                 },
                 "fellBack": {
@@ -5162,6 +5165,7 @@ const SupportSchema: Record<string, unknown> = {
                       "position": {
                         "type": "integer",
                         "minimum": 1,
+                        "maximum": 2147483647,
                         "description": "1-based position of the rung that missed."
                       },
                       "strategyKind": {
@@ -5192,11 +5196,13 @@ const SupportSchema: Record<string, unknown> = {
                       "matched": {
                         "type": "integer",
                         "minimum": 0,
+                        "maximum": 2147483647,
                         "description": "DOM matches before guard checks, when counted."
                       },
                       "checked": {
                         "type": "integer",
                         "minimum": 0,
+                        "maximum": 2147483647,
                         "description": "Matches checked against guards."
                       },
                       "failedGuards": {
@@ -5251,6 +5257,7 @@ const SupportSchema: Record<string, unknown> = {
               "rawBytes": {
                 "type": "integer",
                 "minimum": 0,
+                "maximum": 2147483647,
                 "description": "Uncompressed size in bytes of the page HTML before scrubbing."
               },
               "htmlSha256": {
@@ -5271,6 +5278,7 @@ const SupportSchema: Record<string, unknown> = {
               "replacedCount": {
                 "type": "integer",
                 "minimum": 0,
+                "maximum": 2147483647,
                 "description": "Count of distinct personal or text tokens replaced while scrubbing."
               }
             }
@@ -5347,11 +5355,13 @@ const SupportSchema: Record<string, unknown> = {
           "matchedRung": {
             "type": "integer",
             "minimum": 1,
+            "maximum": 2147483647,
             "description": "1-based index of the rung that matched; absent when none did."
           },
           "totalRungs": {
             "type": "integer",
             "minimum": 1,
+            "maximum": 2147483647,
             "description": "Number of rungs in the ladder."
           },
           "fellBack": {
@@ -5376,6 +5386,7 @@ const SupportSchema: Record<string, unknown> = {
                 "position": {
                   "type": "integer",
                   "minimum": 1,
+                  "maximum": 2147483647,
                   "description": "1-based position of the rung that missed."
                 },
                 "strategyKind": {
@@ -5406,11 +5417,13 @@ const SupportSchema: Record<string, unknown> = {
                 "matched": {
                   "type": "integer",
                   "minimum": 0,
+                  "maximum": 2147483647,
                   "description": "DOM matches before guard checks, when counted."
                 },
                 "checked": {
                   "type": "integer",
                   "minimum": 0,
+                  "maximum": 2147483647,
                   "description": "Matches checked against guards."
                 },
                 "failedGuards": {
@@ -5448,6 +5461,7 @@ const SupportSchema: Record<string, unknown> = {
           "position": {
             "type": "integer",
             "minimum": 1,
+            "maximum": 2147483647,
             "description": "1-based position of the rung that missed."
           },
           "strategyKind": {
@@ -5478,11 +5492,13 @@ const SupportSchema: Record<string, unknown> = {
           "matched": {
             "type": "integer",
             "minimum": 0,
+            "maximum": 2147483647,
             "description": "DOM matches before guard checks, when counted."
           },
           "checked": {
             "type": "integer",
             "minimum": 0,
+            "maximum": 2147483647,
             "description": "Matches checked against guards."
           },
           "failedGuards": {
@@ -5531,6 +5547,7 @@ const SupportSchema: Record<string, unknown> = {
           "rawBytes": {
             "type": "integer",
             "minimum": 0,
+            "maximum": 2147483647,
             "description": "Uncompressed size in bytes of the page HTML before scrubbing."
           },
           "htmlSha256": {
@@ -5551,6 +5568,7 @@ const SupportSchema: Record<string, unknown> = {
           "replacedCount": {
             "type": "integer",
             "minimum": 0,
+            "maximum": 2147483647,
             "description": "Count of distinct personal or text tokens replaced while scrubbing."
           }
         }

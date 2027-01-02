@@ -20,6 +20,9 @@ import (
 // Cloud's hand-written check reads actionStage, outcome, client.version and
 // page.httpStatus instead, and refuses every package the engine sends.
 // The expected lists below are typed from the engine's schema.
+// Two limits go beyond the engine's schema, asked for in review of
+// meshery/schemas#1713: capturedAt is format date-time, and seven counts have
+// a maximum so that a count the schema accepts fits the generated Go int.
 
 // engineCapture is drift.json as the engine's capture_page writes it for a
 // Reddit post whose Post button's first rung missed (the engine's own
@@ -85,6 +88,32 @@ const engineCapture = `{
     "replacedCount": 14
   }
 }`
+
+// driftCountMax is the maximum typed from the review's ask for a bound every
+// decoder's integer holds: the largest 32-bit signed value.
+const driftCountMax = 2147483647
+
+// driftCounts names the seven bounded counts and where each sits in a capture.
+var driftCounts = []struct {
+	name string
+	set  func(v map[string]any, n float64)
+}{
+	{"domSnapshot.rawBytes", func(v map[string]any, n float64) { v["domSnapshot"].(map[string]any)["rawBytes"] = n }},
+	{"domSnapshot.replacedCount", func(v map[string]any, n float64) { v["domSnapshot"].(map[string]any)["replacedCount"] = n }},
+	{"ladderTrace.matchedRung", func(v map[string]any, n float64) { driftTrace(v)["matchedRung"] = n }},
+	{"ladderTrace.totalRungs", func(v map[string]any, n float64) { driftTrace(v)["totalRungs"] = n }},
+	{"misses.position", func(v map[string]any, n float64) { driftMiss(v)["position"] = n }},
+	{"misses.matched", func(v map[string]any, n float64) { driftMiss(v)["matched"] = n }},
+	{"misses.checked", func(v map[string]any, n float64) { driftMiss(v)["checked"] = n }},
+}
+
+func driftTrace(v map[string]any) map[string]any {
+	return v["ladderTrace"].([]any)[0].(map[string]any)
+}
+
+func driftMiss(v map[string]any) map[string]any {
+	return driftTrace(v)["misses"].([]any)[0].(map[string]any)
+}
 
 func driftSchema(t *testing.T) *openapi3.Schema {
 	t.Helper()
@@ -191,6 +220,13 @@ func TestPlatformDriftCaptureAcceptsEngineCaptures(t *testing.T) {
 			v["page"] = map[string]any{"redirectChain": []any{}}
 			v["ladderTrace"] = []any{}
 		}},
+		{"capturedAt with an offset and no fraction", func(v map[string]any) { v["capturedAt"] = "2026-12-30T11:42:08-06:00" }},
+	}
+	for _, c := range driftCounts {
+		cases = append(cases, struct {
+			name   string
+			mutate func(v map[string]any)
+		}{c.name + " at its maximum", func(v map[string]any) { c.set(v, driftCountMax) }})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -228,6 +264,14 @@ func TestPlatformDriftCaptureRefusesOtherShapes(t *testing.T) {
 		{"another schema identifier", func(v map[string]any) { v["schema"] = "blowhorn.platform-drift/v2" }},
 		{"no page", func(v map[string]any) { delete(v, "page") }},
 		{"snapshot over 512 KiB", func(v map[string]any) { v["domSnapshot"].(map[string]any)["bytes"] = 524289 }},
+		{"capturedAt that is not a timestamp", func(v map[string]any) { v["capturedAt"] = "not-a-timestamp" }},
+		{"capturedAt that is a date alone", func(v map[string]any) { v["capturedAt"] = "2026-12-30" }},
+	}
+	for _, c := range driftCounts {
+		cases = append(cases, struct {
+			name   string
+			mutate func(v map[string]any)
+		}{c.name + " over its maximum", func(v map[string]any) { c.set(v, driftCountMax+1) }})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
