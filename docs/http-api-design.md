@@ -115,14 +115,16 @@ organization, which only a holder of View All Organizations may send. So do the 
 identity reads whose path organization Meshery Cloud lets be `all`: `getUsersForOrg`, `getUserKeys`,
 `getTeams`, `getTeamById`, `listUsersNotInTeam`, `getAllRoles` and `getRoleKeychains` (`v1beta2`),
 through the `orgIdOrAll` path parameter and the `OrganizationIdOrAll` schema in `v1alpha1/core`. The
-writes on the same paths keep a UUID `orgId`: a write names one organization. All these reads declare `PermissionOrAllOrganizationsScopeRefused`, whose
+writes on the same paths keep a UUID `orgId`: a write names one organization. All these reads
+declare `PermissionOrAllOrganizationsScopeRefused`, whose
 `application/json` body is one of two: the `MeshkitError` of a credential that may not make the call,
 such as a keychain-scoped token, or the `AllOrganizationsScopeRefusedError` body, `{"message":
 "user <email> lacks the permission to operate across all organizations"}`, which Meshery Cloud writes
 through echo's default error handler for `orgId=all` from anyone else. The `v1beta3` `orgId` query and
 the `v1beta2` `orgIdOrAll` path parameter of these reads are a UUID or the literal `all` (a `pattern`,
-not `format: uuid`). `getWorkspaceById`, like `getWorkspaces`, follows the organization selector: when its `orgId` and
-`X-Current-Orgid` are both sent they must name the same organization, and a mismatch answers `400`. Deprecated `v1beta1/workspace` declares no `orgId` or
+not `format: uuid`). `getWorkspaceById`, like `getWorkspaces`, follows the organization selector:
+when its `orgId` and `X-Current-Orgid` are both sent they must name the same organization, and a
+mismatch answers `400`. Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
 `getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
 parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace
