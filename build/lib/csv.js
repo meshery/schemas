@@ -73,7 +73,7 @@ function buildGoogleSheetsCsvUrl(sheetId, gid = null) {
  * @returns {boolean} True if string is a URL
  */
 function isUrl(str) {
-  return /^https?:\/\//i.test(str);
+  return str.startsWith("http://") || str.startsWith("https://");
 }
 
 function parseGoogleSheetsUrl(str) {
@@ -106,7 +106,7 @@ function downloadUrl(url, options = {}) {
   const { maxRedirects = 5, timeout = 30000 } = options;
 
   return new Promise((resolve, reject) => {
-    const protocol = /^https:\/\//i.test(url) ? https : http;
+    const protocol = url.startsWith("https://") ? https : http;
 
     const request = protocol.get(url, { timeout }, (response) => {
       // Handle redirects
@@ -214,7 +214,8 @@ async function loadCSV(source, options = {}) {
     if (options.gid != null && String(options.gid) !== urlGid) {
       throw new Error(
         `gid ${options.gid} does not match the published Google Sheets URL` +
-          `${urlGid ? ` (gid=${urlGid})` : ""}. Publish the tab you want and pass its URL instead.`,
+          `${urlGid ? ` (gid=${urlGid})` : ""}. In Publish to web, select the individual tab you want, ` +
+          "choose CSV, publish it, and pass the resulting URL.",
       );
     }
   }

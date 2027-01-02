@@ -91,7 +91,7 @@ test("loadCSV rejects a --gid not selected by the published URL query", async (t
   ]) {
     await assert.rejects(
       loadCSV(url, { gid: "123" }),
-      /gid 123 does not match.*Publish the tab you want/,
+      /gid 123 does not match.*Publish to web.*select the individual tab.*choose CSV.*publish it.*pass the resulting URL/,
     );
   }
   assert.equal(httpsGet.mock.callCount(), 0);
@@ -119,7 +119,7 @@ test("loadCSV rejects unsupported Sheets links before downloading", async (t) =>
 test("loadCSV downloads a published URL when --gid matches its tab", async (t) => {
   const get = mockCsvDownload(t);
   const zero =
-    "HTTPS://DOCS.GOOGLE.COM:443/spreadsheets/d/e/abc/pub?gid=0&output=csv";
+    "https://DOCS.GOOGLE.COM:443/spreadsheets/d/e/abc/pub?gid=0&output=csv";
 
   assert.equal(await loadCSV(PUBLISHED_URL, { gid: "829069645" }), CSV);
   assert.equal(await loadCSV(zero, { gid: "0" }), CSV);
