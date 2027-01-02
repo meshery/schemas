@@ -36,22 +36,27 @@ func TestAllOrganizationsScopeRefusalIsDeclared(t *testing.T) {
 		t.Error("v1alpha1/core AllOrganizationsScopeRefusedError differs from v1beta2/core; keep the mirror identical")
 	}
 
+	// v1beta1 declares the environment reads' orgId as a bare string that never
+	// rejected anything, so only those rows skip the rejection checks. The
+	// exception is listed here rather than read from the schema under test, so
+	// a constrained orgId that loses its pattern still fails.
 	reads := []struct {
 		spec, path, operationID, orgIDIn string
+		unconstrainedOrgID               bool
 	}{
-		{"schemas/constructs/v1beta1/environment/api.yml", "/api/environments", "getEnvironments", "query"},
-		{"schemas/constructs/v1beta1/environment/api.yml", "/api/environments/{environmentId}", "getEnvironmentById", "query"},
-		{"schemas/constructs/v1beta3/environment/api.yml", "/api/environments", "getEnvironments", "query"},
-		{"schemas/constructs/v1beta3/environment/api.yml", "/api/environments/{environmentId}", "getEnvironmentById", "query"},
-		{"schemas/constructs/v1beta3/workspace/api.yml", "/api/workspaces", "getWorkspaces", "query"},
-		{"schemas/constructs/v1beta3/workspace/api.yml", "/api/workspaces/{workspaceId}", "getWorkspaceById", "query"},
-		{"schemas/constructs/v1beta2/user/api.yml", "/api/identity/orgs/{orgId}/users", "getUsersForOrg", "path"},
-		{"schemas/constructs/v1beta2/key/api.yml", "/api/identity/orgs/{orgId}/users/keys", "getUserKeys", "path"},
-		{"schemas/constructs/v1beta2/team/api.yml", "/api/identity/orgs/{orgId}/teams", "getTeams", "path"},
-		{"schemas/constructs/v1beta2/team/api.yml", "/api/identity/orgs/{orgId}/teams/{teamId}", "getTeamById", "path"},
-		{"schemas/constructs/v1beta2/team/api.yml", "/api/identity/orgs/{orgId}/teams/{teamId}/users", "listUsersNotInTeam", "path"},
-		{"schemas/constructs/v1beta2/role/api.yml", "/api/identity/orgs/{orgId}/roles", "getAllRoles", "path"},
-		{"schemas/constructs/v1beta2/role/api.yml", "/api/identity/orgs/{orgId}/roles/{roleId}/keychains", "getRoleKeychains", "path"},
+		{"schemas/constructs/v1beta1/environment/api.yml", "/api/environments", "getEnvironments", "query", true},
+		{"schemas/constructs/v1beta1/environment/api.yml", "/api/environments/{environmentId}", "getEnvironmentById", "query", true},
+		{"schemas/constructs/v1beta3/environment/api.yml", "/api/environments", "getEnvironments", "query", false},
+		{"schemas/constructs/v1beta3/environment/api.yml", "/api/environments/{environmentId}", "getEnvironmentById", "query", false},
+		{"schemas/constructs/v1beta3/workspace/api.yml", "/api/workspaces", "getWorkspaces", "query", false},
+		{"schemas/constructs/v1beta3/workspace/api.yml", "/api/workspaces/{workspaceId}", "getWorkspaceById", "query", false},
+		{"schemas/constructs/v1beta2/user/api.yml", "/api/identity/orgs/{orgId}/users", "getUsersForOrg", "path", false},
+		{"schemas/constructs/v1beta2/key/api.yml", "/api/identity/orgs/{orgId}/users/keys", "getUserKeys", "path", false},
+		{"schemas/constructs/v1beta2/team/api.yml", "/api/identity/orgs/{orgId}/teams", "getTeams", "path", false},
+		{"schemas/constructs/v1beta2/team/api.yml", "/api/identity/orgs/{orgId}/teams/{teamId}", "getTeamById", "path", false},
+		{"schemas/constructs/v1beta2/team/api.yml", "/api/identity/orgs/{orgId}/teams/{teamId}/users", "listUsersNotInTeam", "path", false},
+		{"schemas/constructs/v1beta2/role/api.yml", "/api/identity/orgs/{orgId}/roles", "getAllRoles", "path", false},
+		{"schemas/constructs/v1beta2/role/api.yml", "/api/identity/orgs/{orgId}/roles/{roleId}/keychains", "getRoleKeychains", "path", false},
 	}
 	for _, r := range reads {
 		version := strings.Split(r.spec, "/")[2]
@@ -88,7 +93,7 @@ func TestAllOrganizationsScopeRefusalIsDeclared(t *testing.T) {
 			if orgID == nil || orgID.Schema == nil || orgID.Schema.Value == nil {
 				t.Fatalf("takes no orgId %s parameter", r.orgIDIn)
 			}
-			assertOrgIDAdmitsAllScope(t, orgID.Schema.Value)
+			assertOrgIDAdmitsAllScope(t, orgID.Schema.Value, !r.unconstrainedOrgID)
 		})
 	}
 }
@@ -135,16 +140,14 @@ func TestIdentityWritesRefuseAllOrganizationsScope(t *testing.T) {
 
 // Meshery Cloud compares orgId with the literal "all" and otherwise parses a
 // UUID, so those two are the values the contract admits.
-func assertOrgIDAdmitsAllScope(t *testing.T, schema *openapi3.Schema) {
+func assertOrgIDAdmitsAllScope(t *testing.T, schema *openapi3.Schema, rejectsOthers bool) {
 	t.Helper()
 	for _, accepted := range []string{"all", "3a1c1f1e-2b64-4f4c-9d7e-6c8b5a4e2f10"} {
 		if err := schema.VisitJSON(accepted); err != nil {
 			t.Errorf("orgId rejects %q: %v", accepted, err)
 		}
 	}
-	// v1beta1 declares orgId as a bare string and never rejected anything, so
-	// only the versions that constrain it must reject these.
-	if schema.Pattern == "" && schema.Format == "" {
+	if !rejectsOthers {
 		return
 	}
 	for _, rejected := range []string{"everything", "ALL", "all ", "3a1c1f1e-2b64-4f4c-9d7e"} {
