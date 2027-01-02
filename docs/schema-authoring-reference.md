@@ -425,6 +425,78 @@ components:
         type: integer
 ```
 
+## Documentation links for constructs
+
+A link to a construct's guide describes the **type**. Keep it on the schema so
+that publishing the same Key, Model, or Component for a different audience does
+not require changing stored records or API payloads. A URL supplied by a user
+for a particular instance is a separate data field.
+
+Use OpenAPI's `externalDocs.url` for the default guide. Put it on the schema
+that defines the type, outside `properties`. For example, the `Key` schema in
+[`api.yml`](../schemas/constructs/v1beta2/key/api.yml) references
+[`key.yaml`](../schemas/constructs/v1beta2/key/key.yaml). Add the metadata
+to the root of `key.yaml` so every reference inherits it.
+
+```yaml
+type: object
+externalDocs:
+  description: Authorization keys
+  url: https://docs.meshery.io/reference/extensibility/authorization/#authorization-keys
+```
+
+### Proposed bundle resolution
+
+**Do not add `x-doc-link` to schemas until the bundler validates and resolves
+overrides.** Today the map would pass through unchecked to the merged spec
+and every output that includes the schema. You can use `externalDocs.url`
+now, as shown above.
+
+The following example illustrates a future override for Cloud. The default
+URL is the fallback for any target without an override. A `meshery` entry
+is allowed and takes precedence over the default for Meshery Server, just
+as `cloud` does for Cloud. Omit entries that repeat the default.
+
+```yaml
+externalDocs:
+  description: Authorization keys
+  url: https://docs.meshery.io/reference/extensibility/authorization/#authorization-keys
+  x-doc-link:
+    cloud: https://cloud.example.org/guides/authorization-keys
+```
+
+1. Use the target tags passed to `filterByTag` in
+   [`build/bundle-openapi.js`](../build/bundle-openapi.js) as the source of
+   truth. When implementing the resolver, define those tags once and use
+   the same list to generate the bundles and validate override keys. Reject
+   unknown targets and require absolute HTTPS URLs for the default and
+   each override. Keep the source and merged specifications unchanged.
+2. Preserve recursive edges as local component `$ref` strings before
+   serialization. For recursive constructs, use the reference-preserving
+   approach in `bundleConstructSpec` for `controllers_config`. Expanding a
+   self-reference into an object cycle would break `JSON.stringify` and
+   the filter's `collectRefs`. Keep the references intact through merging
+   and filtering so `pruneComponents` can track which targets it has visited.
+3. After [filtering operations](../build/filterOpenapiByTag.js) by
+   [`x-internal`](#x-internal-annotation), make an independent, cycle-safe
+   copy of each output. Walk every `externalDocs` recursively, including
+   retained components and inline schemas nested at any depth under
+   `allOf`, `oneOf`, `anyOf`, `items`, and `properties`. Track visited
+   objects by identity within each output so shared nodes are resolved
+   once and cycles terminate.
+4. For each override map, copy the matching URL into `externalDocs.url`
+   if present. Preserve the description and remove the map from that
+   output. Leave entries without overrides unchanged.
+
+Test the resolver directly with a dereferenced Key shared by
+`KeyPage.properties.keys.items` and another response, and with an in-memory
+cycle. Traversal must terminate and both references must see the same URL.
+Test the full pipeline separately with a recursive component `$ref`. Verify
+that the reference still points to the retained component after filtering.
+Generate both targets in either order and check that the merged input keeps
+its original map. In this example, `meshery_openapi.yml` keeps the Meshery
+guide and `cloud_openapi.yml` gets the Cloud guide.
+
 ## Reference Integrity
 
 Rule 49 rejects broken local component references and filesystem-based external `$ref` targets as a blocking load failure. Scheme-based references (such as `https:` URLs) are not inspected by this rule. Malformed YAML and typed OpenAPI decoding errors remain Rule 12.
