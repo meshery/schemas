@@ -444,6 +444,9 @@ func (quiz HugoQuiz) passPercentage() float32 {
 	return quiz.PassPercentageLegacy
 }
 
+// timeLimit returns the camelCase value whenever that key is present and not
+// null, even when it means no limit, so an empty timeLimit still overrides a
+// positive time_limit.
 func (quiz HugoQuiz) timeLimit() int {
 	if quiz.TimeLimitCamel != nil {
 		return int(*quiz.TimeLimitCamel)

@@ -413,3 +413,63 @@ func TestQuizUnmarshalJSON_TextTimeLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestQuizUnmarshalJSON_TimeLimitPrecedence(t *testing.T) {
+	tests := []struct {
+		name      string
+		timeLimit string
+		want      int
+	}{
+		{name: "number wins", timeLimit: `25`, want: 25},
+		{name: "text wins", timeLimit: `"25"`, want: 25},
+		{name: "infinite wins", timeLimit: `"infinite"`, want: 0},
+		{name: "empty string wins", timeLimit: `""`, want: 0},
+		{name: "null falls back to time_limit", timeLimit: `null`, want: 30},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			payload := fmt.Sprintf(`{
+				"org_id": "11111111-1111-1111-1111-111111111111",
+				"time_limit": 30,
+				"timeLimit": %s
+			}`, tt.timeLimit)
+
+			var quiz Quiz
+			if err := json.Unmarshal([]byte(payload), &quiz); err != nil {
+				t.Fatalf("unmarshal quiz: %v", err)
+			}
+			if quiz.TimeLimit != tt.want {
+				t.Fatalf("got timeLimit %d, want %d", quiz.TimeLimit, tt.want)
+			}
+		})
+	}
+}
+
+// Decoding does not range-check the limit: a negative value is kept as is under
+// either key, while text that is not an integer is an error.
+func TestQuizUnmarshalJSON_OutOfRangeTimeLimit(t *testing.T) {
+	for _, key := range []string{"time_limit", "timeLimit"} {
+		for _, value := range []string{`-5`, `"-5"`} {
+			t.Run(key+"/"+value, func(t *testing.T) {
+				var quiz Quiz
+				payload := fmt.Sprintf(`{"org_id": "11111111-1111-1111-1111-111111111111", "pass_percentage": 70, %q: %s}`, key, value)
+				if err := json.Unmarshal([]byte(payload), &quiz); err != nil {
+					t.Fatalf("unmarshal quiz: %v", err)
+				}
+				if quiz.TimeLimit != -5 {
+					t.Fatalf("got timeLimit %d, want -5", quiz.TimeLimit)
+				}
+			})
+		}
+		for _, value := range []string{`"soon"`, `"12.5"`} {
+			t.Run(key+"/"+value, func(t *testing.T) {
+				var quiz Quiz
+				payload := fmt.Sprintf(`{"org_id": "11111111-1111-1111-1111-111111111111", "pass_percentage": 70, %q: %s}`, key, value)
+				if err := json.Unmarshal([]byte(payload), &quiz); err == nil {
+					t.Fatalf("expected an error, got timeLimit %d", quiz.TimeLimit)
+				}
+			})
+		}
+	}
+}
