@@ -5121,6 +5121,7 @@ const SupportSchema: Record<string, unknown> = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 160,
+                  "x-id-format": "external",
                   "description": "Identifier of the ladder's element."
                 },
                 "elementName": {
@@ -5334,6 +5335,7 @@ const SupportSchema: Record<string, unknown> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 160,
+            "x-id-format": "external",
             "description": "Identifier of the ladder's element."
           },
           "elementName": {
