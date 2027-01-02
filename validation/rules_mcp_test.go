@@ -686,6 +686,26 @@ func TestRule48_OutputSchemaIsCheckedAtEveryDepth(t *testing.T) {
 			t.Fatalf("must pass, got %v", vs)
 		}
 	})
+	passing := []struct{ name, projection string }{
+		{"a requirement the response guarantees, without declared properties", `      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id]`},
+		{"a nested object without properties or requirements", `      type: object
+      properties:
+        owner:
+          type: object`},
+	}
+	for _, tc := range passing {
+		t.Run(tc.name, func(t *testing.T) {
+			if vs := lintMcpOp(t, op(tc.projection)); len(vs) != 0 {
+				t.Fatalf("must pass, got %v", vs)
+			}
+		})
+	}
 
 	failing := []struct{ name, projection, want string }{
 		{"an array item property the response does not carry", `      type: object
@@ -720,6 +740,30 @@ func TestRule48_OutputSchemaIsCheckedAtEveryDepth(t *testing.T) {
             properties:
               name:
                 type: string`, "items[].name is required in the projection but optional in the response"},
+		{"a nested requirement without declared properties", `      type: object
+      properties:
+        owner:
+          type: object
+          required: [id]`, "owner.id is required in the projection but optional in the response"},
+		{"the same requirement inside allOf", `      type: object
+      properties:
+        owner:
+          type: object
+          allOf:
+            - type: object
+              required: [id]`, "owner.id is required in the projection but optional in the response"},
+		{"an array item requirement without declared properties", `      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [name]`, "items[].name is required in the projection but optional in the response"},
+		{"a nested requirement the response does not carry", `      type: object
+      properties:
+        owner:
+          type: object
+          required: [ghost]`, "owner.ghost is required in the projection but optional in the response"},
 	}
 	for _, tc := range failing {
 		t.Run(tc.name, func(t *testing.T) {
