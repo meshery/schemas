@@ -359,9 +359,13 @@ authorize the App, which the server stores on the caller's GitHub connection
 - `registerConnection` and `updateConnection` refuse with a `409` MeshKit error a write
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
   `git`), and an edit of that connection cannot set or erase its server-written installation keys.
-- `registerConnection` also answers `409` when a Kubernetes or Meshery connection is deleted after the
-  re-register read it and before it wrote: the delete stands (Meshery Cloud: `meshery_cloud-4116`), and
-  registering again revives the connection into the acting organization.
+
+## Connection registration conflicts
+
+`registerConnection` answers `409` with a MeshKit error when a Kubernetes or Meshery connection is deleted
+after a re-register read it and before it wrote. The delete stands (Meshery Cloud: `meshery_cloud-4116`); a
+Kubernetes credential saved by an earlier step may remain. Registering again revives the connection into the
+acting organization.
 
 ## Google Drive account connections
 
