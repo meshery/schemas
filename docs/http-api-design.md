@@ -485,11 +485,11 @@ travels in the free-form `metadata` of a `linkedin` connection of sub-type
   own result page instead of redirecting to a return path. A client must not
   assume the registered connection ends up holding the credential.
 - The placeholder may carry `metadata.requestedGrants` (what the connect address
-  requests, else the grants the named connection holds, else its `metadata.lastGrants`, else the default grant of the application it records, else `posting`; an empty, repeated or unknown value is a `400`) and
+  requests, else the grants the named connection holds, else `posting`, because only a posting sign-in fills a connection that holds no credential; the grants it held when it was disconnected stay in `metadata.lastGrants` for the client to name afterwards; an empty, repeated or unknown value is a `400`) and
   `metadata.connectionId` (the caller's own `oauth` connection, else `409`), so a
   widening lands on the connection the person has. A placeholder whose grants include
   `ownFigures` or `pages` must name a connection that holds a credential carrying a
-  `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (or one disconnected from the Community Management application); otherwise it is a `409`,
+  `memberEmailDigest` (a disconnected connection holds none until a posting sign-in fills it); otherwise it is a `409`,
   because the sign-in could not be stored.
 - A user has at most one unfinished connection of this kind in an organization.
   A new call removes the earlier one, so its address stops working. Cloud also

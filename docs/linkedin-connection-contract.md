@@ -38,11 +38,7 @@ grants. `openid`, `profile` and `email` belong to none; the posting application 
 (`grants=posting,ownFigures`), and asks LinkedIn for the union of their
 permissions, plus `openid`, `profile` and `email` when `posting` alone is requested, else `r_basicprofile`, and nothing more. Without `grants` it asks for the grants the connection named by `connectionId`
 holds. When it holds none (a disconnected connection or a registered placeholder)
-it asks for `metadata.lastGrants`, the grants the connection held when it was disconnected
-(see below), and where there are none for the default grant of the application the connection records,
-`posting` for the posting application and `ownFigures` for the Community Management
-application, so a reconnect that holds no grants does not cross applications (a partial grant can leave a connection that records the Community Management application holding only `posting`, and a reconnect naming no grants then requests `posting`, which the posting application issues, and the sign-in is stored when its verified email matches the `memberEmailDigest` the connection kept (it is refused with `account-identity` only on a mismatch or when the credential kept no digest), after which the connection records the posting application; the caller names `ownFigures` to get figures back through the Community Management application);  a connection that records no application, or no connection
-named, gets `posting`, as before grants existed. An empty, repeated or unknown value redirects with
+it asks for `posting`, which the posting application issues, because only a posting sign-in fills a connection that holds no credential; a call naming no connection also gets `posting`, as before grants existed. The grants the connection held when it was disconnected stay in `metadata.lastGrants` (see below), and the client names them in `grants` once the posting sign-in is stored. An empty, repeated or unknown value redirects with
 `linkedinError=grants-invalid` and asks LinkedIn for nothing. The server picks
 the LinkedIn application that carries the permissions: the posting application
 for `posting` alone, the Community Management application for `ownFigures` or
@@ -50,8 +46,7 @@ for `posting` alone, the Community Management application for `ownFigures` or
 sign-in is for, to reconnect it or widen its grants.
 
 `metadata.lastGrants` is written by `disconnectLinkedIn` with the grants it
-removes, so a reconnect through the figures application that names no `grants`
-asks for posting as well as figures instead of silently losing posting. Only the
+removes. A reconnect that names no `grants` asks for `posting`, not for these: they are the list a client names after the posting sign-in to widen the connection again, so figures come back with a second sign-in and posting is never lost. Only the
 server writes it: a client never sets it, it is absent on a connection that held
 no grants, and a sign-in that stores a token removes it (`grants` then holds
 them). Naming `grants` on the reconnect overrides it.
@@ -140,11 +135,11 @@ single-use state bound to user, organization and host; sealed same-site
   credential, and the `201` carries `metadata.connectUrl` (single-use, about
   60 seconds, never stored or returned by a read). The placeholder may carry
   `metadata.requestedGrants`, which the connect address requests exactly (else the grants the named connection
-  holds, else its `lastGrants`, else the default grant of the application the connection records, else `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
+  holds, else `posting`), and `metadata.connectionId`, the caller's own `oauth` connection
   that the sign-in is for: a client with no browser session widens grants on
   the connection it has instead of making a second. A `connectionId` that is not
   the caller's own such connection is refused with `409`, and an empty, repeated or unknown `requestedGrants` value with
-  `400`. A placeholder whose grants include `ownFigures` or `pages` that names no connection, or one holding no credential that carries a `memberEmailDigest` (a posting credential, or a Community Management credential that kept one) (other than a connection disconnected from the Community Management application), is refused with `409`, and `startLinkedInAuthorization` refuses the same request before any redirect with `linkedinError=account-identity`, so a person is never sent to approve a sign-in that cannot be stored; the callback keeps its own check. When the callback stores the credential on the named connection it removes the
+  `400`. A placeholder whose grants include `ownFigures` or `pages` that names no connection, or one holding no credential that carries a `memberEmailDigest` (a disconnected connection holds none until a posting sign-in fills it), is refused with `409`, and `startLinkedInAuthorization` refuses the same request before any redirect with `linkedinError=account-identity`, so a person is never sent to approve a sign-in that cannot be stored; the callback keeps its own check. When the callback stores the credential on the named connection it removes the
   placeholder. `requestedGrants`
   never reads as `metadata.grants`, which is what the stored token holds. See
   [`http-api-design.md`](http-api-design.md#connecting-linkedin-from-a-client-with-no-browser-session).
@@ -169,12 +164,7 @@ single-use state bound to user, organization and host; sealed same-site
   keeps only a keyed one-way digest of the verified email (HMAC-SHA-256 with a
   server secret, over the lower-cased email, hex) in the credential's
   `memberEmailDigest`, never the email, and no read returns it. A posting sign-in
-  records it; a Community Management sign-in keeps the one it replaces, or stores
-  none. A Community Management credential without one is not replaced by a posting sign-in,
-  so a connection disconnected from the Community Management application and
-  reconnected through it, the only way to hold such a credential, refuses a
-  posting sign-in with `account-identity` until the person removes it and connects
-  again through the posting application. The Community Management application carries no email, so it cannot prove by email who signed in; a sign-in through it is checked as [Which identity is checked](#which-identity-is-checked) says. It is stored only on the connection the state names, and only when that connection already holds a credential that carries a `memberEmailDigest` (a posting sign-in first, which records the verified email, or a Community Management credential that kept one); a connection with no credential (other than the disconnected case below) or whose credential has no digest refuses it with `account-identity`. Once a Community Management credential is held, a later sign-in through it (other than one whose grants are `pages` alone) must carry the same `memberId` (same application, same rule as above) and, when its grants include `posting` or `ownFigures`, also pass the name check against `postingMemberName`, so a sign-in by the member of another member's pages-only credential is refused when the name differs, and it keeps the `memberEmailDigest` of the credential it replaces. A sign-in through it that names no connection is refused with `account-identity`. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential that still records `userId` and `app` (after `disconnectLinkedIn`) takes a sign-in through the same application only for that member and refuses a sign-in through the other application with `account-identity` until its own application stores a credential. The server asks the replaced
+  records it; a Community Management sign-in keeps the one it replaces, so every Community Management credential carries one. The Community Management application carries no email, so it cannot prove by email who signed in; a sign-in through it is checked as [Which identity is checked](#which-identity-is-checked) says. It is stored only on the connection the state names, and only when that connection already holds a credential that carries a `memberEmailDigest` (a posting sign-in first, which records the verified email); a connection with no credential, as after `disconnectLinkedIn`, refuses it with `account-identity`. Once a Community Management credential is held, a later sign-in through it (other than one whose grants are `pages` alone) must carry the same `memberId` (same application, same rule as above) and, when its grants include `posting` or `ownFigures`, also pass the name check against `postingMemberName`, so a sign-in by the member of another member's pages-only credential is refused when the name differs, and it keeps the `memberEmailDigest` of the credential it replaces. A sign-in through it that names no connection is refused with `account-identity`. A connection that never held a sign-in is filled only by a posting sign-in. A connection with no credential (after `disconnectLinkedIn`) is filled again only by a posting sign-in, whatever application its last credential came from: it is stored when its name passes the name check against `postingMemberName` (a connection that recorded none takes any posting sign-in) and refused with `account-identity` otherwise. The removed credential's member id is not compared, so another member's earlier pages-only sign-in does not lock the owner out. A Community Management sign-in on it is refused with `account-identity` until a posting sign-in is stored. The server asks the replaced
   credential's application to revoke its access token, without waiting on LinkedIn.
   `registerConnection` refuses (`409`) a registration naming `linkedin` with
   sub-type `oauth` unless it is the `registered` placeholder above, and `updateConnection` refuses (`409`) an edit that would

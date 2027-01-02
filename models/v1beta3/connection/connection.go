@@ -1036,7 +1036,7 @@ type LinkedInConnectionMetadata struct {
 	// Grants The grants the stored token holds: those requested whose every permission LinkedIn granted. A figures or pages read needs its grant here, never a guess from `scopes`.
 	Grants *[]LinkedInGrant `json:"grants,omitempty" yaml:"grants,omitempty"`
 
-	// LastGrants The grants the connection held when `disconnectLinkedIn` ended its sign-in, written by the server and absent otherwise: never set by a client, absent on a connection that held no grants, and removed when a sign-in stores a token (`grants` then holds them). A reconnect that names no `grants` requests these, so posting survives a disconnect and reconnect through the figures application.
+	// LastGrants The grants the connection held when `disconnectLinkedIn` ended its sign-in, written by the server and absent otherwise: never set by a client, absent on a connection that held no grants, and removed when a sign-in stores a token (`grants` then holds them). A reconnect that names no `grants` requests `posting`, not these: they are the grants a client names after the posting sign-in to widen the connection again.
 	LastGrants *[]LinkedInGrant `json:"lastGrants,omitempty" yaml:"lastGrants,omitempty"`
 
 	// MemberName The member's name as LinkedIn gave it to the newest sign-in. It follows a pages-only sign-in by another member, so it is not the name a figures sign-in is compared with: that is `postingMemberName`.
@@ -1085,7 +1085,7 @@ type LinkedInCredential struct {
 	// RefreshTokenExpiresAt When `refreshToken` stops working, present only with it. No read returns it.
 	RefreshTokenExpiresAt *time.Time `json:"refreshTokenExpiresAt,omitempty" yaml:"refreshTokenExpiresAt,omitempty"`
 
-	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. A Community Management credential without one is not replaced by a posting sign-in. Only a connection disconnected from the Community Management application and reconnected through it holds one: the callback reports `account-identity` until the person removes the connection and connects again through the posting application.
+	// MemberEmailDigest A keyed one-way digest (HMAC-SHA-256, hex, with a server secret, of the lower-cased verified email) that LinkedIn returned with this token, never the email. A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none. The callback compares it with the new sign-in's digest to decide whether the other application's credential may be replaced. No read returns it. Every Community Management credential carries one, because the callback stores it only on a connection whose credential has one.
 	MemberEmailDigest *string `json:"memberEmailDigest,omitempty" yaml:"memberEmailDigest,omitempty"`
 }
 

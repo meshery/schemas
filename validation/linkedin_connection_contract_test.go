@@ -552,16 +552,16 @@ func TestLinkedInCallbackKeepsOneConnectionPerProfile(t *testing.T) {
 		"A connection that never held a sign-in is filled only by a posting sign-in.",
 		"must carry the same member as the credential it replaces, and, when its grants include `posting` or `ownFigures`, the name check above must also pass",
 		"it keeps the `memberEmailDigest` of the credential it replaces",
-		"a Community Management credential without one is not replaced by a posting sign-in",
-		"Only a connection disconnected from the Community Management application and then reconnected through it holds such a credential",
+		"so every Community Management credential carries one",
 		"is refused with `account-identity`. The server keeps only a keyed one-way digest",
-		"refuses a sign-in through the other application with `account-identity` until its own application stores a credential",
+		"is filled again only by a posting sign-in, whatever application its last credential came from",
+		"The member id of the credential that was removed is not compared, so another member's earlier pages-only sign-in does not lock the owner out",
+		"A sign-in through the Community Management application on such a connection is refused with `account-identity` until a posting sign-in is stored",
 		"the basic profile read for the Community Management application",
-		"It is stored only on the connection the state names, and only when that connection already holds a credential that carries a `memberEmailDigest` (a posting sign-in first, or a Community Management credential that kept one)",
-		"credential has no digest, refuses it with `account-identity`",
+		"It is stored only on the connection the state names, and only when that connection already holds a credential that carries a `memberEmailDigest` (a posting sign-in records one and a Community Management sign-in keeps it)",
+		"a connection with no credential, as after `disconnectLinkedIn`, refuses it with `account-identity` until a posting sign-in fills it",
 		"A sign-in through it that names no connection is refused with `account-identity`",
-		"A posting sign-in records it and a Community Management sign-in keeps the one it replaces, or stores none",
-		"refuses a posting sign-in with `account-identity` until the person removes it and connects again through the posting application",
+		"A posting sign-in records it and a Community Management sign-in keeps the one it replaces",
 	} {
 		if !strings.Contains(callback, sentence) {
 			t.Errorf("handleLinkedInCallback description lacks %q", sentence)
@@ -600,11 +600,11 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 		},
 		"start reconnect asks for the last grants": {
 			[]string{"paths", "/api/integrations/linkedin/authorize", "get"},
-			[]string{"requests `metadata.lastGrants`, the grants the connection held when it was disconnected", "a reconnect that holds no grants does not cross applications; a partial grant can leave a connection that records the Community Management application holding only `posting`", "is stored when its verified email matches the `memberEmailDigest` the connection kept (it is refused with `account-identity` only on a mismatch or when the credential kept no digest)"},
+			[]string{"the server requests `posting`, which the posting application issues", "the grants it held when it was disconnected stay in `metadata.lastGrants`", "a reconnect that names no grants never asks for figures first"},
 		},
 		"disconnect records the grants it removes": {
 			[]string{"paths", "/api/integrations/linkedin/{connectionId}/disconnect", "post"},
-			[]string{"first writes the grants the connection held to `metadata.lastGrants`"},
+			[]string{"first writes the grants the connection held to `metadata.lastGrants`", "a reconnect that names no grants asks for `posting`"},
 		},
 		"a page is checked against its address": {
 			[]string{"components", "schemas", "LinkedInGrant"},
@@ -626,7 +626,7 @@ func TestLinkedInFiguresIdentityAndReconnectGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(string(design)), " "), "else its `metadata.lastGrants`, else the default grant") {
+	if !strings.Contains(strings.Join(strings.Fields(string(design)), " "), "the grants it held when it was disconnected stay in `metadata.lastGrants`") {
 		t.Error("docs/http-api-design.md placeholder default lacks metadata.lastGrants")
 	}
 	last := mustLookup(t, doc, "components", "schemas", "LinkedInConnectionMetadata", "properties", "lastGrants")
