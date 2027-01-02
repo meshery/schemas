@@ -30,6 +30,7 @@ paths:
         - IdentityProviders
       operationId: getIdentityProvidersEnvironment
       summary: Get the identity-providers environment
+      description: Retrieves the dedicated identity-providers environment for the specified organization.
       parameters:
         - $ref: "#/components/parameters/orgId"
       responses:
@@ -55,6 +56,7 @@ paths:
         - IdentityProviders
       operationId: createIdentityProvidersEnvironment
       summary: Create the identity-providers environment
+      description: Creates the dedicated identity-providers environment for the specified organization.
       parameters:
         - $ref: "#/components/parameters/orgId"
       responses:
@@ -86,6 +88,7 @@ paths:
         - IdentityProviders
       operationId: deleteIdentityProvidersEnvironment
       summary: Delete the identity-providers environment
+      description: Deletes the dedicated identity-providers environment for the specified organization.
       parameters:
         - $ref: "#/components/parameters/orgId"
       responses:
@@ -108,6 +111,7 @@ paths:
         - IdentityProviders
       operationId: listIdentityProviderConnections
       summary: List identity provider connections
+      description: Returns all identity provider connections configured in the organization's identity-providers environment.
       parameters:
         - $ref: "#/components/parameters/orgId"
       responses:
@@ -133,6 +137,7 @@ paths:
         - IdentityProviders
       operationId: createIdentityProviderConnection
       summary: Create an identity provider connection
+      description: Creates a new identity provider connection in the organization's identity-providers environment.
       parameters:
         - $ref: "#/components/parameters/orgId"
       requestBody:
@@ -163,6 +168,7 @@ paths:
         - IdentityProviders
       operationId: getIdentityProviderConnection
       summary: Get an identity provider connection
+      description: Retrieves a specific identity provider connection by providerId.
       parameters:
         - $ref: "#/components/parameters/orgId"
         - $ref: "#/components/parameters/providerId"
@@ -189,6 +195,7 @@ paths:
         - IdentityProviders
       operationId: updateIdentityProviderConnection
       summary: Update an identity provider connection
+      description: Updates configuration details for an existing identity provider connection.
       parameters:
         - $ref: "#/components/parameters/orgId"
         - $ref: "#/components/parameters/providerId"
@@ -217,6 +224,7 @@ paths:
         - IdentityProviders
       operationId: deleteIdentityProviderConnection
       summary: Delete an identity provider connection
+      description: Deletes the identity provider connection identified by providerId.
       parameters:
         - $ref: "#/components/parameters/orgId"
         - $ref: "#/components/parameters/providerId"

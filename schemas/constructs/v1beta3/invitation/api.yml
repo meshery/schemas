@@ -21,6 +21,7 @@ paths:
       x-internal:
       - cloud
       operationId: getInvitation
+      description: Retrieves the organization invitation identified by invitationId.
       tags:
       - Invitation
       summary: Get an invitation by ID
@@ -45,6 +46,7 @@ paths:
       x-internal:
       - cloud
       operationId: deleteInvitation
+      description: Deletes or revokes the organization invitation identified by invitationId.
       tags:
       - Invitation
       summary: Delete an invitation by ID
@@ -67,6 +69,7 @@ paths:
       x-internal:
       - cloud
       operationId: updateInvitation
+      description: Updates the role or status of an existing organization invitation.
       tags:
       - Invitation
       summary: Update an existing invitation
@@ -100,6 +103,7 @@ paths:
       x-internal:
       - cloud
       operationId: getInvitations
+      description: Returns a paginated list of invitations for the organization.
       tags:
       - Invitation
       summary: Get a paginated list of invitations for the organization
@@ -126,6 +130,7 @@ paths:
       x-internal:
       - cloud
       operationId: createInvitation
+      description: Creates a new invitation for a user to join the organization.
       tags:
       - Invitation
       summary: Create a new invitation for the organization
@@ -155,6 +160,7 @@ paths:
       x-internal:
       - cloud
       operationId: acceptInvitation
+      description: Accepts the organization invitation identified by invitationId.
       tags:
       - Invitation
       summary: Accept an invitation by ID
@@ -180,6 +186,7 @@ paths:
       x-internal:
       - cloud
       operationId: handleUserInvite
+      description: Sends organization invitations to one or more users by email.
       tags:
       - Invitation
       summary: Invite users to an organization
@@ -213,6 +220,7 @@ paths:
       x-internal:
       - cloud
       operationId: signupRequest
+      description: Submits a new user signup request for administrator review.
       tags:
       - Invitation
       summary: Create a signup request
@@ -242,6 +250,7 @@ paths:
       x-internal:
       - cloud
       operationId: getSignupRequests
+      description: Returns a paginated list of user signup requests.
       tags:
       - Invitation
       summary: Get signup requests
@@ -267,6 +276,7 @@ paths:
       x-internal:
       - cloud
       operationId: approveSignupRequest
+      description: Approves a pending user signup request.
       tags:
       - Invitation
       summary: Approve a signup request
@@ -303,6 +313,7 @@ paths:
       x-internal:
       - cloud
       operationId: denySignupRequest
+      description: Denies a pending user signup request.
       tags:
       - Invitation
       summary: Deny a signup request
@@ -339,6 +350,7 @@ paths:
       x-internal:
       - cloud
       operationId: getSignupRequestNotification
+      description: Returns notification summary counts for pending user signup requests.
       tags:
       - Invitation
       summary: Get signup request notification summary

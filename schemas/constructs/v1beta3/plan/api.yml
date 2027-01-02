@@ -28,6 +28,7 @@ paths:
       x-internal:
       - cloud
       operationId: getPlans
+      description: Returns all subscription plans supported by the platform.
       tags:
       - Plans
       summary: Get all plans supported by the system
