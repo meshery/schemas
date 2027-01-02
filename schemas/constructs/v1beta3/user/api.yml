@@ -158,6 +158,32 @@ paths:
         "500":
           $ref: "#/components/responses/500"
 
+  /api/identity/users/profile:
+    get:
+      x-internal: ["cloud", "meshery"]
+      x-supersedes: v1beta2
+      tags:
+        - users
+      operationId: getUser
+      summary: Get current user profile
+      description: >-
+        Returns the signed-in user's profile, including preferences typed
+        with the v1beta3 Preference that carries unreadProfileEmail and
+        shareActivityPublicly.
+      responses:
+        "200":
+          description: Current user profile and role context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "500":
+          $ref: "#/components/responses/500"
+
   /api/identity/users/preferences:
     put:
       x-internal: ["cloud"]
