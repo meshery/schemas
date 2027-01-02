@@ -2,6 +2,7 @@ package validation
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -225,5 +226,131 @@ func TestActivityMetricsFiguresMatchActivityResult(t *testing.T) {
 	sort.Strings(rowFigures)
 	if got, want := rowFigures, sortedKeys(figures); !reflect.DeepEqual(got, want) {
 		t.Errorf("activity_metrics figures = %v, want activity_result's ActivityMetrics figures %v", got, want)
+	}
+}
+
+// TestActivityResultNewFiguresHaveLowerBound pins minimum: 0 on the four
+// engagement figures added to activity_result's ActivityMetrics, so the
+// advisory schema gate (rule 39, numeric bounds) stays clean.
+func TestActivityResultNewFiguresHaveLowerBound(t *testing.T) {
+	figures, ok := mustLookup(t, loadYAMLMap(t, "schemas/constructs/v1beta3/activity_result/api.yml"),
+		"components", "schemas", "ActivityMetrics", "properties").(map[string]any)
+	if !ok {
+		t.Fatal("activity_result ActivityMetrics has no properties mapping")
+	}
+	for _, fig := range []string{"replies", "quotes", "bookmarks", "shares"} {
+		prop, ok := figures[fig].(map[string]any)
+		if !ok {
+			t.Fatalf("activity_result ActivityMetrics missing figure %q", fig)
+		}
+		if fmt.Sprint(prop["minimum"]) != "0" {
+			t.Errorf("activity_result ActivityMetrics.%s minimum = %v, want 0", fig, prop["minimum"])
+		}
+	}
+}
+
+// TestActivityMetricsExtensionContract verifies that v1beta3/activity_metrics
+// supports intraday readAt timestamps, source enum values (export, api, page),
+// nullable replies/quotes/bookmarks/shares figures, and remains backwards
+// compatible with stored rows that omit the new fields.
+func TestActivityMetricsExtensionContract(t *testing.T) {
+	doc := loadSpec(t, "schemas/constructs/v1beta3/activity_metrics/api.yml")
+	newOptional := []string{"readAt", "source", "replies", "quotes", "bookmarks", "shares"}
+	newFigures := []string{"replies", "quotes", "bookmarks", "shares"}
+
+	for _, name := range []string{"ActivityMetrics", "ActivityMetricsPayload"} {
+		t.Run(name, func(t *testing.T) {
+			raw := eventMetadataSchema(t, "schemas/constructs/v1beta3/activity_metrics", name)
+			props := eventMetadataProperties(t, name, raw)
+			req := eventMetadataRequired(t, name, raw)
+			reqSet := make(map[string]bool, len(req))
+			for _, r := range req {
+				reqSet[r] = true
+			}
+
+			for _, field := range newOptional {
+				if _, ok := props[field]; !ok {
+					t.Fatalf("%s missing property %q", name, field)
+				}
+				if reqSet[field] {
+					t.Errorf("%s.%s must be optional for backwards compatibility", name, field)
+				}
+			}
+
+			readAtProp, _ := props["readAt"].(map[string]any)
+			if readAtProp["type"] != "string" || readAtProp["format"] != "date-time" || readAtProp["nullable"] != true {
+				t.Errorf("%s.readAt = %v, want type=string format=date-time nullable=true", name, readAtProp)
+			}
+
+			sourceProp, _ := props["source"].(map[string]any)
+			if sourceProp["type"] != "string" || sourceProp["nullable"] != true {
+				t.Errorf("%s.source = %v, want type=string nullable=true", name, sourceProp)
+			}
+			var gotEnum []string
+			if rawEnum, ok := sourceProp["enum"].([]any); ok {
+				for _, v := range rawEnum {
+					if s, ok := v.(string); ok {
+						gotEnum = append(gotEnum, s)
+					}
+				}
+			}
+			wantEnum := []string{"export", "api", "page"}
+			if !reflect.DeepEqual(gotEnum, wantEnum) {
+				t.Errorf("%s.source enum = %v, want %v", name, gotEnum, wantEnum)
+			}
+
+			actRefProp, _ := props["activityRef"].(map[string]any)
+			actRefDesc, _ := actRefProp["description"].(string)
+			if !strings.Contains(actRefDesc, "youtube:video:<id>") {
+				t.Errorf("%s.activityRef description must document youtube:video:<id> normalization", name)
+			}
+
+			schema := schemaOf(t, doc, name)
+
+			// Backwards-compatible legacy row omitting all new optional fields.
+			legacy := map[string]any{
+				"organizationId": "00000000-0000-0000-0000-000000000000",
+				"platform":       "linkedin",
+				"activityRef":    "urn:li:activity:12345",
+				"readingDate":    "2026-12-21",
+				"subject":        "Meshery",
+				"link":           "https://www.linkedin.com/feed/update/urn:li:activity:12345",
+				"matched":        true,
+				"sourceFile":     "export.xls",
+			}
+			if err := schema.VisitJSON(legacy); err != nil {
+				t.Errorf("legacy row without new optional fields failed validation: %v", err)
+			}
+
+			// Extended row with readAt, valid source enum values, and zero/null figures.
+			row := eventMetadataTemplate(t, "schemas/constructs/v1beta3/activity_metrics")
+			if err := schema.VisitJSON(row); err != nil {
+				t.Fatalf("template row failed validation: %v", err)
+			}
+			row["readAt"] = "2026-12-21T14:30:00Z"
+			for _, src := range wantEnum {
+				row["source"] = src
+				if err := schema.VisitJSON(row); err != nil {
+					t.Errorf("source=%q failed validation: %v", src, err)
+				}
+			}
+			row["source"] = "invalid-source"
+			if err := schema.VisitJSON(row); err == nil {
+				t.Errorf("invalid source accepted, want validation error")
+			}
+			row["source"] = nil
+
+			for _, fig := range newFigures {
+				row[fig] = 0
+				if err := schema.VisitJSON(row); err != nil {
+					t.Errorf("%s=0 failed validation: %v", fig, err)
+				}
+				row[fig] = -1
+				if err := schema.VisitJSON(row); err == nil {
+					t.Errorf("%s=-1 accepted, want validation error", fig)
+				}
+				row[fig] = nil
+			}
+		})
 	}
 }

@@ -2,12 +2,12 @@ openapi: 3.0.0
 info:
   title: Activity Metrics
   description: |
-    OpenAPI schema for per-activity reception figures for one post, from
-    a page's analytics export. The posting client stores each row as an
+    OpenAPI schema for per-activity reception figures for one post, collected
+    from a platform export, API, or page. The posting client stores each row as an
     entry of the organization's `activity-metrics` ledger (see the ledger
     construct), keyed by (platform, activityRef, readingDate): a later
-    export adds a reading for its own day and never replaces another day's,
-    and a re-import of the same day replaces that day's row. This construct
+    collection adds a reading for its own day and never replaces another day's,
+    and recording the same day again replaces that day's row. This construct
     names the entry value's shape and declares the typed read over that
     ledger; rows are written through the ledger routes.
     Organization scope: the read acts only in the organization the session
@@ -45,7 +45,7 @@ paths:
         title: Read post reception
         scope: analytics:read
         description: >-
-          Read-only. Returns how the organization's posts were received (LinkedIn page exports today): one row per post (`activityRef`, the post's URN, and `link`) and export day (`readingDate`), with `impressions`, `views`, `clicks`, `clickThroughRate`, `likes`, `comments`, `reposts`, `follows` and `engagementRate`. A later export adds a new reading, so a post's current figures are its row with the latest `readingDate`; never sum a post's rows. `matched` says whether the post is one of the organization's content items (`contentRow` is its row number); an unmatched post was made outside the queue and still counts as the page's reception. A null figure was blank in the export, never zero. Filter by `contentItemId` (the content item whose `promotion_link` names the post; no link means no rows), `activityRef`, `subject` (the exact page name), `platform`, and `since` and `until` days (inclusive). Rows come oldest day first; send `nextCursor` back as `cursor`, with the same filters, until it is null. `latestReadingAt` is when the newest row matching every filter but the days was recorded: rows exist only when a computer imported the page's analytics export, so a null or old value means the figures are stale. An `X-Current-Orgid` or `contentItemId` that is not a UUID, a malformed day, `since` after `until` or a cursor the server did not issue answers 400; a `contentItemId` that names no live content item of the organization answers 404.
+          Read-only. Returns how the organization's posts were received: one row per post (`activityRef` and `link`) and reading day (`readingDate`, with optional `readAt` timestamp and `source`: `export`, `api` or `page`), with `impressions`, `views`, `clicks`, `clickThroughRate`, `likes`, `comments`, `reposts`, `follows`, `engagementRate`, `replies`, `quotes`, `bookmarks` and `shares`. A later collection adds a new reading, so a post's current figures are its row with the latest `readingDate`; never sum a post's rows. `matched` says whether the post is one of the organization's content items (`contentRow` is its row number); an unmatched post was made outside the queue and still counts as the page's reception. A null figure was not reported by the source, never zero. Filter by `contentItemId` (the content item whose `promotion_link` names the post; no link means no rows), `activityRef`, `subject` (the exact page name), `platform`, and `since` and `until` days (inclusive). Rows come oldest day first; send `nextCursor` back as `cursor`, with the same filters, until it is null. `latestReadingAt` is when the newest row matching every filter but the days was recorded: rows exist only once the analytics have been collected, so a null or old value means the figures are stale. An `X-Current-Orgid` or `contentItemId` that is not a UUID, a malformed day, `since` after `until` or a cursor the server did not issue answers 400; a `contentItemId` that names no live content item of the organization answers 404.
       description: |
         Returns the organization's per-post reception readings from its `activity-metrics`
         ledger, oldest `readingDate` first, then by `subject`, `platform` and `activityRef`. The text filters match exactly; `since` and
@@ -134,7 +134,7 @@ components:
       name: platform
       in: query
       required: false
-      description: Only rows on this platform (for example `linkedin`).
+      description: Only rows on this platform (for example `linkedin`, `youtube`, `x`).
       schema:
         type: string
         minLength: 1
@@ -159,7 +159,7 @@ components:
       name: activityRef
       in: query
       required: false
-      description: Only readings of this post, by its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) or by its link, which the server normalizes to the URN the same way the import does.
+      description: Only readings of this post, by its normalized identifier (LinkedIn URN `urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`, `youtube:video:<id>` for YouTube, or the platform post id from the link for other platforms) or by its link, which the server normalizes the same way collection does.
       schema:
         type: string
         minLength: 1
@@ -203,4 +203,4 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: When the newest reading matching every filter but `since`, `until` and the cursor was recorded; null when there is none. Rows exist only when a computer imported the page's analytics export, so this says how fresh the figures are.
+          description: When the newest reading matching every filter but `since`, `until` and the cursor was recorded; null when there is none. Rows exist only once the analytics have been collected, so this says how fresh the figures are.

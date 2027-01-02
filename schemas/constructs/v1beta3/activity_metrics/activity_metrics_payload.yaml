@@ -1,7 +1,7 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Activity Metrics Payload Schema
 description: |
-  Payload for recording one activity's reception figures as of one export,
+  Payload for recording one activity's reception figures as of one collection,
   the value of an `activity-metrics` ledger entry. Contains only
   client-settable fields; the row has no server-generated fields, because
   the ledger stores the value as sent (the entry envelope carries the
@@ -30,11 +30,12 @@ properties:
   platform:
     type: string
     maxLength: 64
-    description: The platform the activity was posted to (today only `linkedin` produces these exports).
+    description: The platform the activity was posted to (for example `linkedin`, `youtube`, `x`).
   activityRef:
     type: string
     maxLength: 255
-    description: The activity's platform identifier, normalized to its URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`) so the encoded and plain spellings of one link agree. The URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs; the exports name each post by one link, so readings of the same post line up across exports.
+    description: >-
+      The activity's platform identifier, normalized so readings of the same post line up across collections: a LinkedIn URN (`urn:li:activity:<id>`, `urn:li:share:<id>` or `urn:li:ugcPost:<id>`), `youtube:video:<id>` for YouTube, or the platform post id from the link for other platforms. For LinkedIn, the URN kind is kept, so one post reached as both an activity URN and a share URN is two activityRefs.
   readingDate:
     type: string
     format: date
@@ -146,3 +147,37 @@ properties:
     type: string
     maxLength: 1024
     description: The export file the row was read from; empty when the row did not come from a file export.
+  readAt:
+    type: string
+    format: date-time
+    nullable: true
+    description: When the figures were read from the platform or export, in UTC, so intraday readings can be represented when collection supports them; null when only the calendar reading date is recorded.
+  source:
+    type: string
+    nullable: true
+    enum:
+      - export
+      - api
+      - page
+    description: >-
+      How the figures were collected: a platform analytics export file (`export`), the platform's API (`api`), or the platform's page in a browser (`page`); null when not recorded.
+  replies:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Replies the activity had gathered by the reading date; null when the source did not report it.
+  quotes:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Quotes the activity had gathered by the reading date; null when the source did not report it.
+  bookmarks:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Bookmarks or saves the activity had gathered by the reading date; null when the source did not report it.
+  shares:
+    type: integer
+    nullable: true
+    minimum: 0
+    description: Shares the activity had gathered by the reading date; null when the source did not report it.
