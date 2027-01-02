@@ -16,7 +16,7 @@ reads, replaces or deletes it.
 | `subType` | `oauth`, the only thing that tells it from a browser-session `linkedin` connection |
 | `credentialId` | the credential holding a `LinkedInCredential` |
 | `metadata` | `LinkedInConnectionMetadata`: `userId`, `memberName`, `postingMemberName`, `expiresAt`, `scopes`, `credentialFingerprint`, `app`, `grants`, `lastGrants`, `needsReconnect`, `reconnectReason` |
-| `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged: it is not set back to `connected`, silence does not make it read `disconnected`, and a `426` does not set `maintenance` |
+| `status` | `connected` while the token is stored, `disconnected` after `disconnectLinkedIn`; `updateConnection` carries it forward, `updateConnectionStatus` (not yet served; meshery/meshery#27712) refuses it with `409`, and `patchConnectionMetadata` (not yet served) leaves it unchanged, so only the callback and disconnect change it, and `recordConnectionHeartbeat` leaves it unchanged: it is not set back to `connected`, silence does not make it read `disconnected`, and a `426` does not set `maintenance` |
 
 A consumer that reads destinations by platform kind gets both connections for one
 LinkedIn account and must pick by `subType`. The browser-session connection
@@ -225,7 +225,7 @@ new sign-in. A caller prevents it by saying which sign-in it means.
 
 | Field | Where | Meaning |
 | --- | --- | --- |
-| `LinkedInConnectionMetadata.credentialFingerprint` | every read of the connection | The stored credential's `fingerprint`. Server-written; `handleLinkedInCallback` changes it every time it stores a token and a server refresh changes it with the rewritten credential, `disconnectLinkedIn` removes it, and `updateConnection` can neither set nor erase it. Compare for equality only. |
+| `LinkedInConnectionMetadata.credentialFingerprint` | every read of the connection | The stored credential's `fingerprint`. Server-written; `handleLinkedInCallback` changes it every time it stores a token and a server refresh changes it with the rewritten credential, `disconnectLinkedIn` removes it, `updateConnection` can neither set nor erase it, and `patchConnectionMetadata` (not yet served; meshery/meshery#27712) refuses it with `409`. Compare for equality only. |
 | `LinkedInDisconnectPayload.expectedFingerprint` | optional `disconnectLinkedIn` body | The `credentialFingerprint` the caller last read. |
 
 What `disconnectLinkedIn` answers:

@@ -366,7 +366,8 @@ authorize the App, which the server stores on the caller's GitHub connection
   `ownerLogin`), not GitHub's snake_case answer; Cloud projects it.
 - `registerConnection` and `updateConnection` refuse with a `409` MeshKit error a write
   that would give a connection the GitHub App connection's identity (name `GitHub App`, sub_type
-  `git`), and an edit of that connection cannot set or erase its server-written installation keys.
+  `git`), and an edit of that connection cannot set or erase its server-written installation keys
+  (`patchConnectionMetadata`, not yet served, refuses writes to them with `409`; rollout is tracked in meshery/meshery#27712).
 
 ## Connection registration conflicts
 
