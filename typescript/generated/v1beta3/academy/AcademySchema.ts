@@ -2305,6 +2305,7 @@ const AcademySchema: Record<string, unknown> = {
             "name": "type",
             "in": "path",
             "required": true,
+            "description": "Type of academy content (for example, learning-paths or challenges).",
             "schema": {
               "type": "string"
             }
@@ -2313,6 +2314,7 @@ const AcademySchema: Record<string, unknown> = {
             "name": "orgId",
             "in": "path",
             "required": true,
+            "description": "Unique identifier of the organization owning the academy content.",
             "schema": {
               "type": "string"
             }
@@ -2321,6 +2323,7 @@ const AcademySchema: Record<string, unknown> = {
             "name": "slug",
             "in": "path",
             "required": true,
+            "description": "URL-friendly slug identifying the academy content.",
             "schema": {
               "type": "string"
             }

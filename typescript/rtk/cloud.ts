@@ -10994,8 +10994,11 @@ export type GetAcademyContentApiResponse = /** status 200 A single academy conte
   };
 };
 export type GetAcademyContentApiArg = {
+  /** Type of academy content (for example, learning-paths or challenges). */
   type: string;
+  /** Unique identifier of the organization owning the academy content. */
   orgId: string;
+  /** URL-friendly slug identifying the academy content. */
   slug: string;
 };
 export type RegisterToAcademyContentApiResponse = /** status 201 registered content */ {
@@ -23555,6 +23558,7 @@ export type GetCatalogContentApiResponse = /** status 200 Catalog content page *
   }[];
 };
 export type GetCatalogContentApiArg = {
+  /** Catalog content type to retrieve (for example, patterns or filters). */
   pathType: string;
   /** Get responses by page */
   page?: number;
@@ -23564,14 +23568,23 @@ export type GetCatalogContentApiArg = {
   search?: string;
   /** Get ordered responses */
   order?: string;
+  /** Optional catalog content type filter. */
   queryType?: string;
+  /** Filter catalog content by technology name. */
   technology?: string;
+  /** When true, include usage and engagement metrics in the response. */
   metrics?: boolean;
+  /** Filter catalog content by class (for example, community or official). */
   class?: string;
+  /** Filter catalog content by author user ID. */
   userId?: string;
+  /** Filter catalog content by organization ID. */
   orgId?: string;
+  /** Filter catalog content by workspace ID. */
   workspaceId?: string;
+  /** Filter catalog content by team ID. */
   teamId?: string;
+  /** When true, populate related metadata and nested fields in the response. */
   populate?: boolean;
 };
 export type PublishCatalogContentApiResponse = /** status 200 Catalog request result */ {
@@ -23780,6 +23793,7 @@ export type PublishCatalogContentApiResponse = /** status 200 Catalog request re
   updatedAt: string;
 };
 export type PublishCatalogContentApiArg = {
+  /** Catalog content type to publish (for example, patterns or filters). */
   type: string;
   body: {
     [key: string]: any;
@@ -23991,6 +24005,7 @@ export type UnPublishCatalogContentApiResponse = /** status 200 Catalog request 
   updatedAt: string;
 };
 export type UnPublishCatalogContentApiArg = {
+  /** Catalog content type to unpublish (for example, patterns or filters). */
   type: string;
   body: {
     [key: string]: any;
@@ -24081,8 +24096,11 @@ export type GetResourceAccessActorsByTypeApiResponse = /** status 200 Resource a
   }[];
 };
 export type GetResourceAccessActorsByTypeApiArg = {
+  /** Kind of resource whose access actors are queried (pattern, filter, or view). */
   resourceType: string;
+  /** ID of the resource whose access actors are queried. */
   resourceId: string;
+  /** Actor type to list access records for (user or team). */
   actorType: string;
 };
 export type ShareDesignApiResponse = unknown;
@@ -24327,6 +24345,7 @@ export type GetCatalogRequestApiArg = {
   search?: string;
   /** Get ordered responses */
   order?: string;
+  /** Optional filter expression for catalog requests (for example, status or requester). */
   filter?: string;
 };
 export type CreateEnvironmentApiResponse = /** status 201 Created environment */ {

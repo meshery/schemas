@@ -18506,18 +18506,28 @@ export interface operations {
                 search?: string;
                 /** @description Get ordered responses */
                 order?: string;
+                /** @description Optional catalog content type filter. */
                 type?: string;
+                /** @description Filter catalog content by technology name. */
                 technology?: string;
+                /** @description When true, include usage and engagement metrics in the response. */
                 metrics?: boolean;
+                /** @description Filter catalog content by class (for example, community or official). */
                 class?: string;
+                /** @description Filter catalog content by author user ID. */
                 userId?: string;
+                /** @description Filter catalog content by organization ID. */
                 orgId?: string;
+                /** @description Filter catalog content by workspace ID. */
                 workspaceId?: string;
+                /** @description Filter catalog content by team ID. */
                 teamId?: string;
+                /** @description When true, populate related metadata and nested fields in the response. */
                 populate?: boolean;
             };
             header?: never;
             path: {
+                /** @description Catalog content type to retrieve (for example, patterns or filters). */
                 type: string;
             };
             cookie?: never;
@@ -19025,6 +19035,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Catalog content type to publish (for example, patterns or filters). */
                 type: string;
             };
             cookie?: never;
@@ -19444,6 +19455,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Catalog content type to unpublish (for example, patterns or filters). */
                 type: string;
             };
             cookie?: never;
@@ -20333,8 +20345,11 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Kind of resource whose access actors are queried (pattern, filter, or view). */
                 resourceType: string;
+                /** @description ID of the resource whose access actors are queried. */
                 resourceId: string;
+                /** @description Actor type to list access records for (user or team). */
                 actorType: string;
             };
             cookie?: never;
@@ -20555,6 +20570,7 @@ export interface operations {
                 search?: string;
                 /** @description Get ordered responses */
                 order?: string;
+                /** @description Optional filter expression for catalog requests (for example, status or requester). */
                 filter?: string;
             };
             header?: never;

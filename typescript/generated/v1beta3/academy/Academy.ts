@@ -6023,8 +6023,11 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Type of academy content (for example, learning-paths or challenges). */
                 type: string;
+                /** @description Unique identifier of the organization owning the academy content. */
                 orgId: string;
+                /** @description URL-friendly slug identifying the academy content. */
                 slug: string;
             };
             cookie?: never;

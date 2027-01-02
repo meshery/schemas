@@ -26559,6 +26559,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "type",
             "in": "path",
             "required": true,
+            "description": "Catalog content type to retrieve (for example, patterns or filters).",
             "schema": {
               "type": "string"
             }
@@ -26601,6 +26602,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "type",
             "in": "query",
             "required": false,
+            "description": "Optional catalog content type filter.",
             "schema": {
               "type": "string"
             }
@@ -26609,6 +26611,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "technology",
             "in": "query",
             "required": false,
+            "description": "Filter catalog content by technology name.",
             "schema": {
               "type": "string"
             }
@@ -26617,6 +26620,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "metrics",
             "in": "query",
             "required": false,
+            "description": "When true, include usage and engagement metrics in the response.",
             "schema": {
               "type": "boolean"
             }
@@ -26625,6 +26629,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "class",
             "in": "query",
             "required": false,
+            "description": "Filter catalog content by class (for example, community or official).",
             "schema": {
               "type": "string"
             }
@@ -26633,6 +26638,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "userId",
             "in": "query",
             "required": false,
+            "description": "Filter catalog content by author user ID.",
             "schema": {
               "type": "string"
             }
@@ -26641,6 +26647,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "orgId",
             "in": "query",
             "required": false,
+            "description": "Filter catalog content by organization ID.",
             "schema": {
               "type": "string"
             }
@@ -26649,6 +26656,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "workspaceId",
             "in": "query",
             "required": false,
+            "description": "Filter catalog content by workspace ID.",
             "schema": {
               "type": "string"
             }
@@ -26657,6 +26665,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "teamId",
             "in": "query",
             "required": false,
+            "description": "Filter catalog content by team ID.",
             "schema": {
               "type": "string"
             }
@@ -26665,6 +26674,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "populate",
             "in": "query",
             "required": false,
+            "description": "When true, populate related metadata and nested fields in the response.",
             "schema": {
               "type": "boolean"
             }
@@ -28016,6 +28026,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "type",
             "in": "path",
             "required": true,
+            "description": "Catalog content type to publish (for example, patterns or filters).",
             "schema": {
               "type": "string"
             }
@@ -29097,6 +29108,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "type",
             "in": "path",
             "required": true,
+            "description": "Catalog content type to unpublish (for example, patterns or filters).",
             "schema": {
               "type": "string"
             }
@@ -31171,6 +31183,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "resourceType",
             "in": "path",
             "required": true,
+            "description": "Kind of resource whose access actors are queried (pattern, filter, or view).",
             "schema": {
               "type": "string"
             }
@@ -31179,6 +31192,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "resourceId",
             "in": "path",
             "required": true,
+            "description": "ID of the resource whose access actors are queried.",
             "schema": {
               "type": "string"
             }
@@ -31187,6 +31201,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "actorType",
             "in": "path",
             "required": true,
+            "description": "Actor type to list access records for (user or team).",
             "schema": {
               "type": "string"
             }
@@ -31614,6 +31629,7 @@ const DesignSchema: Record<string, unknown> = {
             "name": "filter",
             "in": "query",
             "required": false,
+            "description": "Optional filter expression for catalog requests (for example, status or requester).",
             "schema": {
               "type": "string"
             }
