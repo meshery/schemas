@@ -17,10 +17,8 @@ class GetKeyByIdResponse200:
     """Represents an authorization key used for access control.
 
     Attributes:
-        id (UUID): A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core
-            definition is used across different schemas.
-        owner (UUID): A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core
-            definition is used across different schemas.
+        id (UUID): Unique identifier for the key.
+        owner (UUID): Owner of the key.
         function (str): Operation permitted by the key.
         category (str): Category for the key.
         subcategory (str): Subcategory for the key.

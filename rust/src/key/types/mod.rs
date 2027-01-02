@@ -23,9 +23,9 @@ pub struct GetKeyByIdResponse {
     pub description: GetKeyByIdResponseDescription,
     #[doc = "Operation permitted by the key."]
     pub function: GetKeyByIdResponseFunction,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Unique identifier for the key."]
     pub id: ::uuid::Uuid,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Owner of the key."]
     pub owner: ::uuid::Uuid,
     #[doc = "Subcategory for the key."]
     pub subcategory: GetKeyByIdResponseSubcategory,
@@ -292,9 +292,9 @@ pub struct GetKeysResponseKeysItem {
     pub description: GetKeysResponseKeysItemDescription,
     #[doc = "Operation permitted by the key."]
     pub function: GetKeysResponseKeysItemFunction,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Unique identifier for the key."]
     pub id: ::uuid::Uuid,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Owner of the key."]
     pub owner: ::uuid::Uuid,
     #[doc = "Subcategory for the key."]
     pub subcategory: GetKeysResponseKeysItemSubcategory,
@@ -527,6 +527,71 @@ impl<'de> ::serde::Deserialize<'de> for GetKeysResponseKeysItemSubcategory {
     }
 }
 
+#[doc = "An organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body."]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct GetUserKeysOrgId(::std::string::String);
+impl ::std::ops::Deref for GetUserKeysOrgId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+
+impl ::std::convert::From<GetUserKeysOrgId> for ::std::string::String {
+    fn from(value: GetUserKeysOrgId) -> Self {
+        value.0
+    }
+}
+
+impl ::std::str::FromStr for GetUserKeysOrgId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+
+impl ::std::convert::TryFrom<&str> for GetUserKeysOrgId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 36usize {
+            return Err("longer than 36 characters".into());
+        }
+
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> = ::std::sync::LazyLock::new(
+            || {
+                :: regress :: Regex :: with_flags ("^(all|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$" , "u") . unwrap ()
+            },
+        );
+        if PATTERN.find(value).is_none() {
+            return Err ("doesn't match pattern \"^(all|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$\"" . into ()) ;
+        }
+
+        Ok(Self(value.to_string()))
+    }
+}
+
+impl ::std::convert::TryFrom<::std::string::String> for GetUserKeysOrgId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+
+impl<'de> ::serde::Deserialize<'de> for GetUserKeysOrgId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(::std::string::String::deserialize(deserializer)?)
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+
 #[doc = "A paginated list of authorization keys."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
 pub struct GetUserKeysResponse {
@@ -561,9 +626,9 @@ pub struct GetUserKeysResponseKeysItem {
     pub description: GetUserKeysResponseKeysItemDescription,
     #[doc = "Operation permitted by the key."]
     pub function: GetUserKeysResponseKeysItemFunction,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Unique identifier for the key."]
     pub id: ::uuid::Uuid,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Owner of the key."]
     pub owner: ::uuid::Uuid,
     #[doc = "Subcategory for the key."]
     pub subcategory: GetUserKeysResponseKeysItemSubcategory,
@@ -815,9 +880,9 @@ pub struct Key {
     pub description: KeyDescription,
     #[doc = "Operation permitted by the key."]
     pub function: KeyFunction,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Unique identifier for the key."]
     pub id: ::uuid::Uuid,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Owner of the key."]
     pub owner: ::uuid::Uuid,
     #[doc = "Subcategory for the key."]
     pub subcategory: KeySubcategory,
@@ -1028,9 +1093,9 @@ pub struct KeyPageKeysItem {
     pub description: KeyPageKeysItemDescription,
     #[doc = "Operation permitted by the key."]
     pub function: KeyPageKeysItemFunction,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Unique identifier for the key."]
     pub id: ::uuid::Uuid,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Owner of the key."]
     pub owner: ::uuid::Uuid,
     #[doc = "Subcategory for the key."]
     pub subcategory: KeyPageKeysItemSubcategory,
@@ -1275,7 +1340,7 @@ pub struct KeyPayload {
     #[doc = "Operation permitted by the key."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub function: ::std::option::Option<KeyPayloadFunction>,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Existing key identifier for updates."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<::uuid::Uuid>,
     #[doc = "Subcategory for the key."]
@@ -1575,7 +1640,7 @@ pub struct UpsertKeyBody {
     #[doc = "Operation permitted by the key."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub function: ::std::option::Option<UpsertKeyBodyFunction>,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Existing key identifier for updates."]
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<::uuid::Uuid>,
     #[doc = "Subcategory for the key."]
@@ -1826,9 +1891,9 @@ pub struct UpsertKeyResponse {
     pub description: UpsertKeyResponseDescription,
     #[doc = "Operation permitted by the key."]
     pub function: UpsertKeyResponseFunction,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Unique identifier for the key."]
     pub id: ::uuid::Uuid,
-    #[doc = "A Universally Unique Identifier used to uniquely identify entities in Meshery. The UUID core definition is used across different schemas."]
+    #[doc = "Owner of the key."]
     pub owner: ::uuid::Uuid,
     #[doc = "Subcategory for the key."]
     pub subcategory: UpsertKeyResponseSubcategory,

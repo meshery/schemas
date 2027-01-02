@@ -79,10 +79,10 @@ impl ClientInfo<()> for Client {
 impl ClientHooks<()> for &Client {}
 #[allow(clippy::all)]
 impl Client {
-    #[doc = "Get User Keys\n\nGet all keys based on roles assigned to user\n\nSends a `GET` request to `/api/identity/orgs/{orgId}/users/keys`\n\nArguments:\n- `org_id`: Organization ID\n- `page`: Get responses by page\n- `page_size`: Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`.\n- `pagesize`: Get responses by pagesize. Deprecated alias of pageSize.\n"]
+    #[doc = "Get User Keys\n\nGet all keys based on roles assigned to user. An `orgId` of `all` reads every organization and needs View All Organizations; from anyone else it answers 403 with the `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError` body is a permission refusal, such as a keychain-scoped token that may not make the call.\n\nSends a `GET` request to `/api/identity/orgs/{orgId}/users/keys`\n\nArguments:\n- `org_id`: Organization ID, or `all` for every organization at once. Only a holder of View All Organizations may send `all`; anyone else is answered 403 with the `AllOrganizationsScopeRefusedError` body.\n- `page`: Get responses by page\n- `page_size`: Number of responses to return per page. Canonical camelCase pagination parameter; prefer this over the deprecated all-lowercase `pagesize`.\n- `pagesize`: Get responses by pagesize. Deprecated alias of pageSize.\n"]
     pub async fn get_user_keys<'a>(
         &'a self,
-        org_id: &'a ::uuid::Uuid,
+        org_id: &'a types::GetUserKeysOrgId,
         page: Option<u64>,
         page_size: Option<::std::num::NonZeroU64>,
         pagesize: Option<i64>,
@@ -120,6 +120,7 @@ impl Client {
         match response.status().as_u16() {
             200u16 => ResponseValue::from_response(response).await,
             401u16 => Err(Error::ErrorResponse(ResponseValue::stream(response))),
+            403u16 => Err(Error::ErrorResponse(ResponseValue::stream(response))),
             404u16 => Err(Error::ErrorResponse(ResponseValue::stream(response))),
             500u16 => Err(Error::ErrorResponse(ResponseValue::stream(response))),
             _ => Err(Error::UnexpectedResponse(response)),
