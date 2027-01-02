@@ -240,8 +240,9 @@ func TestPlatformDriftCaptureRefusesOtherShapes(t *testing.T) {
 	}
 }
 
-// A Go consumer such as Cloud decodes drift.json into the generated type; a
-// field the type drops or renames would be lost from the engineer's copy.
+// A Go consumer that adopts this schema, as Cloud is to, decodes drift.json
+// into the generated type; a field the type drops or renames would be lost
+// from the engineer's copy.
 func TestPlatformDriftCaptureGoTypeRoundTrips(t *testing.T) {
 	var capture support.PlatformDriftCapture
 	dec := json.NewDecoder(strings.NewReader(engineCapture))
