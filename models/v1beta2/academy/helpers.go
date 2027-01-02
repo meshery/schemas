@@ -34,7 +34,7 @@ type HugoQuiz struct {
 	PassPercentageLegacy       float32            `json:"pass_percentage"`
 	PassPercentageCamel        *float32           `json:"passPercentage,omitempty"`
 	TimeLimitLegacy            hugoQuizInt        `json:"time_limit"`
-	TimeLimitCamel             *int               `json:"timeLimit,omitempty"`
+	TimeLimitCamel             *hugoQuizInt       `json:"timeLimit,omitempty"`
 	MaxAttemptsLegacy          int                `json:"max_attempts"`
 	MaxAttemptsCamel           *int               `json:"maxAttempts,omitempty"`
 	Questions                  []HugoQuestion     `json:"questions"`
@@ -444,9 +444,12 @@ func (quiz HugoQuiz) passPercentage() float32 {
 	return quiz.PassPercentageLegacy
 }
 
+// timeLimit returns the camelCase value whenever that key is present and not
+// null, even when it means no limit, so an empty timeLimit still overrides a
+// positive time_limit.
 func (quiz HugoQuiz) timeLimit() int {
 	if quiz.TimeLimitCamel != nil {
-		return *quiz.TimeLimitCamel
+		return int(*quiz.TimeLimitCamel)
 	}
 	return int(quiz.TimeLimitLegacy)
 }
