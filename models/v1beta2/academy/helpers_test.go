@@ -2,6 +2,7 @@ package academy
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -373,5 +374,42 @@ func TestQuizUnmarshalJSON_LegacyInfiniteTimeLimit(t *testing.T) {
 	}
 	if quiz.TimeLimit != 0 || quiz.PassPercentage != 70 {
 		t.Fatalf("got timeLimit %d, passPercentage %v", quiz.TimeLimit, quiz.PassPercentage)
+	}
+}
+
+func TestQuizUnmarshalJSON_TextTimeLimit(t *testing.T) {
+	tests := []struct {
+		name      string
+		timeLimit string
+		want      int
+	}{
+		{name: "number", timeLimit: `25`, want: 25},
+		{name: "numeric string", timeLimit: `"25"`, want: 25},
+		{name: "zero string", timeLimit: `"0"`, want: 0},
+		{name: "infinite", timeLimit: `"infinite"`, want: 0},
+		{name: "empty string", timeLimit: `""`, want: 0},
+	}
+
+	for _, key := range []string{"time_limit", "timeLimit"} {
+		for _, tt := range tests {
+			t.Run(key+"/"+tt.name, func(t *testing.T) {
+				payload := fmt.Sprintf(`{
+					"id": "intro-quiz",
+					"org_id": "11111111-1111-1111-1111-111111111111",
+					"title": "Intro Quiz",
+					"date": "2026-01-01",
+					"lastmod": "2026-01-01",
+					%q: %s
+				}`, key, tt.timeLimit)
+
+				var quiz Quiz
+				if err := json.Unmarshal([]byte(payload), &quiz); err != nil {
+					t.Fatalf("unmarshal quiz: %v", err)
+				}
+				if quiz.TimeLimit != tt.want {
+					t.Fatalf("got timeLimit %d, want %d", quiz.TimeLimit, tt.want)
+				}
+			})
+		}
 	}
 }

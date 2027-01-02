@@ -34,7 +34,7 @@ type HugoQuiz struct {
 	PassPercentageLegacy       float32            `json:"pass_percentage"`
 	PassPercentageCamel        *float32           `json:"passPercentage,omitempty"`
 	TimeLimitLegacy            hugoQuizInt        `json:"time_limit"`
-	TimeLimitCamel             *int               `json:"timeLimit,omitempty"`
+	TimeLimitCamel             *hugoQuizInt       `json:"timeLimit,omitempty"`
 	MaxAttemptsLegacy          int                `json:"max_attempts"`
 	MaxAttemptsCamel           *int               `json:"maxAttempts,omitempty"`
 	Questions                  []HugoQuestion     `json:"questions"`
@@ -446,7 +446,7 @@ func (quiz HugoQuiz) passPercentage() float32 {
 
 func (quiz HugoQuiz) timeLimit() int {
 	if quiz.TimeLimitCamel != nil {
-		return *quiz.TimeLimitCamel
+		return int(*quiz.TimeLimitCamel)
 	}
 	return int(quiz.TimeLimitLegacy)
 }
