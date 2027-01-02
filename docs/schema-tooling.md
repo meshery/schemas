@@ -264,6 +264,7 @@ The label commenter's issue comments stay in `label-commenter.yml` on the `issue
 A fork's copy of the first half can run on any `pull_request` event, such as `closed`, and name a label already on its pull request. Because the config's `pr` entries set `action: open`, that would repost the comment and reopen a closed pull request. So `label-commenter-pr.yml` also requires a `labeled` event for that label on the pull request from at most 10 minutes before the first half's run was created, with the pull request not closed after that event, and fails the run otherwise. Labeling an already closed pull request still reopens it.
 
 A `workflow_run` workflow runs only from the default branch, so a change to a second half is first exercised after merge: check its runs on the next pull request event. A pull request from a first-time contributor runs the first half only after a maintainer approves its workflows, so its labels and comments wait until then.
+
 GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so a label added then gets no comment. To get it, resolve the conflict, then remove the label and add it again.
 
 ## Running no-mistakes from a worktree
