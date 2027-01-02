@@ -32,8 +32,13 @@ paths:
         orders rows by `lastLoginTime DESC NULLS LAST, id ASC` and returns
         `nextCursor`; omitting both keeps offset paging unchanged. Combining
         `cursor` or `limit` with `page`, `pageSize`, or `order` answers 400.
+        An `orgId` of `all` reads every organization and needs View All
+        Organizations; from anyone else it answers 403 with the
+        `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError`
+        body is a permission refusal, such as a keychain-scoped token that may
+        not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/cursor"
@@ -54,7 +59,7 @@ paths:
         "401":
           $ref: "#/components/responses/MeshkitError401"
         "403":
-          $ref: "#/components/responses/403"
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -451,6 +456,8 @@ paths:
           $ref: "#/components/responses/500"
 components:
   responses:
+    PermissionOrAllOrganizationsScopeRefused:
+      $ref: "../core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
     OrganizationSelectionRequired:
       $ref: "../../v1beta2/core/api.yml#/components/responses/OrganizationSelectionRequired"
     400:
@@ -501,6 +508,16 @@ components:
       schema:
         type: string
         format: uuid
+    orgIdOrAll:
+      name: orgId
+      in: path
+      description: >-
+        Organization ID, or `all` for every organization at once. Only a
+        holder of View All Organizations may send `all`; anyone else is
+        answered 403 with the `AllOrganizationsScopeRefusedError` body.
+      required: true
+      schema:
+        $ref: "../core/api.yml#/components/schemas/OrganizationIdOrAll"
     userId:
       name: userId
       in: path

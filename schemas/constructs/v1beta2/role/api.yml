@@ -87,8 +87,13 @@ paths:
         strings (User.roleNames and Role.roleName are open arrays, not an
         enumeration), so clients should list them here rather than hard-code a
         fixed set.
+        An `orgId` of `all` reads every organization and needs View All
+        Organizations; from anyone else it answers 403 with the
+        `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError`
+        body is a permission refusal, such as a keychain-scoped token that may
+        not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
         - $ref: "#/components/parameters/search"
@@ -105,6 +110,8 @@ paths:
                 $ref: "#/components/schemas/RolesPage"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -175,9 +182,15 @@ paths:
         - roles
       summary: Get keychains for role
       operationId: getRoleKeychains
-      description: Returns all keychains assigned to the specified role.
+      description: >-
+        Returns all keychains assigned to the specified role. An `orgId` of
+        `all` reads every organization and needs View All Organizations; from
+        anyone else it answers 403 with the
+        `AllOrganizationsScopeRefusedError` body. A 403 with a `MeshkitError`
+        body is a permission refusal, such as a keychain-scoped token that may
+        not make the call.
       parameters:
-        - $ref: "#/components/parameters/orgId"
+        - $ref: "#/components/parameters/orgIdOrAll"
         - $ref: "#/components/parameters/roleId"
         - $ref: "#/components/parameters/page"
         - $ref: "#/components/parameters/pageSize"
@@ -198,6 +211,8 @@ paths:
           $ref: "#/components/responses/400"
         "401":
           $ref: "#/components/responses/MeshkitError401"
+        "403":
+          $ref: "#/components/responses/PermissionOrAllOrganizationsScopeRefused"
         "404":
           $ref: "#/components/responses/404"
         "500":
@@ -257,6 +272,8 @@ components:
       bearerFormat: JWT
 
   responses:
+    PermissionOrAllOrganizationsScopeRefused:
+      $ref: "../core/api.yml#/components/responses/PermissionOrAllOrganizationsScopeRefused"
     400:
       $ref: "../../v1alpha1/core/api.yml#/components/responses/400"
     404:
@@ -274,6 +291,16 @@ components:
       required: true
       schema:
         $ref: "../../v1alpha1/core/api.yml#/components/schemas/uuid"
+    orgIdOrAll:
+      name: orgId
+      in: path
+      description: >-
+        Organization ID, or `all` for every organization at once. Only a
+        holder of View All Organizations may send `all`; anyone else is
+        answered 403 with the `AllOrganizationsScopeRefusedError` body.
+      required: true
+      schema:
+        $ref: "../core/api.yml#/components/schemas/OrganizationIdOrAll"
     roleId:
       name: roleId
       in: path

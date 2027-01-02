@@ -1117,7 +1117,6 @@ func TestOrganizationSelectorIsDeclared(t *testing.T) {
 		version, operationID string
 		doc, op              any
 	}{
-		{"v1beta3", "getWorkspaceById", workspaces, mustLookup(t, workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
 		{"v1beta1", "getWorkspaces", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces", "get")},
 		{"v1beta1", "getWorkspaceById", v1beta1Workspaces, mustLookup(t, v1beta1Workspaces, "paths", "/api/workspaces/{workspaceId}", "get")},
 	}

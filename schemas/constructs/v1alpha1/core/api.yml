@@ -889,9 +889,10 @@ components:
           minLength: 1
           description: The sentence the caller is shown, "Organization not found".
 
-    # The body of the 403 a Meshery Cloud workspace or environment read
-    # answers when its orgId is the "all" scope and the caller does not hold
-    # View All Organizations. Echo's default error handler writes it, so the
+    # The body of the 403 a Meshery Cloud read that takes an orgId (a
+    # workspace or environment read, or an organization-scoped identity read
+    # addressed as /api/identity/orgs/{orgId}/...) answers when that orgId is
+    # the "all" scope and the caller does not hold View All Organizations. Echo's default error handler writes it, so the
     # key is `message`, not the MeshkitError `error`. Mirror of v1beta2/core
     # (TestAllOrganizationsScopeRefusalIsDeclared pins it).
     AllOrganizationsScopeRefusedError:

@@ -107,16 +107,22 @@ found"}` as `application/json`, which Meshery Cloud writes through echo's defaul
 Organizations may name any organization). The list reads reference `OrganizationNotFound`. The by-id
 reads reference `OrganizationOrResourceNotFound`, which carries that JSON body beside the
 `text/plain` body of an unknown workspace or environment. A `403` on these reads is never a
-membership refusal. `getWorkspaceById` and `v1beta1` `getWorkspaces`, which take no `orgId`, declare
-`MeshkitError403` for a permission refusal, such as a keychain-scoped token without View Workspace.
-`getEnvironments`, `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta3` `getWorkspaces` take
-an `orgId` that may be `all`, the scope of every organization, which only a holder of View All
-Organizations may send. They declare `PermissionOrAllOrganizationsScopeRefused`, whose
+membership refusal. Deprecated `v1beta1` `getWorkspaces` and `getWorkspaceById`, which declare no
+`orgId`, declare `MeshkitError403` for a permission refusal, such as a keychain-scoped token without
+View Workspace. `getEnvironments`, `getEnvironmentById` (`v1beta1` and `v1beta3`) and `v1beta3`
+`getWorkspaces` and `getWorkspaceById` take an `orgId` query that may be `all`, the scope of every
+organization, which only a holder of View All Organizations may send. So do the organization-scoped
+identity reads whose path organization Meshery Cloud lets be `all`: `getUsersForOrg`, `getUserKeys`,
+`getTeams`, `getTeamById`, `listUsersNotInTeam`, `getAllRoles` and `getRoleKeychains` (`v1beta2`),
+through the `orgIdOrAll` path parameter and the `v1beta2/core` `OrganizationIdOrAll` schema. The
+writes on the same paths keep a UUID `orgId`: a write names one organization. All these reads declare `PermissionOrAllOrganizationsScopeRefused`, whose
 `application/json` body is one of two: the `MeshkitError` of a credential that may not make the call,
 such as a keychain-scoped token, or the `AllOrganizationsScopeRefusedError` body, `{"message":
 "user <email> lacks the permission to operate across all organizations"}`, which Meshery Cloud writes
-through echo's default error handler for `orgId=all` from anyone else. The `v1beta3` `orgId` of these
-reads is a UUID or the literal `all` (a `pattern`, not `format: uuid`). Deprecated `v1beta1/workspace` declares no `orgId` or
+through echo's default error handler for `orgId=all` from anyone else. The `v1beta3` `orgId` query and
+the `v1beta2` `orgIdOrAll` path parameter of these reads are a UUID or the literal `all` (a `pattern`,
+not `format: uuid`). `getWorkspaceById` does not compare its `orgId` with `X-Current-Orgid`: when both
+are sent, `orgId` decides. Deprecated `v1beta1/workspace` declares no `orgId` or
 `X-Current-Orgid` selector parameters, so its descriptions refer to the active organization context;
 `getEnvironments` and `getEnvironmentById` select the organization with the required `orgId` query
 parameter alone (no `X-Current-Orgid`). For a live member, `getWorkspaceById`, `getEnvironmentById`, and the six workspace

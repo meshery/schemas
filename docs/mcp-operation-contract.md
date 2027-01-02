@@ -608,9 +608,11 @@ organization. Separately, `getEnvironments` and `getEnvironmentById` are not
 `x-mcp` operations and do not declare `X-Current-Orgid`; they take the required
 `orgId` query parameter and follow the `OrganizationNotFound` rules in
 [HTTP response codes](http-api-design.md#http-response-codes). The `orgId` of
-`getWorkspaces` and of these environment reads may also be `all`, every
-organization at once, for a holder of View All Organizations; from anyone else
-it answers `403` with the `AllOrganizationsScopeRefusedError` body.
+`getWorkspaces`, `getWorkspaceById` and these environment reads may also be
+`all`, every organization at once, for a holder of View All Organizations; from
+anyone else it answers `403` with the `AllOrganizationsScopeRefusedError` body.
+`getWorkspaceById` reads the organization from its optional `orgId` query first,
+then from `X-Current-Orgid`, and does not compare the two.
 
 ## `Idempotency-Key`
 
