@@ -300,7 +300,7 @@ components:
         answered 403 with the `AllOrganizationsScopeRefusedError` body.
       required: true
       schema:
-        $ref: "../core/api.yml#/components/schemas/OrganizationIdOrAll"
+        $ref: "../../v1alpha1/core/api.yml#/components/schemas/OrganizationIdOrAll"
     roleId:
       name: roleId
       in: path

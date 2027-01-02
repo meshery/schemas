@@ -1005,7 +1005,10 @@ components:
 
     # Meshery Cloud compares an orgId with the literal "all" and otherwise
     # parses a UUID, so the two are what a read that honors the all scope
-    # admits. Only reads reference it: a write names one organization.
+    # admits. Only reads reference it: a write names one organization. Mirror
+    # of v1alpha1/core, which the Go models of the v1beta2 identity
+    # constructs resolve `core` to (TestAllOrganizationsScopeRefusalIsDeclared
+    # pins it).
     OrganizationIdOrAll:
       type: string
       description: >-

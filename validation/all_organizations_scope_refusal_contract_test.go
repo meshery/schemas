@@ -30,9 +30,11 @@ func TestAllOrganizationsScopeRefusalIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	core := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
 	v1alpha1 := loadOpenAPIDocument(t, filepath.Join(root, coreV1alpha1Spec))
-	if !reflect.DeepEqual(mustLookup(t, core, "components", "schemas", "AllOrganizationsScopeRefusedError"),
-		mustLookup(t, v1alpha1, "components", "schemas", "AllOrganizationsScopeRefusedError")) {
-		t.Error("v1alpha1/core AllOrganizationsScopeRefusedError differs from v1beta2/core; keep the mirror identical")
+	for _, name := range []string{"AllOrganizationsScopeRefusedError", "OrganizationIdOrAll"} {
+		if !reflect.DeepEqual(mustLookup(t, core, "components", "schemas", name),
+			mustLookup(t, v1alpha1, "components", "schemas", name)) {
+			t.Errorf("v1alpha1/core %s differs from v1beta2/core; keep the mirror identical", name)
+		}
 	}
 
 	reads := []struct {
