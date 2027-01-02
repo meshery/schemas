@@ -389,11 +389,11 @@ paths:
         - $ref: "#/components/parameters/orgIdQuery"
       responses:
         "200":
-          description: Environment page
+          description: Environment
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvironmentPage"
+                $ref: "#/components/schemas/Environment"
         "400":
           $ref: "#/components/responses/400"
         "401":
@@ -416,11 +416,11 @@ paths:
         $ref: "#/components/requestBodies/environmentPayload"
       responses:
         "200":
-          description: Environment page
+          description: Environment
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvironmentPage"
+                $ref: "#/components/schemas/Environment"
         "400":
           $ref: "#/components/responses/400"
         "401":
