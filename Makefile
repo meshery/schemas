@@ -186,8 +186,9 @@ test-workflows:
 	node --test tests/publish-openapi-docs.workflow.test.js tests/publish-schemas.workflow.test.js tests/refresh-permissions.workflow.test.js
 
 ## Run OAuth scope map regression tests (scope -> keychain -> permission keys)
+## and the duplicate permission constant name guard tests
 test-oauth-scopes:
-	node --test tests/oauth-scopes.test.js
+	node --test tests/oauth-scopes.test.js tests/permissions-duplicate-names.test.js
 
 ## Run verified-client list regression tests (entry rules, generated Go/TS equal the JSON)
 test-oauth-verified-clients:
