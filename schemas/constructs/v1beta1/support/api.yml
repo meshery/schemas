@@ -781,3 +781,329 @@ components:
             Where the stored archive is kept, as in SupportCasePackageReceipt;
             null until a package is stored, for a case sent without one, and
             once Cloud's retention period has removed the package.
+    PlatformDriftCapture:
+      type: object
+      description: >-
+        One sanitized platform-drift capture, the `drift.json` member of a
+        platform-drift support package, beside the scrubbed
+        `dom-snapshot.html` it describes. It records the platform, the action
+        stage, the failure cause, the compile-time selector-file SHA-256, the
+        engine, extension and browser versions, the redacted page URLs, title,
+        status and redirect chain, the selector ladder trace and the DOM
+        snapshot metadata, so engineers and automated remediation can
+        reproduce and fix platform UI drift offline. No operation carries it:
+        a posting client writes it into the package it uploads with
+        uploadSupportCasePackage, and Cloud checks the member against this
+        schema. The object is closed.
+      additionalProperties: false
+      required:
+        - schema
+        - fingerprint
+        - capturedAt
+        - platform
+        - action
+        - cause
+        - selectorFileSha256
+        - engineVersion
+        - page
+        - ladderTrace
+      properties:
+        schema:
+          type: string
+          enum: ["blowhorn.platform-drift/v1"]
+          x-enum-varnames: [PlatformDriftCaptureSchemaV1]
+          description: >-
+            Fixed identifier of this document's format,
+            `blowhorn.platform-drift/v1`.
+        fingerprint:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            Deterministic lowercase hex SHA-256 fingerprint of the drift, used
+            for 24-hour local and Cloud issue deduplication. It is the value a
+            case sends as `driftFingerprint`.
+        capturedAt:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: RFC 3339 UTC timestamp of when the drift was captured.
+        platform:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            Platform identifier, for example `reddit`, `linkedin`, `x`,
+            `bluesky`, `threads` or `instagram`.
+        command:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            Command that met the drift, for example `post`, `comment`,
+            `connect` or `invite`. Absent when the client did not know it.
+        action:
+          type: string
+          enum:
+            - login_check
+            - navigate
+            - compose
+            - submit
+            - post_submit
+            - read_back
+            - read
+            - other
+          x-enum-varnames:
+            - PlatformDriftCaptureActionLoginCheck
+            - PlatformDriftCaptureActionNavigate
+            - PlatformDriftCaptureActionCompose
+            - PlatformDriftCaptureActionSubmit
+            - PlatformDriftCaptureActionPostSubmit
+            - PlatformDriftCaptureActionReadBack
+            - PlatformDriftCaptureActionRead
+            - PlatformDriftCaptureActionOther
+          description: Action stage where the platform drift occurred.
+        cause:
+          type: string
+          enum:
+            - clicked_unread
+            - locator_miss
+            - ambiguous_locator
+            - unexpected_url
+            - read_back_miss
+            - login_wall
+            - other
+          x-enum-varnames:
+            - PlatformDriftCaptureCauseClickedUnread
+            - PlatformDriftCaptureCauseLocatorMiss
+            - PlatformDriftCaptureCauseAmbiguousLocator
+            - PlatformDriftCaptureCauseUnexpectedUrl
+            - PlatformDriftCaptureCauseReadBackMiss
+            - PlatformDriftCaptureCauseLoginWall
+            - PlatformDriftCaptureCauseOther
+          description: Category of the drift's cause.
+        selectorFileSha256:
+          type: string
+          pattern: "^([0-9a-f]{64}|unavailable)$"
+          description: >-
+            Lowercase hex SHA-256 of the platform's selector file as compiled
+            into the engine, or `unavailable` when the engine has none for the
+            platform.
+        engineVersion:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Version of the engine that captured the drift.
+        extensionVersion:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Version of the browser extension, when known.
+        browserMajor:
+          type: integer
+          minimum: 1
+          maximum: 9999
+          description: Chrome or Chromium major version, when known.
+        driver:
+          type: string
+          enum: [extension, cdp, unknown]
+          x-enum-varnames:
+            - PlatformDriftCaptureDriverExtension
+            - PlatformDriftCaptureDriverCdp
+            - PlatformDriftCaptureDriverUnknown
+          description: >-
+            Browser driver active during the run; `unknown` when it was
+            neither the extension nor the Chrome DevTools Protocol.
+        os:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Operating system family.
+        page:
+          $ref: "#/components/schemas/PlatformDriftCapturePage"
+        ladderTrace:
+          type: array
+          maxItems: 64
+          items:
+            $ref: "#/components/schemas/PlatformDriftCaptureLadderTrace"
+          description: The selector ladders the failing action walked, in order.
+        domSnapshot:
+          $ref: "#/components/schemas/PlatformDriftCaptureDomSnapshot"
+    PlatformDriftCapturePage:
+      type: object
+      description: >-
+        The page the drift happened on, redacted. Only `redirectChain` is
+        always present; the other fields are absent when the client could not
+        read them.
+      additionalProperties: false
+      required:
+        - redirectChain
+      properties:
+        urlBefore:
+          type: string
+          maxLength: 2048
+          description: >-
+            Redacted page URL before the failing action, with query strings
+            and user handles stripped.
+        urlAfter:
+          type: string
+          maxLength: 2048
+          description: Redacted page URL after the failing action.
+        urlAfterPath:
+          type: string
+          maxLength: 1024
+          description: >-
+            Normalized path pattern of `urlAfter`, the form the fingerprint is
+            computed from.
+        title:
+          type: string
+          maxLength: 512
+          description: Redacted page title.
+        navigationStatus:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: >-
+            HTTP status of the current document's navigation, when available.
+        redirectChain:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            maxLength: 2048
+          description: Redacted URLs seen during the action, in order.
+    PlatformDriftCaptureLadderTrace:
+      type: object
+      description: One selector ladder the failing action walked.
+      additionalProperties: false
+      required:
+        - elementId
+        - fellBack
+        - misses
+      properties:
+        elementId:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: Identifier of the ladder's element.
+        elementName:
+          type: string
+          maxLength: 160
+          description: Human-readable element name from the ladder definition.
+        matchedRung:
+          type: integer
+          minimum: 1
+          description: 1-based index of the rung that matched; absent when none did.
+        totalRungs:
+          type: integer
+          minimum: 1
+          description: Number of rungs in the ladder.
+        fellBack:
+          type: boolean
+          description: True when the ladder matched past its first rung.
+        misses:
+          type: array
+          maxItems: 32
+          items:
+            $ref: "#/components/schemas/PlatformDriftCaptureRungMiss"
+          description: The rungs that missed, in order.
+    PlatformDriftCaptureRungMiss:
+      type: object
+      description: One ladder rung that did not match.
+      additionalProperties: false
+      required:
+        - position
+        - strategyKind
+        - description
+        - missKind
+        - failedGuards
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          description: 1-based position of the rung that missed.
+        strategyKind:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            Strategy kind of the rung, for example `role`, `label`, `css`,
+            `testid`, `text` or `xpath`.
+        description:
+          type: string
+          maxLength: 512
+          description: The rung's selector description.
+        missKind:
+          type: string
+          enum: [absent, guarded, unreadable]
+          x-enum-varnames:
+            - PlatformDriftCaptureRungMissKindAbsent
+            - PlatformDriftCaptureRungMissKindGuarded
+            - PlatformDriftCaptureRungMissKindUnreadable
+          description: >-
+            Why the rung missed: nothing matched (`absent`), matches failed a
+            guard (`guarded`), or the page could not be read (`unreadable`).
+        matched:
+          type: integer
+          minimum: 0
+          description: DOM matches before guard checks, when counted.
+        checked:
+          type: integer
+          minimum: 0
+          description: Matches checked against guards.
+        failedGuards:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 128
+          description: Guard failure summaries, for example `2 not visible`.
+        reason:
+          type: string
+          maxLength: 512
+          description: Redacted error message when `missKind` is `unreadable`.
+    PlatformDriftCaptureDomSnapshot:
+      type: object
+      description: >-
+        Metadata of the scrubbed DOM snapshot stored beside `drift.json`;
+        absent when the client captured no snapshot.
+      additionalProperties: false
+      required:
+        - file
+        - bytes
+        - truncated
+        - scrubRules
+      properties:
+        file:
+          type: string
+          enum: ["dom-snapshot.html"]
+          x-enum-varnames: [PlatformDriftCaptureDomSnapshotFileDomSnapshotHtml]
+          description: Archive member name of the scrubbed DOM snapshot, `dom-snapshot.html`.
+        bytes:
+          type: integer
+          minimum: 0
+          maximum: 524288
+          description: >-
+            Uncompressed size in bytes of `dom-snapshot.html`, at most 512 KiB
+            (524288 bytes).
+        rawBytes:
+          type: integer
+          minimum: 0
+          description: Uncompressed size in bytes of the page HTML before scrubbing.
+        htmlSha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Lowercase hex SHA-256 of `dom-snapshot.html`.
+        truncated:
+          type: boolean
+          description: True when the scrubbed HTML was cut to fit the 512 KiB cap.
+        scrubRules:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: >-
+            Name of the scrub rule profile applied, for example
+            `strict-drift/v1`.
+        replacedCount:
+          type: integer
+          minimum: 0
+          description: Count of distinct personal or text tokens replaced while scrubbing.

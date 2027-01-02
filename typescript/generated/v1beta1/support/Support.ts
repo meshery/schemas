@@ -331,6 +331,209 @@ export interface components {
             /** @description Where the stored archive is kept, as in SupportCasePackageReceipt; null until a package is stored, for a case sent without one, and once Cloud's retention period has removed the package. */
             packageReference: string | null;
         };
+        /** @description One sanitized platform-drift capture, the `drift.json` member of a platform-drift support package, beside the scrubbed `dom-snapshot.html` it describes. It records the platform, the action stage, the failure cause, the compile-time selector-file SHA-256, the engine, extension and browser versions, the redacted page URLs, title, status and redirect chain, the selector ladder trace and the DOM snapshot metadata, so engineers and automated remediation can reproduce and fix platform UI drift offline. No operation carries it: a posting client writes it into the package it uploads with uploadSupportCasePackage, and Cloud checks the member against this schema. The object is closed. */
+        PlatformDriftCapture: {
+            /**
+             * @description Fixed identifier of this document's format, `blowhorn.platform-drift/v1`.
+             * @enum {string}
+             */
+            schema: "blowhorn.platform-drift/v1";
+            /** @description Deterministic lowercase hex SHA-256 fingerprint of the drift, used for 24-hour local and Cloud issue deduplication. It is the value a case sends as `driftFingerprint`. */
+            fingerprint: string;
+            /** @description RFC 3339 UTC timestamp of when the drift was captured. */
+            capturedAt: string;
+            /** @description Platform identifier, for example `reddit`, `linkedin`, `x`, `bluesky`, `threads` or `instagram`. */
+            platform: string;
+            /** @description Command that met the drift, for example `post`, `comment`, `connect` or `invite`. Absent when the client did not know it. */
+            command?: string;
+            /**
+             * @description Action stage where the platform drift occurred.
+             * @enum {string}
+             */
+            action: "login_check" | "navigate" | "compose" | "submit" | "post_submit" | "read_back" | "read" | "other";
+            /**
+             * @description Category of the drift's cause.
+             * @enum {string}
+             */
+            cause: "clicked_unread" | "locator_miss" | "ambiguous_locator" | "unexpected_url" | "read_back_miss" | "login_wall" | "other";
+            /** @description Lowercase hex SHA-256 of the platform's selector file as compiled into the engine, or `unavailable` when the engine has none for the platform. */
+            selectorFileSha256: string;
+            /** @description Version of the engine that captured the drift. */
+            engineVersion: string;
+            /** @description Version of the browser extension, when known. */
+            extensionVersion?: string;
+            /** @description Chrome or Chromium major version, when known. */
+            browserMajor?: number;
+            /**
+             * @description Browser driver active during the run; `unknown` when it was neither the extension nor the Chrome DevTools Protocol.
+             * @enum {string}
+             */
+            driver?: "extension" | "cdp" | "unknown";
+            /** @description Operating system family. */
+            os?: string;
+            /** @description The page the drift happened on, redacted. Only `redirectChain` is always present; the other fields are absent when the client could not read them. */
+            page: {
+                /** @description Redacted page URL before the failing action, with query strings and user handles stripped. */
+                urlBefore?: string;
+                /** @description Redacted page URL after the failing action. */
+                urlAfter?: string;
+                /** @description Normalized path pattern of `urlAfter`, the form the fingerprint is computed from. */
+                urlAfterPath?: string;
+                /** @description Redacted page title. */
+                title?: string;
+                /** @description HTTP status of the current document's navigation, when available. */
+                navigationStatus?: number;
+                /** @description Redacted URLs seen during the action, in order. */
+                redirectChain: string[];
+            };
+            /** @description The selector ladders the failing action walked, in order. */
+            ladderTrace: {
+                /** @description Identifier of the ladder's element. */
+                elementId: string;
+                /** @description Human-readable element name from the ladder definition. */
+                elementName?: string;
+                /** @description 1-based index of the rung that matched; absent when none did. */
+                matchedRung?: number;
+                /** @description Number of rungs in the ladder. */
+                totalRungs?: number;
+                /** @description True when the ladder matched past its first rung. */
+                fellBack: boolean;
+                /** @description The rungs that missed, in order. */
+                misses: {
+                    /** @description 1-based position of the rung that missed. */
+                    position: number;
+                    /** @description Strategy kind of the rung, for example `role`, `label`, `css`, `testid`, `text` or `xpath`. */
+                    strategyKind: string;
+                    /** @description The rung's selector description. */
+                    description: string;
+                    /**
+                     * @description Why the rung missed: nothing matched (`absent`), matches failed a guard (`guarded`), or the page could not be read (`unreadable`).
+                     * @enum {string}
+                     */
+                    missKind: "absent" | "guarded" | "unreadable";
+                    /** @description DOM matches before guard checks, when counted. */
+                    matched?: number;
+                    /** @description Matches checked against guards. */
+                    checked?: number;
+                    /** @description Guard failure summaries, for example `2 not visible`. */
+                    failedGuards: string[];
+                    /** @description Redacted error message when `missKind` is `unreadable`. */
+                    reason?: string;
+                }[];
+            }[];
+            /** @description Metadata of the scrubbed DOM snapshot stored beside `drift.json`; absent when the client captured no snapshot. */
+            domSnapshot?: {
+                /**
+                 * @description Archive member name of the scrubbed DOM snapshot, `dom-snapshot.html`.
+                 * @enum {string}
+                 */
+                file: "dom-snapshot.html";
+                /** @description Uncompressed size in bytes of `dom-snapshot.html`, at most 512 KiB (524288 bytes). */
+                bytes: number;
+                /** @description Uncompressed size in bytes of the page HTML before scrubbing. */
+                rawBytes?: number;
+                /** @description Lowercase hex SHA-256 of `dom-snapshot.html`. */
+                htmlSha256?: string;
+                /** @description True when the scrubbed HTML was cut to fit the 512 KiB cap. */
+                truncated: boolean;
+                /** @description Name of the scrub rule profile applied, for example `strict-drift/v1`. */
+                scrubRules: string;
+                /** @description Count of distinct personal or text tokens replaced while scrubbing. */
+                replacedCount?: number;
+            };
+        };
+        /** @description The page the drift happened on, redacted. Only `redirectChain` is always present; the other fields are absent when the client could not read them. */
+        PlatformDriftCapturePage: {
+            /** @description Redacted page URL before the failing action, with query strings and user handles stripped. */
+            urlBefore?: string;
+            /** @description Redacted page URL after the failing action. */
+            urlAfter?: string;
+            /** @description Normalized path pattern of `urlAfter`, the form the fingerprint is computed from. */
+            urlAfterPath?: string;
+            /** @description Redacted page title. */
+            title?: string;
+            /** @description HTTP status of the current document's navigation, when available. */
+            navigationStatus?: number;
+            /** @description Redacted URLs seen during the action, in order. */
+            redirectChain: string[];
+        };
+        /** @description One selector ladder the failing action walked. */
+        PlatformDriftCaptureLadderTrace: {
+            /** @description Identifier of the ladder's element. */
+            elementId: string;
+            /** @description Human-readable element name from the ladder definition. */
+            elementName?: string;
+            /** @description 1-based index of the rung that matched; absent when none did. */
+            matchedRung?: number;
+            /** @description Number of rungs in the ladder. */
+            totalRungs?: number;
+            /** @description True when the ladder matched past its first rung. */
+            fellBack: boolean;
+            /** @description The rungs that missed, in order. */
+            misses: {
+                /** @description 1-based position of the rung that missed. */
+                position: number;
+                /** @description Strategy kind of the rung, for example `role`, `label`, `css`, `testid`, `text` or `xpath`. */
+                strategyKind: string;
+                /** @description The rung's selector description. */
+                description: string;
+                /**
+                 * @description Why the rung missed: nothing matched (`absent`), matches failed a guard (`guarded`), or the page could not be read (`unreadable`).
+                 * @enum {string}
+                 */
+                missKind: "absent" | "guarded" | "unreadable";
+                /** @description DOM matches before guard checks, when counted. */
+                matched?: number;
+                /** @description Matches checked against guards. */
+                checked?: number;
+                /** @description Guard failure summaries, for example `2 not visible`. */
+                failedGuards: string[];
+                /** @description Redacted error message when `missKind` is `unreadable`. */
+                reason?: string;
+            }[];
+        };
+        /** @description One ladder rung that did not match. */
+        PlatformDriftCaptureRungMiss: {
+            /** @description 1-based position of the rung that missed. */
+            position: number;
+            /** @description Strategy kind of the rung, for example `role`, `label`, `css`, `testid`, `text` or `xpath`. */
+            strategyKind: string;
+            /** @description The rung's selector description. */
+            description: string;
+            /**
+             * @description Why the rung missed: nothing matched (`absent`), matches failed a guard (`guarded`), or the page could not be read (`unreadable`).
+             * @enum {string}
+             */
+            missKind: "absent" | "guarded" | "unreadable";
+            /** @description DOM matches before guard checks, when counted. */
+            matched?: number;
+            /** @description Matches checked against guards. */
+            checked?: number;
+            /** @description Guard failure summaries, for example `2 not visible`. */
+            failedGuards: string[];
+            /** @description Redacted error message when `missKind` is `unreadable`. */
+            reason?: string;
+        };
+        /** @description Metadata of the scrubbed DOM snapshot stored beside `drift.json`; absent when the client captured no snapshot. */
+        PlatformDriftCaptureDomSnapshot: {
+            /**
+             * @description Archive member name of the scrubbed DOM snapshot, `dom-snapshot.html`.
+             * @enum {string}
+             */
+            file: "dom-snapshot.html";
+            /** @description Uncompressed size in bytes of `dom-snapshot.html`, at most 512 KiB (524288 bytes). */
+            bytes: number;
+            /** @description Uncompressed size in bytes of the page HTML before scrubbing. */
+            rawBytes?: number;
+            /** @description Lowercase hex SHA-256 of `dom-snapshot.html`. */
+            htmlSha256?: string;
+            /** @description True when the scrubbed HTML was cut to fit the 512 KiB cap. */
+            truncated: boolean;
+            /** @description Name of the scrub rule profile applied, for example `strict-drift/v1`. */
+            scrubRules: string;
+            /** @description Count of distinct personal or text tokens replaced while scrubbing. */
+            replacedCount?: number;
+        };
     };
     responses: {
         /** @description Expired JWT token used or insufficient privilege */
