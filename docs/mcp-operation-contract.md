@@ -512,7 +512,9 @@ run in that organization exactly as for any other call.
 in this order:
 
 1. the `X-Current-Orgid` header (the `organizationId` tool argument), when sent;
-2. otherwise the path or query `orgId`, on an operation that takes one, when sent;
+2. otherwise the path or query `orgId`, on an operation that takes one, when sent
+   (`getWorkspaceById` is the exception: its `orgId` query comes first and
+   `X-Current-Orgid` second, and the two are not compared);
 3. otherwise the caller's selected organization, when it is not nil;
 4. otherwise server-side defaulting among the caller's live memberships.
 
@@ -581,7 +583,7 @@ organization (a profile, a workspace, a content item, a request) acts in the
 organization the selector resolves, and a resource outside it answers the same
 `404` as an unknown one, never a `400`: a mismatch must not disclose that the
 resource exists in another organization. On `getWorkspaceById`, an
-organization named by `X-Current-Orgid` that does not exist, or that the caller
+organization named by its `orgId` query, or else by `X-Current-Orgid`, that does not exist, or that the caller
 is not a live member of, answers `404` with the `OrganizationNotFoundError`
 body (`OrganizationOrResourceNotFound`); for a live member, a workspace outside
 it still answers the same plain-text `404` as an unknown one, and the workspace sub-read `GET` operations keep their uniform `404`

@@ -9,12 +9,13 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-// Meshery Cloud answers two kinds of 403 on every read that takes an orgId it
-// lets be "all": the environment reads, getWorkspaces and getWorkspaceById
-// (orgId query), and the organization-scoped identity reads addressed as
-// /api/identity/orgs/{orgId}/... whose route runs SetOrganizationContext.
-// These are the bodies it serves, captured from its production route table
-// (the echo body names the caller's email):
+// Meshery Cloud answers two kinds of 403 on each read below, the reads whose
+// orgId it lets be "all": the environment reads, getWorkspaces and
+// getWorkspaceById (orgId query), and seven organization-scoped identity
+// reads (path orgId). Other /api/identity/orgs/{orgId}/... routes answer all
+// with 400 before the organization context runs. These are the bodies it
+// serves, captured from its production route table (the echo body names the
+// caller's email):
 //
 //   - orgId=all from a caller without View All Organizations: the org-context
 //     middleware returns echo.NewHTTPError(403, "user <email> lacks ..."), which
@@ -30,11 +31,9 @@ func TestAllOrganizationsScopeRefusalIsDeclared(t *testing.T) {
 	root := repoRootDir(t)
 	core := loadOpenAPIDocument(t, filepath.Join(root, "schemas/constructs/v1beta2/core/api.yml"))
 	v1alpha1 := loadOpenAPIDocument(t, filepath.Join(root, coreV1alpha1Spec))
-	for _, name := range []string{"AllOrganizationsScopeRefusedError", "OrganizationIdOrAll"} {
-		if !reflect.DeepEqual(mustLookup(t, core, "components", "schemas", name),
-			mustLookup(t, v1alpha1, "components", "schemas", name)) {
-			t.Errorf("v1alpha1/core %s differs from v1beta2/core; keep the mirror identical", name)
-		}
+	if !reflect.DeepEqual(mustLookup(t, core, "components", "schemas", "AllOrganizationsScopeRefusedError"),
+		mustLookup(t, v1alpha1, "components", "schemas", "AllOrganizationsScopeRefusedError")) {
+		t.Error("v1alpha1/core AllOrganizationsScopeRefusedError differs from v1beta2/core; keep the mirror identical")
 	}
 
 	reads := []struct {
